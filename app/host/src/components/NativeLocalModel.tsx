@@ -10,6 +10,7 @@ import { nativeCatalogModels, catalogVersionLabel } from '../lib/native-catalog'
 import { sizeGb } from '../lib/format';
 import { NativeProgress } from './NativeModels';
 import { ownFilesVision } from '../lib/own-files-vision';
+import { useStore } from '../lib/store';
 
 interface Preview { path: string; preview: { model_dir?: string; plain_issues?: string[]; already_set_up?: { data_dir?: string | null; pack?: string | null } | null; file_count: number; total_bytes: number; file_set_status: string; issues: string[]; messages?: string[]; projectors?: { name: string; status: string; pinned: boolean; plain: string }[]; reads_pictures?: boolean; candidate_selection: { family: string; model: string } | null } }
 
@@ -31,25 +32,29 @@ function problem(issues: string[]): { message: string; next: string } {
  *  or downloading the model files. The same page layout and cards as the optimized models page. */
 export function NativeLocalModel({ onBack }: { onBack: () => void }) {
     const native = useNative(), ime = useImeKeys();
+    const offline = useStore(s => s.connection === 'offline');
     const [typed, setTyped] = useState(''), [checked, setChecked] = useState<Preview | null>(null), [pending, setPending] = useState(false), [error, setError] = useState(''), [jobId, setJobId] = useState('');
     const job = native?.jobs.find(j => j.id === jobId);
     const active = native?.jobs.find(j => j.state === 'running');
+    const blocked = pending || !!active || offline;
     const selection = checked?.preview.candidate_selection;
     const usable = !!checked && checked.preview.file_set_status === 'plausible' && !!selection;
     const version = selection ? nativeCatalogModels(native?.catalog?.families ?? []).flatMap(f => f.sizes).find(s => s.sourceFamily === selection.family && s.model === selection.model) : undefined;
     const family = selection ? nativeCatalogModels(native?.catalog?.families ?? []).find(f => f.sizes.some(s => s.sourceFamily === selection.family && s.model === selection.model)) : undefined;
     async function check(path: string) {
+        if (blocked)
+            return;
         setPending(true);
         setError('');
-        setChecked(null);
         try {
             const result = await api.post<Preview & { cancelled?: boolean }>('/api/native/local/preview', { path });
             if (!result.cancelled) {
+                setError('');
                 setChecked(result);
                 setTyped(result.path);
             }
         }
-        catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+        catch (e) { setChecked(null); setError(e instanceof Error ? e.message : String(e)); }
         finally { setPending(false); }
     }
     /* The first-run page hands over the folder the person chose (#3507): it is checked at once, as if they had pressed Check files. */
@@ -58,7 +63,7 @@ export function NativeLocalModel({ onBack }: { onBack: () => void }) {
      * folder, so the prepared data is not made a second time. A folder the installer would not accept as a data folder is not passed. */
     const ownDataFolder = (() => { const d = checked?.preview.already_set_up?.pack ? checked.preview.already_set_up.data_dir : null; return d && /strata/i.test(d.split(/[\\/]/).filter(Boolean).pop() ?? '') ? d : null; })();
     async function prepare() {
-        if (!usable || !selection || !checked)
+        if (blocked || !usable || !selection || !checked)
             return;
         setPending(true);
         setError('');
@@ -85,7 +90,7 @@ export function NativeLocalModel({ onBack }: { onBack: () => void }) {
       <p><strong>{tr(version ? catalogVersionLabel(version) : selection?.model ?? '')}</strong> · {tr(selection?.model ?? '')}</p>
       <p className="small muted">{tr("{0} files · {1}", [checked.preview.file_count, sizeGb(checked.preview.total_bytes / 1024 ** 3)])}</p>
       {tr(checked.preview.messages?.map(m => <p className="small muted" key={m}>{tr(m)}</p>))}
-      <div className="native-model-actions"><Btn variant="primary" icon="models" disabled={pending || !!active} onClick={() => void prepare()}>{tr(pending ? 'Checking…' : 'Prepare and load')}</Btn></div>
+      <div className="native-model-actions"><Btn variant="primary" icon="models" disabled={blocked} onClick={() => void prepare()}>{tr(pending ? 'Checking…' : 'Prepare and load')}</Btn></div>
      </> : <>
       <h2 className="h3">{tr(found!.message)}</h2>
       <p className="small muted">{tr(found!.next)}</p>
@@ -94,7 +99,7 @@ export function NativeLocalModel({ onBack }: { onBack: () => void }) {
       {tr(checked.preview.issues.length ? <details><summary className="small">{tr("Details")}</summary><pre className="small muted error-detail-text">{checked.preview.issues.join(String.fromCharCode(10))}</pre></details> : null)}
      </>)}</section> : null)}
     {tr(active ? <NativeProgress job={active}/> : job?.state === 'error' ? <ErrorNotice message={job.error ?? job.summary} detail={job.details}/> : job?.state === 'done' ? <p className="small" role="status"><Icon name="check" size={15}/> {tr(job.summary)}</p> : null)}
-    {tr(error ? <ErrorNotice message={error}/> : null)}
+    {tr(error && !offline ? <ErrorNotice message={error}/> : null)}
    </div>
    <aside className="stack stack--lg"><section className="st-card"><h2 className="h4">{tr("This computer")}</h2><p>{tr(native?.hardware?.ram_gb || '—')}{tr(" GB RAM")}</p>{tr(native?.hardware?.gpus.length ? native.hardware.gpus.map(g => <p className="small" key={g.index}>{tr(g.name)} · {tr(g.vram_gb)}{tr(" GB")}</p>) : null)}</section></aside>
   </div>

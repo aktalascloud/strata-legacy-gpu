@@ -10,12 +10,14 @@ import { downloadSessionLog } from '../lib/session-log';
 import { SubagentRow } from './SubagentRow';
 import { ChatModelPicker } from './ChatModelPicker';
 import { agentCounts } from '../lib/agents';
-import { dismissAgent, useStore } from '../lib/store';
+import { dismissAgent, setChatPreferences, useStore } from '../lib/store';
 import { recordOf, updateHelperRecords, useHelperRecords } from '../lib/helper-records';
 import { plainFailureText } from '../lib/plain-errors';
 import { api } from '../lib/client';
 import { useStrataUpdateWaiting } from '../lib/update-check';
-import type { Session, SessionAgent } from '../lib/types';
+import type { RemoteModelSelection, Session, SessionAgent } from '../lib/types';
+import { useNative } from '../lib/native';
+import { availableFreeLlmHelpers, selectedFreeLlmHelpers } from '../lib/free-llm-helpers';
 import type { PreviewArtifact } from '../lib/artifacts';
 export function ChatToolbar({ onPauseForUpdate, onResumeAfterUpdate, session, items, selected, onSelect, onClose, onCloseTab, inline, expanded, onExpand, extraTabs = [], previewWidth }: {
     onPauseForUpdate: () => Promise<boolean>;
@@ -33,6 +35,14 @@ export function ChatToolbar({ onPauseForUpdate, onResumeAfterUpdate, session, it
     onExpand: () => void;
 }) {
     const remote = useStore(s => s.remoteModel);
+    const providers = useStore(s => s.providers), streaming = useStore(s => s.streaming);
+    const connected = useStore(s => s.connection === 'live');
+    const native = useNative();
+    const swift = native?.instances.some(i => i.id === native.defaultId && i.model === 'swift-1.5-iq3-s' && i.status === 'ready');
+    const helpers = availableFreeLlmHelpers(providers);
+    const canUseHelpers = connected && !!swift && !remote && session?.preferences?.agent !== false && helpers.length > 0;
+    const chosenHelpers = selectedFreeLlmHelpers(providers, session?.preferences?.freeLlmHelpers);
+    const [helperDraft, setHelperDraft] = useState<RemoteModelSelection[] | null>(null);
     const [agents, setAgents] = useState(false), [menu, setMenu] = useState(false), [settings, setSettings] = useState(false);
     const [openHelperId, setOpenHelperId] = useState<string | null>(null);
     const [pausing, setPausing] = useState(false);
@@ -80,6 +90,7 @@ export function ChatToolbar({ onPauseForUpdate, onResumeAfterUpdate, session, it
     const renderHelper = (a: SessionAgent) => <SubagentRow key={a.id} agent={a} now={now} sessionId={sessionId} record={recordOf(records, a.id)}
       onOpenWork={() => setOpenHelperId(a.id)}
       onRemove={sessionId ? () => dismissAgent(sessionId, a.id) : undefined}/>;
+    useEffect(() => setHelperDraft(null), [session?.id]);
     const previews = !!selected && inline;
     const title = session ? sessionTitle(session) : tr('New chat');
     const workingNames = workingList.slice(0, 4).map(a => a.name).join(', ') + (workingList.length > 4 ? ` (+${workingList.length - 4})` : '');
@@ -89,7 +100,7 @@ export function ChatToolbar({ onPauseForUpdate, onResumeAfterUpdate, session, it
         ? `0 working / ${notWorking} not working · View overview`
         : 'View subagent overview';
     return <header className="chat-toolbar" style={previews && !expanded && previewWidth ? { gridTemplateColumns: `minmax(0,1fr) ${previewWidth}px` } : undefined} data-timeskip={selected?.startsWith('time-skip:') || undefined} data-preview={previews || undefined} data-expanded={expanded && previews || undefined}>
-    <div className="chat-toolbar__conversation"><h1 title={title}>{title}</h1><ChatModelPicker /><span className="chat-agents-wrap"><button ref={agentsRef} className="chat-agents" title={tr(agentsTitle)} aria-label={tr(count ? `${count} working, ${notWorking} not working — show overview` : visible.length ? `0 working, ${notWorking} not working — show overview` : 'Subagents — show overview')} aria-haspopup="dialog" aria-expanded={agents} data-working={count > 0 || undefined} onClick={() => setAgents(v => !v)}><Icon name="experts" size={17}/>{tr(count > 0 ? <span className="agent-live-dot"/> : null)}<span className="chat-agents__label">{tr("Subagents")}</span>{visible.length > 0 && <span className="chat-agents__count" aria-label={tr('{0} working, {1} not working', [count, notWorking])}>{count}/{notWorking}</span>}<Icon name="chevron" className={agents ? 'is-open' : ''} size={13}/></button>{count > 0 && !agents && <div className="chat-agents__hover" role="tooltip"><strong>{tr('{0} working / {1} not working', [count, notWorking])}</strong><ul>{workingList.slice(0, 5).map(a => <li key={a.id}><span>{a.name}</span><small>{tr(a.description)}</small></li>)}</ul></div>}</span><span className="spacer"/>
+    <div className="chat-toolbar__conversation"><h1 title={title}>{title}</h1><ChatModelPicker /><span className="chat-agents-wrap"><button ref={agentsRef} className="chat-agents" title={tr(agentsTitle)} aria-label={tr(count ? `${count} working, ${notWorking} not working — show overview` : visible.length ? `0 working, ${notWorking} not working — show overview` : 'Subagents — show overview')} aria-haspopup="dialog" aria-expanded={agents} data-working={count > 0 || undefined} onClick={() => setAgents(v => !v)}><Icon name="experts" size={17}/>{tr(count > 0 ? <span className="agent-live-dot"/> : null)}<span className="chat-agents__label">{tr("Subagents")}</span>{visible.length > 0 && <span className="chat-agents__count" aria-label={tr('{0} working, {1} not working', [count, notWorking])}>{count}/{notWorking}</span>}{canUseHelpers && chosenHelpers.length ? <span className="chat-agents__count">{tr('Helpers')} {chosenHelpers.length}</span> : null}<Icon name="chevron" className={agents ? 'is-open' : ''} size={13}/></button>{count > 0 && !agents && <div className="chat-agents__hover" role="tooltip"><strong>{tr('{0} working / {1} not working', [count, notWorking])}</strong><ul>{workingList.slice(0, 5).map(a => <li key={a.id}><span>{a.name}</span><small>{tr(a.description)}</small></li>)}</ul></div>}</span><span className="spacer"/>
       {(paused || updateWaiting) && <Btn size="sm" icon={paused ? 'refresh' : 'stop'} disabled={pausing} title={tr(paused ? 'Let the paused agents work again' : 'Save progress and pause all agents for an update')} onClick={async () => {
         setPausing(true);
         try {
@@ -102,6 +113,7 @@ export function ChatToolbar({ onPauseForUpdate, onResumeAfterUpdate, session, it
     {agents && <Popover anchor={agentsRef.current} title={visible.length || archived.length ? "Subagents" : "No subagents recorded"}
       detail={visible.length ? <>{count}{tr(" working · ")}{notWorking}{tr(" not working · ")}{visible.length}{tr(" total")}</> : undefined}
       width={460} onClose={() => { setAgents(false); setShowArchived(false); }}>
+      {canUseHelpers ? <div className="cloud-helper-row"><Btn size="sm" icon="experts" disabled={streaming} onClick={() => { setAgents(false); setHelperDraft(chosenHelpers); }}>{tr('Parallel helpers')}</Btn>{chosenHelpers.length ? <span className="small muted">{tr('{0} helpers enabled', [chosenHelpers.length])}</span> : null}</div> : null}
       {sessionId && (finished.length > 0 || archived.length > 0) && <div className="subagent-overview__actions">
         {finished.length > 0 && <Btn size="sm" disabled={archiving} onClick={() => void archiveFinished()}>{tr('Archive finished')}</Btn>}
         {archived.length > 0 && <Btn size="sm" aria-expanded={showArchived} onClick={() => setShowArchived(v => !v)}>
@@ -121,5 +133,23 @@ export function ChatToolbar({ onPauseForUpdate, onResumeAfterUpdate, session, it
     {tr(menu ? <FloatingMenu anchor={menuRef.current} title={tr("Chat options")} onClose={() => setMenu(false)}><button role="menuitem" className="menu__item" disabled={!!remote} title={tr(remote ? "API models use their provider’s response settings." : undefined)} onClick={() => { setMenu(false); setSettings(true); }}><Icon name="sliders"/>{tr("Response settings")}</button><button role="menuitem" className="menu__item" disabled={!session} onClick={() => { if (session)
         downloadSessionLog(session); setMenu(false); }}><Icon name="download"/>{tr("Download session log")}</button></FloatingMenu> : null)}
     <SamplingDrawer open={settings} onClose={() => setSettings(false)}/>
+    <Dialog open={helperDraft !== null && canUseHelpers} compact title={tr('Parallel helpers')} onClose={() => setHelperDraft(null)} actions={<>
+      <Btn onClick={() => setHelperDraft(null)}>{tr('Cancel')}</Btn>
+      <Btn variant="primary" disabled={streaming || !canUseHelpers} onClick={() => { setChatPreferences(session?.id, { freeLlmHelpers: selectedFreeLlmHelpers(providers, helperDraft ?? []) }); setHelperDraft(null); }}>{tr('Save settings')}</Btn>
+    </>}>
+      <p>{tr('Swift drafts short text subtasks from your current message. The selected models receive those subtasks in parallel, then Swift combines their answers.')}</p>
+      <p className="small muted">{tr('Helpers receive only the subtasks. Chat history and attachments stay on this computer.')}</p>
+      <p className="small muted">{tr('Helpers work on text without tools. Commands and messages with attachments use the normal chat.')}</p>
+      {helpers.some(h => h.route === 'cloud') ? <p className="small muted">{tr('FreeLLM sends your messages to Kilo and its providers. They may use prompts and answers to improve models. Do not send confidential data. NVIDIA free models are for trial use.')}</p> : null}
+      {helpers.some(h => h.route === 'lan') ? <p className="small muted">{tr('KoboldCpp helpers receive subtasks at the private network address you saved in Models.')}</p> : null}
+      <div className="stack stack--sm">{helpers.map(({ name, connectionId, modelId, route }) => {
+        const checked = helperDraft?.some(h => h.connectionId === connectionId && h.modelId === modelId) ?? false;
+        return <label className="run-default-choice" key={`${connectionId}:${modelId}`}>
+        <input type="checkbox" checked={checked} disabled={!checked && (helperDraft?.length ?? 0) >= 4} onChange={e => {
+          const checked = e.currentTarget.checked;
+          setHelperDraft(current => checked ? [...(current ?? []), { connectionId, modelId }] : (current ?? []).filter(h => h.connectionId !== connectionId || h.modelId !== modelId));
+        }}/><span>{name}<small>{route === 'cloud' ? 'FreeLLM · Kilo' : 'KoboldCpp · LAN'}</small></span>
+      </label>; })}</div>
+    </Dialog>
   </header>;
 }

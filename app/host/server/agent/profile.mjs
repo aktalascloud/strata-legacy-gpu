@@ -18,11 +18,13 @@
  * the profile file, a prompt, or a log.
  */
 import { createHash } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { standardPreset } from './preset.mjs';
+import { compactPolicy, compactionSettings } from './compaction-settings.mjs';
 import { validMcpName } from '../mcp-names.mjs';
 import { BUDGETS, isPrivateHost } from './llm-shape.mjs';
 import { DDG_PROVIDER_ID } from '../web-search-ddg.mjs';
+import { FREELLM_URL } from '../freellm.mjs';
 
 const PROTOCOL = { 'openai-chat': 'openai-completions', 'openai-responses': 'openai-responses', anthropic: 'anthropic-messages' };
 
@@ -60,6 +62,7 @@ export const GATE_PLUGIN = fileURLToPath(new URL('./plugins/strata-gate.mjs', im
 export const CONTEXT_PLUGIN = fileURLToPath(new URL('./plugins/strata-context.mjs', import.meta.url));
 const WORKING_MEMORY_PLUGIN = fileURLToPath(new URL('./plugins/strata-working-memory.mjs', import.meta.url));
 const EDIT_RECOVERY_PLUGIN = fileURLToPath(new URL('./plugins/strata-edit-recovery.mjs', import.meta.url));
+export const COMPACTION_PLUGIN = pathToFileURL(fileURLToPath(new URL('./plugins/strata-compaction-retention.mjs', import.meta.url))).href;
 export const MODELS_PLUGIN = fileURLToPath(new URL('./plugins/strata-models.mjs', import.meta.url));
 const QUESTIONS_PLUGIN = fileURLToPath(new URL('./plugins/strata-questions.mjs', import.meta.url));
 export const SEARCH_PLUGIN = fileURLToPath(new URL('./plugins/strata-search.mjs', import.meta.url));
@@ -243,12 +246,13 @@ export const OPENROUTER_EFFORTS = Object.freeze({ off: 'none', low: 'low', mediu
 export const DEEPSEEK_EFFORTS = Object.freeze({ off: 'none', low: 'low', medium: 'high', high: 'high', max: 'max' });
 const EFFORT_API_LEVELS = Object.freeze({ ...LOCAL_EFFORTS, off: 'none' });
 export const REASONING_FORMATS = Object.freeze(['auto', 'default', 'strata', 'deepseek', 'effort']);
+export const FREELLM_EFFORTS = Object.freeze({ ...OPENROUTER_EFFORTS, max: 'high' });
 /** Whether a connection is OpenRouter (the catalog entry, or its address), whatever address it is reached at. */
 export const isOpenRouter = conn => conn?.provider === 'openrouter' || (() => { try { return /(^|\.)openrouter\.ai$/i.test(new URL(conn.baseUrl).hostname); } catch { return false; } })();
 export function connectionReasoningFormat(conn) {
   if (conn.protocol !== 'openai-chat') return 'default';
   if (conn.reasoningFormat && conn.reasoningFormat !== 'auto') return conn.reasoningFormat;
-  if (isOpenRouter(conn)) return 'openrouter';
+  if (isOpenRouter(conn) || conn?.provider === 'freellm') return 'openrouter';
   if (conn.provider === 'deepseek') return 'deepseek';
   return 'effort';
 }
@@ -259,7 +263,7 @@ export function connectionReasoningEfforts(conn, model) {
   if (/^hy4-flash/i.test(String(model?.id ?? '')) && (format === 'strata' || format === 'effort')) return HY4_LOCAL_EFFORTS;
   switch (format) {
     case 'strata': return LOCAL_EFFORTS;
-    case 'openrouter': return OPENROUTER_EFFORTS;
+    case 'openrouter': return conn.provider === 'freellm' ? FREELLM_EFFORTS : OPENROUTER_EFFORTS;
     case 'deepseek': return DEEPSEEK_EFFORTS;
     case 'effort': return EFFORT_API_LEVELS;
     default: return null;
@@ -310,9 +314,11 @@ const THINKING_COMPAT = { supportsStore: false, thinkingFormat: 'chat-template',
 // the same request hides the missing answer and can take six model calls to report it.
 const AGENT_RETRY_POLICY = { mode: 'normal', retryableCodes: ['RATE_LIMIT', 'SERVER', 'TIMEOUT', 'TRANSPORT'], backoff: {} };
 
-export function buildProfile({ local = [], connections = [], gate = true, tools = NO_TOOLS_SETTINGS, skillsDir = null, proxyBase = null, searchMock = null, defaultLocalId = null, workingMemory = false, contextOptimizer = null }) {
+export function buildProfile({ local = [], connections = [], gate = true, tools = NO_TOOLS_SETTINGS, skillsDir = null, proxyBase = null, proxyNonce = null, compact = {}, searchMock = null, defaultLocalId = null, workingMemory = false, contextOptimizer = null }) {
   const providers = {};
   const env = {};
+  compact = compactionSettings(compact);
+  if (compact.keepMessages) env.STRATA_COMPACTION_KEEP_MESSAGES = String(compact.keepMessages);
   const routes = [];
   const mcpEnv = {};
   // Helper agents: at least as many as the engine has request slots (a local model); API models take the Harness's own limit.
@@ -321,6 +327,7 @@ export function buildProfile({ local = [], connections = [], gate = true, tools 
   const compaction = [];
   /** Routes the person's Response settings can reach: a copy of the provider whose address is this host's forwarding endpoint (see llm-shape.mjs). */
   const shapeTargets = {};
+  const privateSubagentProviders = new Set();
   function addShaped(route, def, realBase) {
     if (!proxyBase) return null;
     const keys = {};
@@ -328,7 +335,7 @@ export function buildProfile({ local = [], connections = [], gate = true, tools 
       const key = `${route}~s${budget}`;
       providers[key] = { ...def, displayName: `${def.displayName} (with your response settings)`, baseURL: `${proxyBase}/${key}/v1`, ...(budget ? { headers: { ...(def.headers ?? {}), 'x-strata-budget': String(budget) } } : {}) };
       shapeTargets[key] = realBase;
-      for (const m of def.models) { const w = m.contextWindow, out = m.maxTokens; compaction.push({ provider: key, model: m.id, headroomTokens: compactionHeadroom(w, out), thresholdRatio: thresholdRatio() }); }
+      for (const m of def.models) { const w = m.contextWindow, out = m.maxTokens; compaction.push(compactPolicy(key, m.id, w, out, compactionHeadroom(w, out), compact, thresholdRatio())); }
       keys[budget] = key;
     }
     return keys;
@@ -363,7 +370,7 @@ export function buildProfile({ local = [], connections = [], gate = true, tools 
         reasoningEfforts: isHy4Model ? HY4_LOCAL_EFFORTS : isInklingModel ? INKLING_LOCAL_EFFORTS : LOCAL_EFFORTS,
       }],
     };
-    compaction.push({ provider: route, model: inst.modelId, headroomTokens: compactionHeadroom(context, localOutputBudget(context)), thresholdRatio: thresholdRatio() });
+    compaction.push(compactPolicy(route, inst.modelId, context, localOutputBudget(context), compactionHeadroom(context, localOutputBudget(context)), compact, thresholdRatio()));
     slots = Math.max(slots, Number.isFinite(inst.slots) && inst.slots >= 1 ? Math.floor(inst.slots) : 1);
     const shaped = addShaped(route, providers[route], inst.baseUrl);
     routes.push({ route, fp: fingerprint(providers[route], env[keyEnv]), kind: 'local', connectionName: 'this computer', instanceId: inst.id, modelId: inst.modelId, arch: inst.arch ?? null, name: inst.label || inst.modelId, contextWindow: context, vision: !!inst.vision, ...(shaped ? { shaped } : {}) });
@@ -377,13 +384,22 @@ export function buildProfile({ local = [], connections = [], gate = true, tools 
     // A model server on this network that wants no key (llama.cpp, LM Studio, another Strata) still needs some value: the OpenAI-style client
     // refuses to send anything without one, and the person saw "the model rejected the credentials".
     const keyless = !conn.apiKey && protocol === 'openai-completions';
+    // pi-ai requires a placeholder credential, but the anonymous gateway rejects it.
+    const freeGateway = conn.provider === 'freellm' && keyless && conn.baseUrl === FREELLM_URL;
+    if (conn.provider === 'freellm' && (!freeGateway || !proxyBase || !proxyNonce)) return;
+    privateSubagentProviders.add(route);
     if (conn.apiKey) env[keyEnv] = conn.apiKey;
     else if (keyless) env[keyEnv] = 'not-needed';
     let baseURL = conn.baseUrl;
+    if (freeGateway) {
+      const key = `${route}~free-${proxyNonce}`;
+      shapeTargets[key] = { base: FREELLM_URL, anonymousFree: true, ownerRoute: route };
+      baseURL = `${proxyBase}/${key}/v1`;
+    }
     if (protocol === 'anthropic-messages') baseURL = baseURL.replace(/\/v1\/?$/, '');
     const format = connectionReasoningFormat(conn);
     // A private address may opt into local forwarding, but says nothing about its wire format.
-    const ownServer = protocol === 'openai-completions' && format !== 'openrouter' && isPrivateHost(baseURL);
+    const ownServer = protocol === 'openai-completions' && format !== 'openrouter' && !freeGateway && isPrivateHost(baseURL);
     // A model server on this computer or network has a window of its own size like a local model: the reply keeps half of it, so the Harness can compact the conversation
     // before the window is full (with nearly all of it reserved for the reply a long task ended with "the prompt leaves no room to answer").
     const reply = m => (ownServer && Number.isFinite(m.contextMax) && m.contextMax > 0 && !m.maxOutput ? localOutputBudget(m.contextMax) : outputBudget(m.contextMax ?? ASSUMED_API_CONTEXT, m.maxOutput));
@@ -412,7 +428,7 @@ export function buildProfile({ local = [], connections = [], gate = true, tools 
     };
     const fp = fingerprint(providers[route], conn.apiKey ?? '');
     const shaped = ownServer ? addShaped(route, providers[route], baseURL) : null;
-    for (const m of conn.models) { const ctx = m.contextMax ?? ASSUMED_API_CONTEXT; compaction.push({ provider: route, model: m.id, headroomTokens: compactionHeadroom(ctx, reply(m)), thresholdRatio: thresholdRatio() }); }
+    for (const m of conn.models) { const ctx = m.contextMax ?? ASSUMED_API_CONTEXT; compaction.push({ provider: route, model: m.id, headroomTokens: compactionHeadroom(ctx, reply(m)), thresholdRatio: thresholdRatio(), ...compactPolicy(route, m.id, ctx, reply(m), compactionHeadroom(ctx, reply(m)), compact, thresholdRatio()) }); }
     for (const m of conn.models) routes.push({ route, fp, kind: 'api', connectionId: conn.id, connectionName: conn.name, modelId: m.id, name: m.name || m.id, contextWindow: m.contextMax ?? ASSUMED_API_CONTEXT, ...(shaped ? { shaped } : {}) });
   });
 
@@ -446,7 +462,8 @@ export function buildProfile({ local = [], connections = [], gate = true, tools 
     : [{ id: 'web', config: { searchProvider: keyed ?? DDG_PROVIDER_ID, fetchProvider: 'http' } }, { id: 'web-search-deepseek', disabled: true },
       { insert: [{ id: 'strata-web-search', name: SEARCH_PLUGIN, config: { provider: keyed ?? 'duckduckgo', keyEnv: 'STRATA_SEARCH_KEY', ...(searchMock ? { mock: searchMock } : {}) } }] }];
   /** The models a helper agent may be started on: the table the model-choice plugin and the Harness's allow-list are written from. */
-  const subagentRoutes = routes.map(r => ({ provider: r.route, model: r.modelId, name: r.name, connection: r.connectionName, local: r.kind === 'local' }));
+  const subagentRoutes = routes.filter(r => r.kind === 'local').map(r => ({ provider: r.route, model: r.modelId, name: r.name, connection: r.connectionName, local: true }));
+  const localDelegationRoutes = routes.filter(r => r.kind === 'local').flatMap(r => [r.route, ...Object.values(r.shaped ?? {})].map(provider => ({ provider, model: r.modelId })));
   const entries = [
     ...(defaultRoute ? [{ id: 'agent-default-model', name: '@deepseek-ai/dsh-agent-default-model', config: { provider: defaultRoute.route, model: defaultRoute.modelId } }] : []),
     { id: 'llm-pi-ai', name: '@deepseek-ai/dsh-llm-pi-ai', config: { providers } },
@@ -465,11 +482,11 @@ export function buildProfile({ local = [], connections = [], gate = true, tools 
     ...(!tools.off.has('questions') ? [{ insert: [{ id: 'strata-questions', name: QUESTIONS_PLUGIN, config: {} }] }] : []),
     // Helper agents on a model the person names: every model the app can reach is allowed, and the plugin makes the choice forgiving (plugins/strata-models.mjs).
     ...(subagentRoutes.length ? [{ id: 'subagent-model-selection-settings', config: { enabled: true, allowedModels: subagentRoutes.map(r => ({ provider: r.provider, model: r.model })) } }] : []),
-    ...(subagentRoutes.length ? [{ insert: [{ id: 'strata-models', name: MODELS_PLUGIN, config: { routes: subagentRoutes } }] }] : []),
+    ...(subagentRoutes.length || privateSubagentProviders.size ? [{ insert: [{ id: 'strata-models', name: MODELS_PLUGIN, config: { routes: subagentRoutes, ...(privateSubagentProviders.size ? { blockedInheritedProviders: [...privateSubagentProviders], localDelegationRoutes } : {}) } }] }] : []),
     ...(mcp.length || ownRows.length ? [{ insert: [...mcp, ...ownRows] }] : []),
     ...webRows,
     // The reminder tools would be a second scheduler beside the app's Tasks. The tool groups the person switched off in Settings -> Tools are left out.
-    { id: 'preset-standard', name: '@deepseek-ai/dsh-agent-preset', config: standardPreset({ off: tools.off, search: searchOn, skillsDir, compaction, modelNames: subagentRoutes.length > 0 }) },
+    { id: 'preset-standard', name: '@deepseek-ai/dsh-agent-preset', config: standardPreset({ off: tools.off, search: searchOn, skillsDir, compaction, modelNames: subagentRoutes.length > 0, ...(compact.keepMessages ? { compactionEngine: COMPACTION_PLUGIN, protectMessages: true } : {}) }) },
     // Strata names its chats itself; the Harness's own title request would be an extra model call on
     // every first prompt (and, for an API route, an unrequested one).
     { id: 'session-title-llm', disabled: true },
@@ -488,7 +505,7 @@ export function buildProfile({ local = [], connections = [], gate = true, tools 
   // The approval gate's own settings are in it too (the blocked folders, the search service it names, whether web needs no question): the gate reads them once, when the
   // Harness starts, so a change in Settings -> Tools reaches the next message only if it restarts the Harness (SAFETY: a blocked folder was not enforced until the host restarted).
   const gateEntry = entries.find(e => e.insert?.some(x => x.id === 'strata-gate')) ?? null;
-  const toolsSignature = createHash('sha256').update(JSON.stringify([mcp, ownRows, webRows, entries.find(e => e.id === 'preset-standard'), gateEntry, env.STRATA_SEARCH_KEY ?? '', mcpEnv, ...(contextOptimizer?.enabled ? [contextOptimizer] : [])])).digest('hex').slice(0, 16);
+  const toolsSignature = createHash('sha256').update(JSON.stringify([mcp, ownRows, webRows, entries.find(e => e.id === 'preset-standard'), gateEntry, env.STRATA_COMPACTION_KEEP_MESSAGES ?? '', env.STRATA_SEARCH_KEY ?? '', mcpEnv, ...(contextOptimizer?.enabled ? [contextOptimizer] : [])])).digest('hex').slice(0, 16);
   return { patch, env, routes, defaultRoute, signature, toolsSignature, shapeTargets, mcpSkipped };
 }
 
