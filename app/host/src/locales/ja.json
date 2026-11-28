@@ -3537,8 +3537,8 @@
   "s9039": "Automatic compaction",
   "s9040": "Summarize older conversation messages to make room.",
   "s9041": "Compaction threshold (tokens; 0 = automatic)",
-  "s9042": "Recent messages to keep (0 = automatic)",
-  "s9043": "The threshold is limited by the model window and space for the reply. Changes apply to the next agent turn.",
+  "s9042": "{0}{1} tok/s",
+  "s9043": "{0}{1} tok/s · 前回の返信",
   "s9044": "Could not load compaction settings.",
   "s9045": "Could not save compaction settings.",
   "s9046": "Saved.",
@@ -3630,6 +3630,12 @@
   "modelPortHint": "ローカルモデルサーバーが使用する開始ポート（既定は 18500）。空欄で自動設定になります。Strata は Spring Boot などのローカルアプリと競合しないようポート 8080 へのプローブを避けます。次回モデル読み込み時に適用されます。",
   "promptCacheSpreadLabel": "プロンプトキャッシュのチェックポイントを分散する",
   "promptCacheSpreadHint": "ローカルモデルに --prompt-cache-spread を渡し、長い会話でチェックポイントが末尾に集中せず後方へ分散して残るようにします。同じ RAM 使用量でハイブリッドモデルの圧縮時の再読み込み時間を短縮します。次回モデル読み込み時に適用されます。",
+  "hideFailedToolsLabel": "失敗したステップを隠す",
+  "hideFailedToolsHint": "アシスタントが試して失敗したステップ（開けなかったページなど）を会話に表示しません。アシスタント自身にはエラーが見えており、やり直せます。拒否されたステップや、あなたの返答が必要なステップは常に表示されます。",
+  "portReservedTitle": "ポート {0} はシステムに予約されています",
+  "portReservedBody": "ポート {0} を使っているプログラムはありませんが、システムが確保しています。Windows では WSL（ミラーモードのネットワーク）、Hyper-V、Docker が原因であることが多いです。Strata はポート {1} で起動し、次回も同じポートを使うので、チャットと設定は同じ場所に残ります。ポートを自分で選ぶには、設定を開いてアプリのポートを指定してください。ポート {0} に保存されたチャットと設定はここには表示されません。",
+  "s9160": "提供終了",
+  "s9161": "アップデートあり",
   "s8502": "No account or API key is needed. Fetch the list and select the free models.",
   "s8501": "FreeLLM sends your messages to Kilo and its providers. They may use prompts and answers to improve models. Do not send confidential data. NVIDIA free models are for trial use.",
   "s9052": "{0} cloud helpers enabled",
@@ -3676,5 +3682,7 @@
   "s9093": "The media gateway did not return a usable response.",
   "s9094": "The media gateway response is too large.",
   "s9095": "Enter a sound prompt and a duration from 0.25 to 60 seconds.",
-  "s9096": "The media gateway did not return audio."
+  "s9096": "The media gateway did not return audio.",
+  "s9901": "Recent messages to keep (0 = automatic)",
+  "s9902": "The threshold is limited by the model window and space for the reply. Changes apply to the next agent turn."
 }

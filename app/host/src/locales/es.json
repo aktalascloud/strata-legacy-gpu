@@ -3537,8 +3537,8 @@
   "s9039": "Automatic compaction",
   "s9040": "Summarize older conversation messages to make room.",
   "s9041": "Compaction threshold (tokens; 0 = automatic)",
-  "s9042": "Recent messages to keep (0 = automatic)",
-  "s9043": "The threshold is limited by the model window and space for the reply. Changes apply to the next agent turn.",
+  "s9042": "{0}{1} tok/s",
+  "s9043": "{0}{1} tok/s · última respuesta",
   "s9044": "Could not load compaction settings.",
   "s9045": "Could not save compaction settings.",
   "s9046": "Saved.",
@@ -3630,6 +3630,12 @@
   "modelPortHint": "El puerto inicial que usan los servidores de modelos locales (18500 por defecto). Déjalo vacío para automático; Strata evita sondear el puerto 8080 para no entrar en conflicto con otras aplicaciones locales como Spring Boot. Se aplica la próxima vez que se cargue un modelo.",
   "promptCacheSpreadLabel": "Distribuir los puntos de control de caché de prompt",
   "promptCacheSpreadHint": "Pasa --prompt-cache-spread a los modelos locales para que los puntos de control se distribuyan a lo largo de conversaciones largas en lugar de agruparse al final. Usa la misma RAM y reduce el tiempo de relectura al compactar en modelos híbridos. Se aplica la próxima vez que se cargue un modelo.",
+  "hideFailedToolsLabel": "Ocultar los pasos fallidos",
+  "hideFailedToolsHint": "Un paso que el asistente intentó y no funcionó, como una página que no se pudo abrir, no aparece en la conversación. El asistente sigue viendo el error y puede volver a intentarlo. Un paso rechazado o que necesita tu respuesta se muestra siempre.",
+  "portReservedTitle": "El puerto {0} está reservado por el sistema",
+  "portReservedBody": "Ningún programa usa el puerto {0}, pero el sistema lo reserva; en Windows suele ser WSL (red en modo reflejado), Hyper-V o Docker. Strata se inició en el puerto {1} y lo usará de nuevo la próxima vez, para que tus chats y ajustes se queden en un solo lugar. Para elegir un puerto tú mismo, abre Ajustes y define el puerto de la aplicación. Los chats y ajustes guardados en el puerto {0} no se muestran aquí.",
+  "s9160": "Ya no se ofrece",
+  "s9161": "Actualización disponible",
   "s8502": "No account or API key is needed. Fetch the list and select the free models.",
   "s8501": "FreeLLM sends your messages to Kilo and its providers. They may use prompts and answers to improve models. Do not send confidential data. NVIDIA free models are for trial use.",
   "s9052": "{0} cloud helpers enabled",
@@ -3676,5 +3682,7 @@
   "s9093": "The media gateway did not return a usable response.",
   "s9094": "The media gateway response is too large.",
   "s9095": "Enter a sound prompt and a duration from 0.25 to 60 seconds.",
-  "s9096": "The media gateway did not return audio."
+  "s9096": "The media gateway did not return audio.",
+  "s9901": "Recent messages to keep (0 = automatic)",
+  "s9902": "The threshold is limited by the model window and space for the reply. Changes apply to the next agent turn."
 }
