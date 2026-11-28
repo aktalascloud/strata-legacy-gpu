@@ -33,6 +33,12 @@ This fork targets Windows with a Tesla P40 and Ivy Bridge CPUs. Desktop 0.2.23 u
 
 Swift IQ3_S, 3 cold runs per build, 7,425 input + 384 output tokens. Median prefill/decode on P40 was 439.1/36.1 tok/s on 0.1.69 and 437.8/35.2 tok/s on 0.1.70. · Медианы трёх холодных прогонов на версию: 439,1/36,1 и 437,8/35,2 ток/с.
 
+MTP tuning on Ivy Bridge/P40, 1 GPU, spec window 3. Keep `--spec-min-p 0.50`. With concurrent compiler load, three cold pairs per candidate (7,421 input + 384 output tokens) gave median decode 35.5 vs 28.0 tok/s for 0.50/0.35, and 37.2 vs 36.8 tok/s for 0.50/0.65. A same-threshold repeat produced different text, so answer differences in these runs do not establish a threshold effect.
+
+Проверка MTP на Ivy Bridge/P40, окно 3. Оставлен порог 0,50. Пороги 0,35 и 0,65 не улучшили медиану своих парных серий. Замеры шли при параллельной компиляции.
+
+Rebuilt and deployed the same upstream revision. Three cold runs after restart (7,425 input + 384 output tokens, no cache hits) gave median prefill/decode of 438.4/35.3 tok/s. Text, OCR and one LAN swarm call passed. · После пересборки медианы 438,4/35,3 ток/с. Текст, OCR и LAN-запрос Роя прошли.
+
 ## Models
 
 We recommend **ISTA-DASLab first**, then **Unsloth** and other providers, where a compatible model fits.
