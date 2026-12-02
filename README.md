@@ -27,9 +27,9 @@
 
 ## Windows · Tesla P40 / Ivy Bridge
 
-This fork targets Windows with a Tesla P40 and Ivy Bridge CPUs. Desktop 0.2.23 uses AVX/F16C, Rust opt-level 3 and fat LTO. The Strata 0.1.70 engine uses CUDA 12.9 (sm_61) and the AVX ISA floor. [Engine build](legacy-p40/build.ps1) · [Desktop patches](legacy-p40/patches/)
+This fork targets Windows with a Tesla P40 and Ivy Bridge CPUs. Desktop 0.2.24 uses AVX/F16C, Rust opt-level 3 and fat LTO. The Strata 0.1.72 engine uses CUDA 12.9 (sm_61) and the AVX ISA floor. [Engine build](legacy-p40/build.ps1) · [Desktop patches](legacy-p40/patches/)
 
-Форк для Windows, Tesla P40 и Ivy Bridge. Рабочий профиль Swift IQ3_S использует 256K, Q4 KV, mmap, кириллический словарь MTP, префилл 1536 и резерв 200 МиБ. Desktop сохраняет русскую локализацию, автозагрузку Swift, трей и помощников Роя.
+Форк для Windows, Tesla P40 и Ivy Bridge. Рабочий профиль Swift IQ3_S использует 256K, Q4 KV, mmap, кириллический словарь MTP, префилл 1536 и резерв 200 МиБ. Desktop сохраняет русскую локализацию, автозагрузку Swift, трей и помощников Роя. Control 0.1.72 учитывает все части GGUF при расчёте бюджета кэша. [PR #7579](https://github.com/Niko1221/Strata/pull/7579)
 
 Swift IQ3_S, 3 cold runs per build, 7,425 input + 384 output tokens. Median prefill/decode on P40 was 439.1/36.1 tok/s on 0.1.69 and 437.8/35.2 tok/s on 0.1.70. · Медианы трёх холодных прогонов на версию: 439,1/36,1 и 437,8/35,2 ток/с.
 
@@ -38,6 +38,11 @@ MTP tuning on Ivy Bridge/P40, 1 GPU, spec window 3. Keep `--spec-min-p 0.50`. Wi
 Проверка MTP на Ivy Bridge/P40, окно 3. Оставлен порог 0,50. Пороги 0,35 и 0,65 не улучшили медиану своих парных серий. Замеры шли при параллельной компиляции.
 
 Rebuilt and deployed the same upstream revision. Three cold runs after restart (7,425 input + 384 output tokens, no cache hits) gave median prefill/decode of 438.4/35.3 tok/s. Text, OCR and one LAN swarm call passed. · После пересборки медианы 438,4/35,3 ток/с. Текст, OCR и LAN-запрос Роя прошли.
+
+
+Desktop 0.2.24 with the 0.1.72 engine and Control, upstream `03bb4f48`. On the same generated workload, three cold runs gave medians of 394.0/23.9 tok/s on 0.1.70 and 401.2/28.2 tok/s on 0.1.72. Input framing changed from 7,425 to 7,467 tokens (384 output). The prior 0.1.70 series reached 438.4/35.3 tok/s, so these runs do not isolate an engine speedup.
+
+На 0.1.72 прошли запуск Swift на 256K с резервом 200 МиБ, OCR и реальный вызов KoboldCpp в Рое. Новый Control учитывает 77,8 ГиБ обеих частей GGUF вместо 41,8 ГиБ первой части.
 
 ## Models
 
@@ -120,7 +125,7 @@ Not sure what fits? [Choose a model for your computer](docs/MODELS.md#pick-by-me
 Install the app, choose a model, and start chatting. There is one installer for each system. On first start the app
 downloads the engine for your graphics card. [Help with the installer](docs/INSTALL.md#the-app).
 
-<sub>Files: `Strata-0.2.23-windows-x64-setup.exe` · `Strata-0.2.23-linux-x86_64.AppImage` · `Strata-0.2.23-macos-arm64.dmg`</sub>
+<sub>Files: `Strata-0.2.24-windows-x64-setup.exe` · `Strata-0.2.24-linux-x86_64.AppImage` · `Strata-0.2.24-macos-arm64.dmg`</sub>
 
 <p align="center">
   <img src="docs/media/app-chat.png" width="900" alt="Strata desktop app with a chat and live code preview side by side">

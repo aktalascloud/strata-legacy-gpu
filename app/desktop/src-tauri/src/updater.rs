@@ -223,6 +223,11 @@ struct Progress {
     error: Option<String>,
 }
 
+struct StagedUpdate {
+    update: tauri_plugin_updater::Update,
+    bytes: Vec<u8>,
+}
+
 impl Progress {
     fn json(&self) -> serde_json::Value {
         serde_json::json!({
@@ -271,20 +276,11 @@ async fn check(app: &AppHandle) -> Result<serde_json::Value, String> {
     Ok(out)
 }
 
-async fn install(app: AppHandle, progress: Arc<Mutex<Progress>>) {
-    let fail = |message: String| {
-        let mut p = progress.lock().unwrap();
-        p.state = "error";
-        p.error = Some(message);
-    };
-    let updater = match updater_for(&app) {
-        Ok(u) => u,
-        Err(e) => return fail(e),
-    };
-    let update = match updater.check().await {
-        Ok(Some(update)) => update,
-        Ok(None) => return fail("There is no newer version of the Strata app.".into()),
-        Err(e) => return fail(e.to_string()),
+async fn stage_download(app: &AppHandle, progress: &Arc<Mutex<Progress>>) -> Result<StagedUpdate, String> {
+    let updater = updater_for(app)?;
+    let update = match updater.check().await.map_err(|e| e.to_string())? {
+        Some(update) => update,
+        None => return Err("There is no newer version of the Strata app.".into()),
     };
     {
         let mut p = progress.lock().unwrap();
@@ -298,25 +294,31 @@ async fn install(app: AppHandle, progress: Arc<Mutex<Progress>>) {
             p.total = total.unwrap_or(p.total);
         }
     };
-    let on_finish = {
-        let progress = progress.clone();
-        move || progress.lock().unwrap().state = "installing"
-    };
-    // Tauri checks the installer's minisign signature when it downloads it. Installing is done here, not by the plugin's
-    // download_and_install: on Windows this app lives in a kill-on-close Job Object, and an installer the plugin starts is in
-    // that job, so it is ended the moment the app exits and the update never happens. `launch_installer` starts it outside
-    // the job; the app then exits and the installer (passive: a progress window, no questions) replaces it and starts it again.
-    let bytes = match update.download(on_chunk, on_finish).await {
-        Ok(bytes) => bytes,
-        Err(e) => return fail(e.to_string()),
+    let bytes = update.download(on_chunk, || {}).await.map_err(|e| e.to_string())?;
+    Ok(StagedUpdate { update, bytes })
+}
+
+async fn apply_bytes(app: AppHandle, staged_update: StagedUpdate, progress: Arc<Mutex<Progress>>) {
+    let fail = |message: String| {
+        let mut p = progress.lock().unwrap();
+        p.state = "error";
+        p.error = Some(message);
     };
     progress.lock().unwrap().state = "installing";
-    match launch_installer(&update.version, &bytes) {
+    #[cfg(windows)]
+    {
+        // Stop the App Host and Control Python tree before starting NSIS so DLLs/_bz2.pyd are unlocked (#7396).
+        let app_stop = app.clone();
+        let _ = tauri::async_runtime::spawn_blocking(move || crate::stop_host(&app_stop)).await;
+    }
+    // Tauri checked the installer's minisign signature during `update.download`. On Windows this app lives in a kill-on-close
+    // Job Object, so `launch_installer` starts NSIS outside the job before exiting; elsewhere `update.install` replaces in place.
+    match launch_installer(&staged_update.update.version, &staged_update.bytes) {
         Ok(()) => {
             progress.lock().unwrap().state = "done";
             app.exit(0);
         }
-        Err(first) => match update.install(&bytes) {
+        Err(first) => match staged_update.update.install(&staged_update.bytes) {
             Ok(()) => {
                 progress.lock().unwrap().state = "done";
                 app.restart();
@@ -324,6 +326,37 @@ async fn install(app: AppHandle, progress: Arc<Mutex<Progress>>) {
             Err(e) => fail(format!("{first}; {e}")),
         },
     }
+}
+
+async fn download_only(app: AppHandle, progress: Arc<Mutex<Progress>>, staged: Arc<Mutex<Option<StagedUpdate>>>) {
+    match stage_download(&app, &progress).await {
+        Ok(ready) => {
+            *staged.lock().unwrap() = Some(ready);
+            progress.lock().unwrap().state = "staged";
+        }
+        Err(message) => {
+            let mut p = progress.lock().unwrap();
+            p.state = "error";
+            p.error = Some(message);
+        }
+    }
+}
+
+async fn install(app: AppHandle, progress: Arc<Mutex<Progress>>, staged: Arc<Mutex<Option<StagedUpdate>>>) {
+    let existing = staged.lock().unwrap().take();
+    let ready = match existing {
+        Some(s) => s,
+        None => match stage_download(&app, &progress).await {
+            Ok(s) => s,
+            Err(message) => {
+                let mut p = progress.lock().unwrap();
+                p.state = "error";
+                p.error = Some(message);
+                return;
+            }
+        },
+    };
+    apply_bytes(app, ready, progress).await;
 }
 
 /// Windows: write the verified installer to a temp folder and start it detached and outside the app's Job Object.
@@ -411,7 +444,7 @@ fn read_request_head(stream: &mut TcpStream, timeout: Duration) -> Option<String
     Some(String::from_utf8_lossy(&buf).to_string())
 }
 
-fn handle(mut stream: TcpStream, app: &AppHandle, token: &str, host_port: u16, progress: &Arc<Mutex<Progress>>) {
+fn handle(mut stream: TcpStream, app: &AppHandle, token: &str, host_port: u16, progress: &Arc<Mutex<Progress>>, staged: &Arc<Mutex<Option<StagedUpdate>>>) {
     if stream.set_write_timeout(Some(Duration::from_secs(5))).is_err() {
         return;
     }
@@ -427,15 +460,47 @@ fn handle(mut stream: TcpStream, app: &AppHandle, token: &str, host_port: u16, p
     }
     let mut parts = request.split_whitespace();
     let (method, path) = (parts.next().unwrap_or(""), parts.next().unwrap_or(""));
+    if crate::legacy_desktop_profile() && method == "POST" &&
+        matches!(path, "/app-update/download" | "/app-update/apply" | "/app-update/install") {
+        return respond(&mut stream, "403 Forbidden", &serde_json::json!({ "error": "This custom Desktop uses a protected local profile. Update it from your fork instead." }));
+    }
     match (method, path) {
         ("GET", "/app-update/check") => match tauri::async_runtime::block_on(check(app)) {
             Ok(value) => respond(&mut stream, "200 OK", &value),
             Err(e) => respond(&mut stream, "502 Bad Gateway", &serde_json::json!({ "error": e })),
         },
-        ("POST", "/app-update/install") => {
-            if crate::legacy_desktop_profile() {
-                return respond(&mut stream, "403 Forbidden", &serde_json::json!({ "error": "This custom Desktop uses a protected local profile. Update it from your fork instead." }));
+        ("POST", "/app-update/download") => {
+            {
+                let mut p = progress.lock().unwrap();
+                if p.state == "downloading" || p.state == "installing" {
+                    return respond(&mut stream, "409 Conflict", &serde_json::json!({ "error": "An app update is already running." }));
+                }
+                if p.state == "staged" && staged.lock().unwrap().is_some() {
+                    return respond(&mut stream, "200 OK", &p.json());
+                }
+                *p = Progress { state: "downloading", ..Default::default() };
             }
+            tauri::async_runtime::spawn(download_only(app.clone(), progress.clone(), staged.clone()));
+            respond(&mut stream, "202 Accepted", &progress.lock().unwrap().json());
+        }
+        ("POST", "/app-update/apply") => {
+            let ready = {
+                let mut p = progress.lock().unwrap();
+                if p.state == "downloading" || p.state == "installing" {
+                    return respond(&mut stream, "409 Conflict", &serde_json::json!({ "error": "An app update is already running." }));
+                }
+                let taken = staged.lock().unwrap().take();
+                if taken.is_none() {
+                    return respond(&mut stream, "409 Conflict", &serde_json::json!({ "error": "No downloaded app update is staged." }));
+                }
+                p.state = "installing";
+                taken.unwrap()
+            };
+            let snap = progress.lock().unwrap().json();
+            respond(&mut stream, "202 Accepted", &snap);
+            tauri::async_runtime::spawn(apply_bytes(app.clone(), ready, progress.clone()));
+        }
+        ("POST", "/app-update/install") => {
             {
                 let mut p = progress.lock().unwrap();
                 if p.state == "downloading" || p.state == "installing" {
@@ -443,7 +508,7 @@ fn handle(mut stream: TcpStream, app: &AppHandle, token: &str, host_port: u16, p
                 }
                 *p = Progress { state: "downloading", ..Default::default() };
             }
-            tauri::async_runtime::spawn(install(app.clone(), progress.clone()));
+            tauri::async_runtime::spawn(install(app.clone(), progress.clone(), staged.clone()));
             respond(&mut stream, "202 Accepted", &progress.lock().unwrap().json());
         }
         ("GET", "/app-update/status") => respond(&mut stream, "200 OK", &progress.lock().unwrap().json()),
@@ -482,6 +547,23 @@ fn handle(mut stream: TcpStream, app: &AppHandle, token: &str, host_port: u16, p
             let text = value.to_string();
             let _ = stream.write_all(format!("{:X}\r\n{}\r\n0\r\n\r\n", text.len(), text).as_bytes());
         }
+        ("POST", p) if p.starts_with("/shell/title") => {
+            let title = crate::shell::clean_text(&crate::shell::query_value(p, "title").unwrap_or_default(), 120);
+            let updated = if !title.is_empty() {
+                tauri::Manager::get_webview_window(app, "main").map(|w| w.set_title(&title).is_ok()).unwrap_or(false)
+            } else {
+                false
+            };
+            respond(&mut stream, "200 OK", &serde_json::json!({ "updated": updated }))
+        }
+        ("POST", p) if p.starts_with("/shell/autostart") => {
+            let enabled = matches!(crate::shell::query_value(p, "enabled").as_deref(), Some("1") | Some("true"));
+            if crate::legacy_desktop_profile() {
+                return respond(&mut stream, "403 Forbidden", &serde_json::json!({ "error": "Use the registered Swift profile launcher to change startup." }));
+            }
+            let updated = crate::shell::apply_autostart(enabled).is_ok();
+            respond(&mut stream, "200 OK", &serde_json::json!({ "updated": updated, "enabled": enabled }))
+        }
         // The host asks for a desktop notification (an approval is waiting): title and body are in the query, bounded and cleaned here.
         ("POST", p) if p.starts_with("/shell/notify") => {
             let title = crate::shell::clean_text(&crate::shell::query_value(p, "title").unwrap_or_default(), 120);
@@ -496,6 +578,35 @@ fn handle(mut stream: TcpStream, app: &AppHandle, token: &str, host_port: u16, p
     }
 }
 
+const STALE_TEMP_UPDATE_AGE: Duration = Duration::from_secs(24 * 3600);
+
+/// Sweep stale `strata-app-update-*` temporary installer folders older than `max_age`.
+pub(crate) fn sweep_stale_temp_updates(temp_dir: &Path, now: std::time::SystemTime, max_age: Duration) -> usize {
+    let Ok(entries) = std::fs::read_dir(temp_dir) else { return 0 };
+    let mut removed = 0usize;
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let Some(name_str) = name.to_str() else { continue };
+        if !name_str.starts_with("strata-app-update-") {
+            continue;
+        }
+        let Ok(meta) = entry.metadata() else { continue };
+        if meta.file_type().is_symlink() || !meta.file_type().is_dir() {
+            continue;
+        }
+        let is_stale = meta
+            .modified()
+            .ok()
+            .and_then(|m| now.duration_since(m).ok())
+            .map(|age| age > max_age)
+            .unwrap_or(false);
+        if is_stale && std::fs::remove_dir_all(entry.path()).is_ok() {
+            removed += 1;
+        }
+    }
+    removed
+}
+
 /// Open the bridge on a free loopback port. Returns None if the listener cannot be bound (the app then simply has no
 /// in-app update; the Terminal's `strata update --app` still works).
 pub fn start(app: &AppHandle, token: String, host_port: u16) -> Option<Bridge> {
@@ -503,9 +614,11 @@ pub fn start(app: &AppHandle, token: String, host_port: u16) -> Option<Bridge> {
     let port = listener.local_addr().ok()?.port();
     let progress = Arc::new(Mutex::new(Progress::default()));
     let active = Arc::new(AtomicUsize::new(0));
+    let staged = Arc::new(Mutex::new(None));
     let app = app.clone();
     let secret = token.clone();
     std::thread::spawn(move || {
+        let _ = sweep_stale_temp_updates(&std::env::temp_dir(), std::time::SystemTime::now(), STALE_TEMP_UPDATE_AGE);
         for stream in listener.incoming().flatten() {
             // A folder window can stay open while notifications and update status still need the bridge.
             #[cfg(windows)]
@@ -516,15 +629,15 @@ pub fn start(app: &AppHandle, token: String, host_port: u16) -> Option<Bridge> {
                     respond(&mut stream, "503 Service Unavailable", &serde_json::json!({ "error": "The bridge is busy." }));
                     continue;
                 };
-                let (app, secret, progress) = (app.clone(), secret.clone(), progress.clone());
+                let (app, secret, progress, staged) = (app.clone(), secret.clone(), progress.clone(), staged.clone());
                 // A failed spawn drops the closure and its permit; unwinding a worker does too.
                 let _ = std::thread::Builder::new().spawn(move || {
                     let _permit = permit;
-                    handle(stream, &app, &secret, host_port, &progress);
+                    handle(stream, &app, &secret, host_port, &progress, &staged);
                 });
             }
             #[cfg(not(windows))]
-            handle(stream, &app, &secret, host_port, &progress);
+            handle(stream, &app, &secret, host_port, &progress, &staged);
         }
     });
     Some(Bridge { url: format!("http://127.0.0.1:{port}"), token })
@@ -689,9 +802,38 @@ mod tests {
 
     #[test]
     fn custom_profile_env_vars_detects_active_launcher_overrides() {
-        std::env::set_var("STRATA_DESKTOP_DATA_DIR", r"C:\Strata\Data");
+        std::env::set_var("STRATA_MODELS_DIR", r"C:\Strata\Models");
         let vars = custom_profile_env_vars();
-        assert!(vars.iter().any(|v| v == "STRATA_DESKTOP_DATA_DIR"), "{vars:?}");
-        std::env::remove_var("STRATA_DESKTOP_DATA_DIR");
+        assert!(vars.iter().any(|v| v == "STRATA_MODELS_DIR"), "{vars:?}");
+        std::env::remove_var("STRATA_MODELS_DIR");
+    }
+
+    #[test]
+    fn nsis_install_section_stops_own_processes_before_extract() {
+        let nsi = include_str!("../nsis/installer.nsi");
+        let install_start = nsi.find("Section Install").expect("Section Install missing");
+        let section = &nsi[install_start..];
+        let stop_at = section.find("!insertmacro StrataStopOwnProcesses \"$INSTDIR\"").expect("StrataStopOwnProcesses missing in Section Install");
+        let copy_at = section.find("File \"${MAINBINARYSRCPATH}\"").expect("MAINBINARYSRCPATH missing in Section Install");
+        assert!(stop_at < copy_at, "StrataStopOwnProcesses must run before extracting files");
+    }
+
+    #[test]
+    fn stale_temp_update_folders_are_swept_while_fresh_ones_stay() {
+        let root = std::env::temp_dir().join(format!("strata-updater-sweep-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let stale = root.join("strata-app-update-0.2.20");
+        let fresh = root.join("strata-app-update-0.2.23");
+        let unrelated = root.join("other-folder");
+        std::fs::create_dir_all(&stale).unwrap();
+        std::fs::create_dir_all(&fresh).unwrap();
+        std::fs::create_dir_all(&unrelated).unwrap();
+        //Simulate `now` 25 hours in the future for `stale`, then test both thresholds.
+        let future = std::time::SystemTime::now() + Duration::from_secs(25 * 3600);
+        assert_eq!(sweep_stale_temp_updates(&root, std::time::SystemTime::now(), STALE_TEMP_UPDATE_AGE), 0);
+        assert!(stale.exists() && fresh.exists());
+        assert_eq!(sweep_stale_temp_updates(&root, future, STALE_TEMP_UPDATE_AGE), 2);
+        assert!(!stale.exists() && !fresh.exists() && unrelated.exists());
+        let _ = std::fs::remove_dir_all(&root);
     }
 }
