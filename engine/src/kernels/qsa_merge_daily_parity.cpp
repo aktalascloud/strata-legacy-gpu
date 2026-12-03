@@ -285,6 +285,46 @@ struct Harness {
     }
 };
 
+int check_dp4a(Harness& hx, std::mt19937& rng) {
+#if defined(_WIN32)
+    _putenv_s("STRATA_PATTN_DP4A", "1");
+#else
+    setenv("STRATA_PATTN_DP4A", "1", 1);
+#endif
+    const int widths[] = {0, 1, 31, 63, 64, 65, 127, 1023, 2049, 2051};
+    double squares = 0.0;
+    size_t values = 0, cases = 0;
+    float peak = 0.0f;
+    for (int fmt : {kFmtInt8, kFmtQ4, kFmtK8V4}) {
+        for (int repetition = 0; repetition < 5; ++repetition) {
+            for (int i = 0; i < 10; ++i) {
+                Case c{fmt, 2112, 4, {widths[i], widths[(i + 1) % 10], widths[(i + 4) % 10], widths[(i + 7) % 10]}};
+                hx.prepare(c, rng);
+                k::qsa_decode_attn_batch(hx.q, hx.pools.view(fmt, hx.table), hx.ids, hx.steps, c.cap,
+                                         hx.s, hx.scratch, hx.attn_old, c.n_q, nullptr);
+                if (!k::qsa_prefill_attn_dp4a(hx.q, hx.pools.view(fmt, hx.table), hx.ids, hx.steps, c.cap,
+                                              hx.s, hx.scratch, hx.attn_new, c.n_q, nullptr)) return 2;
+                size_t n = static_cast<size_t>(c.n_q * hx.s.n_head * hx.s.head_dim);
+                std::vector<float> ref(n), out(n);
+                ck(cudaMemcpy(ref.data(), hx.attn_old, n * 4, cudaMemcpyDeviceToHost), "read reference");
+                ck(cudaMemcpy(out.data(), hx.attn_new, n * 4, cudaMemcpyDeviceToHost), "read DP4A");
+                for (size_t j = 0; j < n; ++j) {
+                    if (!std::isfinite(ref[j]) || !std::isfinite(out[j])) return 3;
+                    float error = std::abs(ref[j] - out[j]);
+                    peak = std::max(peak, error);
+                    squares += (double)error * error;
+                }
+                values += n;
+                ++cases;
+            }
+        }
+    }
+    std::printf("DP4A accuracy: %zu cases, %zu values, max %.8f, RMSE %.8f\n",
+                cases, values, peak, std::sqrt(squares / values));
+    if (peak > 0.002f || std::sqrt(squares / values) > 0.0002) return 4;
+    return 0;
+}
+
 void bench(Harness& hx, std::mt19937& rng) {
     std::printf("\n--bench: CUDA events over 200 calls per arm, each arm warmed outside timing, same buffers.\n"
                 "chunks BAB: B1(Daily chunk) -> A(upstream chunk) -> B2(Daily chunk); merges on hot partials:\n"
@@ -355,12 +395,13 @@ void bench(Harness& hx, std::mt19937& rng) {
 
 int main(int argc, char** argv) {
     int device = 0;
-    bool do_bench = false;
+    bool do_bench = false, dp4a = false;
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--bench") == 0) do_bench = true;
+        else if (std::strcmp(argv[i], "--dp4a") == 0) dp4a = true;
         else if (std::strcmp(argv[i], "--device") == 0 && i + 1 < argc) device = std::atoi(argv[++i]);
         else {
-            std::fprintf(stderr, "usage: qsa_merge_daily_parity [--device N] [--bench]\n");
+            std::fprintf(stderr, "usage: qsa_merge_daily_parity [--device N] [--bench] [--dp4a]\n");
             return 2;
         }
     }
@@ -376,7 +417,9 @@ int main(int argc, char** argv) {
 
     std::mt19937 rng(20261004u);
     Harness hx;
-    hx.init(rng, 7, 32768);
+    if (dp4a && (prop.major != 6 || prop.minor != 1)) return 77;
+    hx.init(rng, 7, dp4a ? 2112 : 32768);
+    if (dp4a) return check_dp4a(hx, rng);
 
     // 1023 / 1024 / 1025 and 16383 / 16385: the v2 merge's U = 16 chunks x 64 cells block edges
     const int32_t widths[] = {-1, 0, 1, 63, 64, 65, 1023, 1024, 1025, 2051, 4096, 16383, 16384, 16385, 32768, std::numeric_limits<int32_t>::max()};

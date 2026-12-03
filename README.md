@@ -56,6 +56,12 @@ Follow-up on the Tesla P40 with 16 rotating weight sets. At width 3 the full HC 
 
 Повторная проверка #7709 на P40. Быстрый down со штатным up ускорил проход ядра на холодных весах, но проиграл на обоих длинных запросах Swift. Медиана выросла с 30,00 до 31,85 с. Штатное ядро сохранено.
 
+Pascal prefill now has an opt-in DP4A path for Q4_0, INT8 and K8V4 KV (STRATA_PATTN_DP4A=1). On the P40, an isolated Q4 attention batch at width 2051 went from 0.874 to 0.761 ms. The GPU test passed 150 cases for three KV formats (3,686,400 values, max absolute error 0.00013220, RMSE 0.00000975). On Swift IQ3_S with 0.1.72, swapping the attention path on the same binary moved prefill from 407.7 to 410.4 tok/s across two cold 7,467-token prompts and from 395.6 to 397.0 tok/s on one 29,559-token prompt. Each run generated 384 tokens. The engine defaults to off. The local Swift profile enables the switch.
+
+Ускорение DP4A для Pascal доступно через STRATA_PATTN_DP4A=1. Полный префилл Swift почти не изменился. В локальном профиле Swift опция включена. [Issue #7703](https://github.com/Niko1221/Strata/issues/7703)
+
+The seven scheduling switches from PR #7706 did not reproduce a decode gain on this Swift setup. At 7,467 input tokens, mean decode over two runs moved from 32.4 to 30.6 tok/s. The 29,559-token single run moved from 30.9 to 26.9 tok/s. The Swift profile keeps its existing scheduler settings. [PR #7706](https://github.com/Niko1221/Strata/pull/7706)
+
 ## Models
 
 We recommend **ISTA-DASLab first**, then **Unsloth** and other providers, where a compatible model fits.
