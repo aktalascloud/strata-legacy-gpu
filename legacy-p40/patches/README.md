@@ -10,5 +10,6 @@
 - Выключение reasoning для помощника KoboldCpp. Honor reasoning off for a KoboldCpp helper. [06](desktop/06-kobold-swarm-reasoning-off.patch)
 - Проверка файлов цельной сборки движка. Verify monolithic engine files. [07](desktop/07-monolithic-engine-receipt.patch)
 - Быстрая проверка отсутствия cloudflared при запуске. Faster startup when cloudflared is absent. [08](desktop/08-windows-cloudflared-preflight.patch)
+- Архивные чаты хранятся до ручного удаления. Keep archived chats until manually deleted. [09](desktop/09-keep-archived-chats.patch)
 
 - Control учитывает обе части Swift GGUF в бюджете кэша диалогов. Control counts all split GGUF files in its conversation cache budget. [PR #7579](https://github.com/Niko1221/Strata/pull/7579) · [Patch](control/01-split-gguf-cache-budget.patch)

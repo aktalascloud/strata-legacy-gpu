@@ -984,70 +984,6 @@ export async function removeWorkspace(id: string) {
   void ws;
 }
 
-/**
- * Pins a conversation to the top of its workspace.
- *
- * Sessions are currently ordered by recency, which is right until you have
- * thirty of them and two matter. `Session.pinned` has existed in the type since
- * the beginning and was never written to.
- */
-export const ARCHIVED_CHAT_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
-
-export function splitExpiredArchivedSessions(
-  sessions: Session[],
-  now = Date.now(),
-  liveIds: ReadonlySet<string> = new Set(),
-): { kept: Session[]; expired: Session[] } {
-  const kept: Session[] = [];
-  const expired: Session[] = [];
-  for (const s of sessions) {
-    if (!s.archived || liveIds.has(s.id)) {
-      kept.push(s);
-      continue;
-    }
-    // Only a chat that records WHEN it was archived can expire. A chat archived before archivedAt existed (0.2.23 and older) has no date: it
-    // is never judged by its last update or its creation (that would delete every old archived chat at the first start); it is stamped first.
-    const at = s.archivedAt ? Date.parse(s.archivedAt) : NaN;
-    if (Number.isFinite(at) && now - at >= ARCHIVED_CHAT_RETENTION_MS) {
-      expired.push(s);
-    } else {
-      kept.push(s);
-    }
-  }
-  return { kept, expired };
-}
-
-/**
- * The archived chats that carry no archivedAt (archived by 0.2.23 or older) get archivedAt = now, so their seven days start now and a chat
- * archived long ago is never deleted at the first start of the version that expires them. Returns the same list when none needs it.
- */
-export function stampLegacyArchivedSessions(sessions: Session[], nowIso: string): { sessions: Session[]; stamped: number } {
-  let stamped = 0;
-  const next = sessions.map((s) => {
-    if (!s.archived || s.archivedAt) return s;
-    stamped++;
-    return { ...s, archivedAt: nowIso };
-  });
-  return { sessions: stamped ? next : sessions, stamped };
-}
-
-/**
- * One expiry pass. A pass that had to stamp a legacy archived chat only stamps (and saves): it deletes nothing, so no chat can be stamped
- * and deleted in the same load. Otherwise the chats archived seven days ago or more are deleted (not the one a turn is running in).
- */
-export function pruneExpiredArchivedSessions(now = Date.now()): number {
-  const stamp = stampLegacyArchivedSessions(state.sessions, new Date(now).toISOString());
-  if (stamp.stamped) {
-    persistSessions(stamp.sessions);
-    set({ sessions: stamp.sessions });
-    return 0;
-  }
-  const { expired } = splitExpiredArchivedSessions(state.sessions, now, new Set(liveTurns.keys()));
-  if (!expired.length) return 0;
-  for (const s of expired) deleteSession(s.id);
-  return expired.length;
-}
-
 export function toggleArchive(id: string, nowIso = new Date().toISOString()) {
   const sessions = state.sessions.map((s) => {
     if (s.id !== id) return s;
@@ -1058,6 +994,13 @@ export function toggleArchive(id: string, nowIso = new Date().toISOString()) {
   set({ sessions });
 }
 
+/**
+ * Pins a conversation to the top of its workspace.
+ *
+ * Sessions are currently ordered by recency, which is right until you have
+ * thirty of them and two matter. `Session.pinned` has existed in the type since
+ * the beginning and was never written to.
+ */
 export function togglePin(id: string) {
   const sessions = state.sessions.map((s) => (s.id === id ? { ...s, pinned: !s.pinned } : s));
   persistSessions(sessions);
@@ -1587,8 +1530,6 @@ function leavingPage() {
 if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.addEventListener) {
   window.addEventListener('pagehide', leavingPage);
   document.addEventListener?.('visibilitychange', () => { if (document.visibilityState === 'hidden') leavingPage(); });
-  const archiveSweep = setInterval(() => { pruneExpiredArchivedSessions(); }, 60 * 60 * 1000);
-  (archiveSweep as unknown as { unref?: () => void }).unref?.();
 }
 
 let chatsRead = false;
@@ -1607,7 +1548,6 @@ export async function loadChatsFromHost() {
     if (!state.sessions.length) { try { set({ sessions: readBrowserSessions(browserStorage).sessions.map(fixSession) }); } catch { /* none */ } }
     for (const s of state.sessions) sessionWriter.adopt(s, null);
     sessionWriter.enable();
-    pruneExpiredArchivedSessions();
     return;
   }
   chatsRead = true;
@@ -1622,7 +1562,6 @@ export async function loadChatsFromHost() {
   // Whatever the host does not have yet (a chat it refused during the move, a last-moment copy) is sent now; a refusal raises the notice.
   sessionWriter.schedule(sessions);
   sessionWriter.enable();
-  pruneExpiredArchivedSessions();
   void resumeSessions();
 }
 

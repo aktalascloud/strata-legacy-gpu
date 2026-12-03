@@ -511,7 +511,7 @@ export interface Session {
   tokensIn: number;
   tokensOut: number;
   pinned?: boolean;
-  /** Put away without deleting immediately; archived chats are automatically removed after 7 days. */
+  /** Archive a chat while keeping its history. */
   archived?: boolean;
   /** ISO timestamp when this conversation was archived, used for 7-day automatic removal. */
   archivedAt?: string;

@@ -44,6 +44,14 @@ Desktop 0.2.24 with the 0.1.72 engine and Control, upstream `03bb4f48`. On the s
 
 На 0.1.72 прошли запуск Swift на 256K с резервом 200 МиБ, OCR и реальный вызов KoboldCpp в Рое. Новый Control учитывает 77,8 ГиБ обеих частей GGUF вместо 41,8 ГиБ первой части.
 
+The rebuild of `03bb4f48` with the P40 profile gave median prefill/decode of **410.6/31.5 tok/s** on three cold Swift runs (7,467 input and 384 output tokens, zero reused tokens). Text, OCR, the Windows logon command and a LAN swarm request passed. The Desktop fork keeps archived chats until manual deletion.
+
+Повторная сборка `03bb4f48` дала медианы **410,6/31,5 ток/с** на трёх холодных прогонах Swift. Проверены текст, OCR, команда автозапуска Windows и LAN-помощник Роя. Архивные чаты хранятся до ручного удаления.
+
+[PR #7709](https://github.com/Niko1221/Strata/pull/7709) on the same P40: 3,072 bitwise parity cases passed. At width 3 the HC read took 91.4 µs (111.7 µs before). On three matched cold Swift requests, median decode rose from 31.5 to 33.0 tok/s, prefill fell from 410.6 to 387.1 tok/s and median prefill plus decode increased from 30.35 to 31.00 s. The production profile keeps the default kernel.
+
+PR #7709 ускорил чтение гиперсвязей на P40 и прошёл проверку побитового совпадения. Суммарное время длинного запроса выросло на 2,2%, поэтому в рабочем профиле оставлено штатное ядро.
+
 ## Models
 
 We recommend **ISTA-DASLab first**, then **Unsloth** and other providers, where a compatible model fits.
