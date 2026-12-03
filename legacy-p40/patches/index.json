@@ -10,7 +10,7 @@
       "base": "03bb4f48bad58361bd44a3a5b360fa20ab0de6a8",
       "status": "selected",
       "patch": "engine/01-sm61-prefill-dp4a.patch",
-      "sha256": "2ab3e2b4d6cae7b3e0ee5cc8be3b12f37f67116d34ee5fc6a89bef48e5bb60bb"
+      "sha256": "de93a8ab415d28aed24e9ad79b4a35b86c2c4d247c658d8ed68f67b76b96cea0"
     }
   ]
 }

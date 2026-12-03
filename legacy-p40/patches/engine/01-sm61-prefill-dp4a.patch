@@ -392,7 +392,7 @@ index be473d578..f833680d4 100644
      // 1023 / 1024 / 1025 and 16383 / 16385: the v2 merge's U = 16 chunks x 64 cells block edges
      const int32_t widths[] = {-1, 0, 1, 63, 64, 65, 1023, 1024, 1025, 2051, 4096, 16383, 16384, 16385, 32768, std::numeric_limits<int32_t>::max()};
 diff --git a/engine/src/prefill/prefill.cpp b/engine/src/prefill/prefill.cpp
-index 728ba2294..f3850d9ee 100644
+index 728ba2294..0fe7eb89d 100644
 --- a/engine/src/prefill/prefill.cpp
 +++ b/engine/src/prefill/prefill.cpp
 @@ -5564,6 +5564,11 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
@@ -400,7 +400,7 @@ index 728ba2294..f3850d9ee 100644
                          for (int64_t t0 = 0; t0 < T; t0 += m.attn_batch) {
                              const int64_t nb = std::min(m.attn_batch, T - t0);
 +#if !defined(STRATA_GPU_METAL)
-+                            if (strata::kernels::qsa_prefill_attn_dp4a(m.q + t0 * kQW, pools, m.sel_ids + t0 * m.cap,
++                            if (T >= 512 && strata::kernels::qsa_prefill_attn_dp4a(m.q + t0 * kQW, pools, m.sel_ids + t0 * m.cap,
 +                                                                   m.steps_dev + t0 * strata::kernels::kStepCount, m.cap,
 +                                                                   s, m.attn_scratch, m.attn + t0 * kQW, nb, m.cs)) continue;
 +#endif
@@ -412,7 +412,7 @@ index 728ba2294..f3850d9ee 100644
                              for (int64_t q0 = 0; q0 < T; q0 += m.attn_batch) {
                                  const int64_t nb = std::min(m.attn_batch, T - q0);
 +#if !defined(STRATA_GPU_METAL)
-+                                if (strata::kernels::qsa_prefill_attn_dp4a(m.q + q0 * kQW, pools, m.sel_ids + q0 * m.cap,
++                                if (T >= 512 && strata::kernels::qsa_prefill_attn_dp4a(m.q + q0 * kQW, pools, m.sel_ids + q0 * m.cap,
 +                                                                       m.steps_dev + q0 * strata::kernels::kStepCount, m.cap,
 +                                                                       s, m.attn_scratch, m.attn + q0 * kQW, nb, cs)) continue;
 +#endif
