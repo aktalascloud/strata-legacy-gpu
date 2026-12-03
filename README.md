@@ -52,6 +52,10 @@ The rebuild of `03bb4f48` with the P40 profile gave median prefill/decode of **4
 
 PR #7709 ускорил чтение гиперсвязей на P40 и прошёл проверку побитового совпадения. Суммарное время длинного запроса выросло на 2,2%, поэтому в рабочем профиле оставлено штатное ядро.
 
+Follow-up on the Tesla P40 with 16 rotating weight sets. At width 3 the full HC read took 115.5 µs with the default kernel, 94.3 µs with PR #7709, and 89.9 µs with the PR's fast down projection and default up projection. Four rows per block with shorter register rings failed to improve the aggregate across widths 1–5. Both tested variants passed all 3,072 bitwise cases. In an OFF–ON–ON–OFF comparison with four fresh starts of the same binary, the down-only mode lost both cold Swift pairs (7,467 input and 384 output tokens). Median prefill/decode was 419.1/31.6 tok/s OFF and 392.4/30.1 tok/s ON. Median prefill plus decode rose from 30.00 to 31.85 s.
+
+Повторная проверка #7709 на P40. Быстрый down со штатным up ускорил проход ядра на холодных весах, но проиграл на обоих длинных запросах Swift. Медиана выросла с 30,00 до 31,85 с. Штатное ядро сохранено.
+
 ## Models
 
 We recommend **ISTA-DASLab first**, then **Unsloth** and other providers, where a compatible model fits.
