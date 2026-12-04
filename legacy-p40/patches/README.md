@@ -15,3 +15,5 @@
 - DP4A для KQ на Pascal sm_61. Включается через STRATA_PATTN_DP4A=1, работает на блоках префилла от 512 токенов, поддерживает Q4_0, INT8 и K8V4. Opt-in prompt attention with Q15 queries. [Патч](engine/01-sm61-prefill-dp4a.patch) · [Issue #7703](https://github.com/Niko1221/Strata/issues/7703)
 
 - Control учитывает обе части Swift GGUF в бюджете кэша диалогов. Control counts all split GGUF files in its conversation cache budget. [PR #7579](https://github.com/Niko1221/Strata/pull/7579) · [Patch](control/01-split-gguf-cache-budget.patch)
+
+- INT8 на P40. При обработке 7467 входных токенов матричные операции экспертов заняли 5,09 с вместо 5,37 с. Larger INT8 expert tiles on Pascal with unchanged output bits. [Патч](engine/02-sm61-int8-expert-grid.patch)
