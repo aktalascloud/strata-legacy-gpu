@@ -27,9 +27,9 @@
 
 ## Windows · Tesla P40 / Ivy Bridge
 
-This fork targets Windows with a Tesla P40 and Ivy Bridge CPUs. Desktop 0.2.24 uses AVX/F16C, Rust opt-level 3 and fat LTO. The Strata 0.1.72 engine uses CUDA 12.9 (sm_61) and the AVX ISA floor. [Engine build](legacy-p40/build.ps1) · [Desktop patches](legacy-p40/patches/)
+This fork targets Windows with a Tesla P40 and Ivy Bridge CPUs. Desktop 0.2.25 uses AVX/F16C, Rust opt-level 3 and fat LTO. The Strata 0.1.73 engine uses CUDA 12.9 (sm_61) and the AVX ISA floor. [Engine build](legacy-p40/build.ps1) · [Desktop patches](legacy-p40/patches/)
 
-Форк для Windows, Tesla P40 и Ivy Bridge. Рабочий профиль Swift IQ3_S использует 256K, Q4 KV, mmap, кириллический словарь MTP, префилл 1536 и резерв 200 МиБ. Desktop сохраняет русскую локализацию, автозагрузку Swift, трей и помощников Роя. Control 0.1.72 учитывает все части GGUF при расчёте бюджета кэша. [PR #7579](https://github.com/Niko1221/Strata/pull/7579)
+Форк для Windows, Tesla P40 и Ivy Bridge. Рабочий профиль Swift IQ3_S использует 256K, Q4 KV, mmap, кириллический словарь MTP, префилл 2048 и резерв 200 МиБ. Desktop сохраняет русскую локализацию, автозагрузку Swift, трей и помощников Роя. Control 0.1.73 учитывает все части GGUF при расчёте бюджета кэша. [PR #7579](https://github.com/Niko1221/Strata/pull/7579)
 
 Swift IQ3_S, 3 cold runs per build, 7,425 input + 384 output tokens. Median prefill/decode on P40 was 439.1/36.1 tok/s on 0.1.69 and 437.8/35.2 tok/s on 0.1.70. · Медианы трёх холодных прогонов на версию: 439,1/36,1 и 437,8/35,2 ток/с.
 
@@ -143,7 +143,7 @@ Not sure what fits? [Choose a model for your computer](docs/MODELS.md#pick-by-me
 Install the app, choose a model, and start chatting. There is one installer for each system. On first start the app
 downloads the engine for your graphics card. [Help with the installer](docs/INSTALL.md#the-app).
 
-<sub>Files: `Strata-0.2.24-windows-x64-setup.exe` · `Strata-0.2.24-linux-x86_64.AppImage` · `Strata-0.2.24-macos-arm64.dmg`</sub>
+<sub>Files: `Strata-0.2.25-windows-x64-setup.exe` · `Strata-0.2.25-linux-x86_64.AppImage` · `Strata-0.2.25-macos-arm64.dmg`</sub>
 
 <p align="center">
   <img src="docs/media/app-chat.png" width="900" alt="Strata desktop app with a chat and live code preview side by side">

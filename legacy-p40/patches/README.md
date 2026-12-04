@@ -1,6 +1,6 @@
 # Активные патчи / Active patches
 
-Индекс нативного движка фиксирует upstream `03bb4f48`. Архив Desktop воспроизводит форк из `c7757280` с патчами в порядке номеров. The Desktop archive replays in number order onto `c7757280`. [Engine index](index.json)
+База патчей движка — upstream `03bb4f48`. Оба патча входят в сборку `781d7d55`. Архив Desktop воспроизводит форк из `c7757280` с патчами в порядке номеров. The Desktop archive replays in number order onto `c7757280`. [Engine index](index.json)
 
 - Нативный выбор папки Windows. Native Windows folder picker. [01](desktop/01-upstream-6185.patch)
 - Русский интерфейс, трей, автокомпакт и FreeLLM. Russian UI, tray, automatic compaction and FreeLLM. [02](desktop/02-desktop-features.patch)
