@@ -29,7 +29,22 @@
 
 This fork targets Windows with a Tesla P40 and Ivy Bridge CPUs. Desktop 0.2.25 uses AVX/F16C, Rust opt-level 3 and fat LTO. The Strata 0.1.73 engine uses CUDA 12.9 (sm_61) and the AVX ISA floor. [Engine build](legacy-p40/build.ps1) · [Desktop patches](legacy-p40/patches/)
 
-Форк для Windows, Tesla P40 и Ivy Bridge. Рабочий профиль Swift IQ3_S использует 256K, Q4 KV, mmap, кириллический словарь MTP, префилл 2048 и резерв 200 МиБ. Desktop сохраняет русскую локализацию, автозагрузку Swift, трей и помощников Роя. Control 0.1.73 учитывает все части GGUF при расчёте бюджета кэша. [PR #7579](https://github.com/Niko1221/Strata/pull/7579)
+Форк для Windows, Tesla P40 и Ivy Bridge. Рабочий профиль Swift IQ3_S использует 256K, Q4 KV, mmap, кириллический словарь MTP, префилл 1536 и резерв 200 МиБ. Desktop сохраняет русскую локализацию, автозагрузку Swift, трей и помощников Роя. Control 0.1.73 учитывает все части GGUF при расчёте бюджета кэша. [PR #7579](https://github.com/Niko1221/Strata/pull/7579)
+
+Engine 0.1.73 on P40, upstream `781d7d55`. Swift IQ3_S, two cold runs per length and variant, 600 + 192 and 7,425 + 384 input/output tokens, 256K window, zero reused tokens. Times include prefill and decode.
+
+| Variant / Вариант | Short / Короткий | Long / Длинный |
+|---|---:|---:|
+| Prefill 1536, MTP 3 | 7.83 s | 28.35 s |
+| [PR #7713](https://github.com/Niko1221/Strata/pull/7713), stage ring 128 | 7.74 s | 28.03 s |
+| MTP 2 | 8.31 s | 29.01 s |
+| Prefill 3072 | 7.52 s | 28.03 s |
+
+MTP 3 сохранён. У #7713 и префилла 3072 один длинный запрос ускорился, другой замедлился. [#7712](https://github.com/Niko1221/Strata/pull/7712) меняет fused-путь, который Swift на этой P40 не использует.
+
+Desktop 0.2.25, same binary and two cold 7,467 + 384 token requests per setting. Prefill 1536 averaged 27.43 s total (442.4 prefill and 36.4 decode tok/s). Prefill 2048 averaged 28.82 s (421.6 and 35.0 tok/s). The shorter 642 + 192 token requests averaged 7.63 and 7.50 s respectively. The local profile uses 1536 in both saved argument layers.
+
+В Desktop префилл 1536 завершил оба длинных запроса быстрее, в среднем за 27,43 с против 28,82 с при 2048. Префилл 1536 сохранён в обоих слоях настроек.
 
 Swift IQ3_S, 3 cold runs per build, 7,425 input + 384 output tokens. Median prefill/decode on P40 was 439.1/36.1 tok/s on 0.1.69 and 437.8/35.2 tok/s on 0.1.70. · Медианы трёх холодных прогонов на версию: 439,1/36,1 и 437,8/35,2 ток/с.
 

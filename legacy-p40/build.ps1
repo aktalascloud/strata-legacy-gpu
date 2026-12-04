@@ -22,7 +22,8 @@ $arguments = @(
     '-DSTRATA_ENABLE_CUDA=ON', '-DSTRATA_EXPERIMENTAL_SM60=ON', '-DSTRATA_ISA_FLOOR=avx',
     '-DSTRATA_BUILD_TESTS=OFF'
 )
-if (-not $newLayout) { $arguments += "-DSTRATA_MMQ=$Mmq", '-DGGML_CCACHE=OFF' }
+if ($newLayout) { $arguments += '-DSTRATA_WINDOW_MAX_T=12' }
+else { $arguments += "-DSTRATA_MMQ=$Mmq", '-DGGML_CCACHE=OFF' }
 & cmake @arguments
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
 & cmake --build $BuildDir --target strata --parallel $Jobs
