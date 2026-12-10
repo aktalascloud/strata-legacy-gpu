@@ -31,6 +31,24 @@ This fork targets Windows with a Tesla P40 and Ivy Bridge CPUs. Desktop 0.2.29 u
 
 Форк для Windows, Tesla P40 и Ivy Bridge. Рабочий профиль Swift IQ3_S использует 256K, Q4 KV, mmap, кириллический словарь MTP, префилл 1536 и резерв 200 МиБ. Desktop сохраняет русскую локализацию, автозагрузку Swift, трей и помощников Роя. Control 0.1.78 учитывает все части GGUF при расчёте бюджета кэша. [PR #7579](https://github.com/Niko1221/Strata/pull/7579)
 
+### Swift IQ3_S on P40, 2026-12-10
+
+Desktop 0.2.29, Flash-Next engine 0.1.78 from `7db50583`, one Tesla P40, CUDA 12.9, Ivy Bridge AVX, Q2 MTP 3 and a 256K window. Two cold requests per workload and variant. Times are mean prefill plus generation, with zero reused prompt tokens.
+
+| Variant / Вариант | 642 + 192 | 7467 + 384 | Code copy / Копирование кода, 1739 + 384 |
+|---|---:|---:|---:|
+| Engine baseline / База | 9.55 s | 30.46 s | 14.52 s |
+| [PR #8950](https://github.com/Niko1221/Strata/pull/8950), IQ3 sign negation | 8.42 s | 30.84 s | 14.52 s |
+| Suffix v2, lookup windows 6 and 8 | 9.83 s | 28.54 s | 12.94 s |
+
+The local profile enables `STRATA_SUFFIX_V2=1`, `--lookup-max-t 8` and `--lookup-sizes 6,8`. The six-request series took 5.9% less engine time. Both code-copy outputs had the same SHA-256 across all variants. Mean decode speed for the long requests rose from 28.3 to 33.2 tokens/s. PR #8950 passed six CUDA parity tests. Its two long requests took 31.86 and 29.82 seconds, against 30.00 and 30.91 seconds in the baseline.
+
+After a fresh Windows autostart command, the selected profile averaged 8.62, 28.25 and 13.07 seconds over the same short, long and code-copy workloads. The copied bytes matched again. Text and image OCR passed. Both series improved the long and code-copy workloads. The short-request difference changed direction.
+
+В профиле включён расширенный поиск по суффиксу. Длинные запросы заняли на 6,3% меньше времени, копирование кода на 10,9% меньше, короткие запросы на 3,0% больше. Эффект [fork alesha-pro](https://github.com/alesha-pro/Strata/) на RTX 3090 относится к Qwen4-35B-A3B, в том числе к повторяющемуся коду. Swift на этой P40 уже проводит все 48 слоёв префилла через INT8, поэтому расширение типов down из [PR #8738](https://github.com/Niko1221/Strata/pull/8738) не добавляет ещё один быстрый путь. Плитки INT8 для Pascal из [PR #7775](https://github.com/Niko1221/Strata/pull/7775) теперь берутся из upstream `b569fd723`.
+
+### Earlier measurements
+
 Engine 0.1.73 on P40, upstream `781d7d55`. Swift IQ3_S, two cold runs per length and variant, 600 + 192 and 7,425 + 384 input/output tokens, 256K window, zero reused tokens. Times include prefill and decode.
 
 | Variant / Вариант | Short / Короткий | Long / Длинный |
