@@ -1,8 +1,8 @@
 diff --git a/engine/include/strata/kernels/qsa_decode_attn.hpp b/engine/include/strata/kernels/qsa_decode_attn.hpp
-index d7747ba48..2624d1694 100644
+index 771824b66..8c32fab1b 100644
 --- a/engine/include/strata/kernels/qsa_decode_attn.hpp
 +++ b/engine/include/strata/kernels/qsa_decode_attn.hpp
-@@ -51,6 +51,10 @@ void qsa_decode_attn_step(const float* q, const QsaAttnPools& pools, const int32
+@@ -67,6 +67,10 @@ void qsa_decode_attn_step(const float* q, const QsaAttnPools& pools, const int32
  void qsa_decode_attn_batch(const float* q, const QsaAttnPools& pools, const int32_t* ids, const int32_t* steps,
                             int64_t cap, const QsaShapes& s, float* scratch, float* attn, int64_t n_q, void* stream);
  
@@ -10,14 +10,14 @@ index d7747ba48..2624d1694 100644
 +bool qsa_prefill_attn_dp4a(const float* q, const QsaAttnPools& pools, const int32_t* ids, const int32_t* steps,
 +                          int64_t cap, const QsaShapes& s, float* scratch, float* attn, int64_t n_q, void* stream);
 +
- /// Up to this many queries of different slots in one qsa_decode_attn_slots call.
- constexpr int kQsaAttnMaxSlots = 8;
+ /// Host-side descriptor capacity; individual device kernels use compact or smaller by-value descriptors.
+ constexpr int kQsaAttnMaxSlots = 64;
  
 diff --git a/engine/src/kernels/cuda/qsa_decode_attn.cu b/engine/src/kernels/cuda/qsa_decode_attn.cu
-index 07116248f..2939efd1a 100644
+index e76c17a2c..9220ea39c 100644
 --- a/engine/src/kernels/cuda/qsa_decode_attn.cu
 +++ b/engine/src/kernels/cuda/qsa_decode_attn.cu
-@@ -578,7 +578,79 @@ __device__ __forceinline__ float load_v1(const QsaAttnPools& p, long long row, i
+@@ -649,7 +649,79 @@ __device__ __forceinline__ float load_v1(const QsaAttnPools& p, long long row, i
      }
  }
  
@@ -98,7 +98,7 @@ index 07116248f..2939efd1a 100644
  __device__ __forceinline__ void attn_chunk_pre75_body(const float* __restrict__ q, const QsaAttnPools& p,
                                                        const int32_t* __restrict__ ids,
                                                        const int32_t* __restrict__ step, int n_kv_heads,
-@@ -592,7 +664,8 @@ __device__ __forceinline__ void attn_chunk_pre75_body(const float* __restrict__
+@@ -663,7 +735,8 @@ __device__ __forceinline__ void attn_chunk_pre75_body(const float* __restrict__
      part_acc += (size_t) blockIdx.z * (size_t) scratch_stride;
      part_m += (size_t) blockIdx.z * (size_t) scratch_stride;
      part_l += (size_t) blockIdx.z * (size_t) scratch_stride;
@@ -108,7 +108,7 @@ index 07116248f..2939efd1a 100644
      __shared__ float sp[G][CHUNK];                // scores
      __shared__ long long srow[CHUNK];             // pool row of each cell (page, kv head, slot)
      // probabilities, cell-major: the value loop reads one cell's 12 as three float4.  They are first written after the
-@@ -610,7 +683,13 @@ __device__ __forceinline__ void attn_chunk_pre75_body(const float* __restrict__
+@@ -681,7 +754,13 @@ __device__ __forceinline__ void attn_chunk_pre75_body(const float* __restrict__
          if (t < G) { part_m[slot * G + t] = -FLT_MAX; part_l[slot * G + t] = 0.0f; }
          return;
      }
@@ -123,7 +123,7 @@ index 07116248f..2939efd1a 100644
      if (t < CHUNK) {
          long long r = -1;
          if (t < n_here) {
-@@ -623,62 +702,67 @@ __device__ __forceinline__ void attn_chunk_pre75_body(const float* __restrict__
+@@ -694,62 +773,67 @@ __device__ __forceinline__ void attn_chunk_pre75_body(const float* __restrict__
          srow[t] = r;
      }
      __syncthreads();
@@ -241,7 +241,7 @@ index 07116248f..2939efd1a 100644
              }
          }
      }
-@@ -725,7 +809,7 @@ __device__ __forceinline__ void attn_chunk_pre75_body(const float* __restrict__
+@@ -796,7 +880,7 @@ __device__ __forceinline__ void attn_chunk_pre75_body(const float* __restrict__
      for (int h = 0; h < G; ++h) part_acc[((size_t) slot * G + h) * HD + t] = acc[h];
  }
  
@@ -250,7 +250,7 @@ index 07116248f..2939efd1a 100644
  __global__ void __launch_bounds__(THREADS) attn_chunk_kernel_pre75(const float* __restrict__ q, QsaAttnPools p,
                                                                     const int32_t* __restrict__ ids,
                                                                     const int32_t* __restrict__ step, int n_kv_heads,
-@@ -734,7 +818,7 @@ __global__ void __launch_bounds__(THREADS) attn_chunk_kernel_pre75(const float*
+@@ -805,7 +889,7 @@ __global__ void __launch_bounds__(THREADS) attn_chunk_kernel_pre75(const float*
                                                                     float* __restrict__ part_m,
                                                                     float* __restrict__ part_l, int n_chunks,
                                                                     int cap = 0, long long scratch_stride = 0) {
@@ -259,7 +259,7 @@ index 07116248f..2939efd1a 100644
                                                n_chunks, cap, scratch_stride);
  }
  
-@@ -1036,6 +1120,16 @@ void launch_chunks_batch(const float* q, const QsaAttnPools& pools, const int32_
+@@ -1133,6 +1217,16 @@ void launch_chunks_batch(const float* q, const QsaAttnPools& pools, const int32_
      const float scale = 1.0f / sqrtf((float) HD);
      const dim3 grid((unsigned) n_chunks, (unsigned) s.n_head_kv, (unsigned) n_q);
  #if defined(STRATA_ATTN_PRE75_BUILT)
@@ -276,7 +276,7 @@ index 07116248f..2939efd1a 100644
      const bool pre = kernel < 0 ? pre75_attn() : kernel == 1;
  #endif
      // S25: STRATA_ATTN_LANECELL=1 - the score phase one cell per thread (bit-identical scores, no shuffle reductions)
-@@ -1147,6 +1241,36 @@ void qsa_decode_attn_batch(const float* q, const QsaAttnPools& pools, const int3
+@@ -1240,6 +1334,36 @@ void qsa_decode_attn_batch(const float* q, const QsaAttnPools& pools, const int3
      }
  }
  
@@ -392,10 +392,10 @@ index be473d578..f833680d4 100644
      // 1023 / 1024 / 1025 and 16383 / 16385: the v2 merge's U = 16 chunks x 64 cells block edges
      const int32_t widths[] = {-1, 0, 1, 63, 64, 65, 1023, 1024, 1025, 2051, 4096, 16383, 16384, 16385, 32768, std::numeric_limits<int32_t>::max()};
 diff --git a/engine/src/prefill/prefill.cpp b/engine/src/prefill/prefill.cpp
-index 728ba2294..0fe7eb89d 100644
+index 73fca5eee..ad499af80 100644
 --- a/engine/src/prefill/prefill.cpp
 +++ b/engine/src/prefill/prefill.cpp
-@@ -5564,6 +5564,11 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
+@@ -6143,6 +6143,11 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
  #endif
                          for (int64_t t0 = 0; t0 < T; t0 += m.attn_batch) {
                              const int64_t nb = std::min(m.attn_batch, T - t0);
@@ -407,7 +407,7 @@ index 728ba2294..0fe7eb89d 100644
                              strata::kernels::qsa_decode_attn_batch(m.q + t0 * kQW, pools, m.sel_ids + t0 * m.cap,
                                                                     m.steps_dev + t0 * strata::kernels::kStepCount, m.cap,
                                                                     s, m.attn_scratch, m.attn + t0 * kQW, nb, m.cs);
-@@ -9467,6 +9472,11 @@ bool Prefill::lm_run(const std::vector<Seg>& segs, int depth, const std::vector<
+@@ -10570,6 +10575,11 @@ bool Prefill::lm_run(const std::vector<Seg>& segs, int depth, const std::vector<
                                                                                              m.attn, T, cs)))
                              for (int64_t q0 = 0; q0 < T; q0 += m.attn_batch) {
                                  const int64_t nb = std::min(m.attn_batch, T - q0);

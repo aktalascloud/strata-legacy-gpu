@@ -1,24 +1,16 @@
 {
   "schema": 1,
-  "upstream": "03bb4f48bad58361bd44a3a5b360fa20ab0de6a8",
+  "upstream": "7db50583baa0cb355bcb156cd51651260c771546",
   "application_order": [
-    1,
-    2
+    1
   ],
   "entries": [
     {
       "id": 1,
-      "base": "03bb4f48bad58361bd44a3a5b360fa20ab0de6a8",
+      "base": "7db50583baa0cb355bcb156cd51651260c771546",
       "status": "selected",
       "patch": "engine/01-sm61-prefill-dp4a.patch",
-      "sha256": "de93a8ab415d28aed24e9ad79b4a35b86c2c4d247c658d8ed68f67b76b96cea0"
-    },
-    {
-      "id": 2,
-      "base": "03bb4f48bad58361bd44a3a5b360fa20ab0de6a8",
-      "status": "selected",
-      "patch": "engine/02-sm61-int8-expert-grid.patch",
-      "sha256": "e651119b8547e393e0f5b4cf90635a8b38b0f9d9db3d87442b6042a09741f63b"
+      "sha256": "ee405e02f0116ec19ed5a6fd5da7b05975231531d64dc174ac9ac33a4671d9c3"
     }
   ]
 }

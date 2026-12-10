@@ -1,6 +1,6 @@
 # Активные патчи / Active patches
 
-База патчей движка — upstream `03bb4f48`. Оба патча входят в сборку `781d7d55`. Архив Desktop воспроизводит форк из `c7757280` с патчами в порядке номеров. The Desktop archive replays in number order onto `c7757280`. [Engine index](index.json)
+База патча движка — upstream `7db50583`. Архив Desktop воспроизводит форк из `c7757280` с патчами в порядке номеров. The Desktop archive replays in number order onto `c7757280`. [Engine index](index.json)
 
 - Нативный выбор папки Windows. Native Windows folder picker. [01](desktop/01-upstream-6185.patch)
 - Русский интерфейс, трей, автокомпакт и FreeLLM. Russian UI, tray, automatic compaction and FreeLLM. [02](desktop/02-desktop-features.patch)
@@ -16,4 +16,4 @@
 
 - Control учитывает обе части Swift GGUF в бюджете кэша диалогов. Control counts all split GGUF files in its conversation cache budget. [PR #7579](https://github.com/Niko1221/Strata/pull/7579) · [Patch](control/01-split-gguf-cache-budget.patch)
 
-- INT8 на P40. При обработке 7467 входных токенов матричные операции экспертов заняли 5,09 с вместо 5,37 с. Larger INT8 expert tiles on Pascal with unchanged output bits. [Патч](engine/02-sm61-int8-expert-grid.patch)
+Крупные плитки INT8 для P40 входят в upstream с [b569fd723](https://github.com/Niko1221/Strata/commit/b569fd723). STRATA_I8_PASCAL_GRID=1 включает их.
