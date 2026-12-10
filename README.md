@@ -41,11 +41,43 @@ Desktop 0.2.29, Flash-Next engine 0.1.78 from `7db50583`, one Tesla P40, CUDA 12
 | [PR #8950](https://github.com/Niko1221/Strata/pull/8950), IQ3 sign negation | 8.42 s | 30.84 s | 14.52 s |
 | Suffix v2, lookup windows 6 and 8 | 9.83 s | 28.54 s | 12.94 s |
 
-The local profile enables `STRATA_SUFFIX_V2=1`, `--lookup-max-t 8` and `--lookup-sizes 6,8`. The six-request series took 5.9% less engine time. Both code-copy outputs had the same SHA-256 across all variants. Mean decode speed for the long requests rose from 28.3 to 33.2 tokens/s. PR #8950 passed six CUDA parity tests. Its two long requests took 31.86 and 29.82 seconds, against 30.00 and 30.91 seconds in the baseline.
+The first suffix v2 series used `--lookup-max-t 8` and `--lookup-sizes 6,8` and took 5.9% less engine time. Both code-copy outputs had the same SHA-256 across all variants. Mean decode speed for the long requests rose from 28.3 to 33.2 tokens/s. PR #8950 passed six CUDA parity tests. Its two long requests took 31.86 and 29.82 seconds, against 30.00 and 30.91 seconds in the baseline.
 
 After a fresh Windows autostart command, the selected profile averaged 8.62, 28.25 and 13.07 seconds over the same short, long and code-copy workloads. The copied bytes matched again. Text and image OCR passed. Both series improved the long and code-copy workloads. The short-request difference changed direction.
 
 В профиле включён расширенный поиск по суффиксу. Длинные запросы заняли на 6,3% меньше времени, копирование кода на 10,9% меньше, короткие запросы на 3,0% больше. Эффект [fork alesha-pro](https://github.com/alesha-pro/Strata/) на RTX 3090 относится к Qwen4-35B-A3B, в том числе к повторяющемуся коду. Swift на этой P40 уже проводит все 48 слоёв префилла через INT8, поэтому расширение типов down из [PR #8738](https://github.com/Niko1221/Strata/pull/8738) не добавляет ещё один быстрый путь. Плитки INT8 для Pascal из [PR #7775](https://github.com/Niko1221/Strata/pull/7775) теперь берутся из upstream `b569fd723`.
+
+### CPU prefill share on P40, 2026-12-10
+
+Same Swift IQ3_S profile at 256K, with a fresh process for the second arm and zero prompt cache hits. Two runs per arm at 684 and 8,170 prompt tokens, one at 32,414. Prefill and decode rates use the mean duration of each phase.
+
+| Input + output / Вход + выход | CPU share ON, prefill / decode | CPU share OFF, prefill / decode | Total / Всего, ON → OFF |
+|---|---:|---:|---:|
+| 684 + 192 | 253.4 / 24.2 tok/s | 246.1 / 28.1 tok/s | 10.62 → 9.62 s |
+| 8,170 + 384 | 431.9 / 29.0 tok/s | 381.2 / 31.9 tok/s | 32.16 → 33.47 s |
+| 32,414 + 192 | 418.2 / 27.0 tok/s | 352.9 / 32.2 tok/s | 84.60 → 97.82 s |
+
+CPU share stays enabled for long Swift prompts. [PR #9096](https://github.com/Niko1221/Strata/pull/9096) targets a requested prefill chunk that is reduced because of the loan budget. This profile already runs its requested 1536. The VRAM-first logic in [PR #9156](https://github.com/Niko1221/Strata/pull/9156) and [alesha-pro #27](https://github.com/alesha-pro/Strata/pull/27) requires active elastic KV growth. Swift uses streamed KV on this card.
+
+В Swift оставлена помощь CPU на префилле. При её отключении запросы на 8K и 32K заняли на 4,1% и 15,6% больше времени. Проверены upstream `7db50583` и форк alesha-pro `ead3842d`. [PR #28](https://github.com/alesha-pro/Strata/pull/28) уточняет проверку сохранённых сессий Loop. [PR #29](https://github.com/alesha-pro/Strata/pull/29) исправляет освобождение RoPE при разделении слоёв между GPU. Для этих двух PR выигрыша на Swift с одной P40 не установлено.
+
+### Suffix v2 lookup window on P40, 2026-12-10
+
+CPU share on, same Swift build, five matched cold pairs. The 12-token lookup window improved engine time on every pair. MTP's own 3-token window stays in use. Both copy outputs match exactly between the two settings.
+
+| Input + output / Вход + выход | Lookup 6,8 | Lookup 6,8,12 | Reduction / Ускорение по времени |
+|---|---:|---:|---:|
+| 685 + 192 (1 pair) | 10.01 s | 8.96 s | 10.5% |
+| 8,171 + 384 (2 pairs) | 32.89 s | 32.20 s | 2.1% |
+| 1,030 + 384, copy (2 pairs) | 10.03 s | 9.57 s | 4.6% |
+
+Рабочие параметры Swift — `STRATA_SUFFIX_V2=1`, `--lookup-max-t 12` и `--lookup-sizes 6,8,12`. На длинных запросах префилл составил 424,6 → 431,4 ток/с, генерация 28,1 → 29,0 ток/с. На копировании генерация выросла с 54,3 до 57,3 ток/с. После применения и перезапуска повторный холодный запрос на 8171 + 384 токена занял 30,72 с при 427,2 и 33,1 ток/с.
+
+### Qwen4 GGUF engine on P40
+
+Run `legacy-p40/build.ps1 -Geometry q4_lite` from an MSVC developer shell with CUDA 12.9. It builds the Qwen4 GGUF engine in a separate directory for sm_61 and AVX. Verified the component manifest, executable start, and geometry on Windows. Model inference on this build still requires a real-model run.
+
+Для Qwen4 GGUF используется отдельный движок `q4_lite`. Для выбранного GSQ-RCO IQ3_XXS нужен второй GGUF с таблицей n-gram Q8_0. В Strata 0.1.78 режим Loop T2 для GGUF отключает MTP. Кириллический MTP проверяется отдельно с выключенным Loop. [Документация Qwen4](https://github.com/Niko1221/Strata/blob/7db50583baa0cb355bcb156cd51651260c771546/docs/QWEN4_35B.md)
 
 ### Earlier measurements
 
