@@ -3,17 +3,23 @@ import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 
 const bundled = await build({ entryPoints: ['src/lib/free-llm-helpers.ts'], bundle: true, write: false, format: 'esm' });
-const { availableFreeLlmHelpers, canSendToFreeLlm, selectedFreeLlmHelpers } = await import(`data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].text).toString('base64')}`);
+const { availableFreeLlmHelpers, canSendToFreeLlm, isSwarmOrchestrator, selectedFreeLlmHelpers } = await import(`data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].text).toString('base64')}`);
 
 test('consent stays off by default and refers to exact saved anonymous models', () => {
-  const modelId = 'nvidia/nemotron-3-ultra-550b-a55b:free';
+  const modelId = 'meta/muse-ember-1.1:free';
   const connection = { id: 'allowed', kind: 'provider', provider: 'freellm', baseUrl: 'https://ai-gateway.kilo.ai/api/v1', protocol: 'openai-chat', apiKeySet: false, models: [{ id: modelId, name: 'Nemotron' }, { id: 'paid', name: 'Other' }] };
   const providers = { connections: [{ ...connection, id: 'loopback', baseUrl: 'http://127.0.0.1' }, { ...connection, id: 'authenticated', apiKeySet: true }, connection] };
   const allowed = { connectionId: 'allowed', modelId };
-  assert.deepEqual(availableFreeLlmHelpers(providers), [{ ...allowed, name: 'Nemotron', route: 'cloud' }]);
+  assert.deepEqual(availableFreeLlmHelpers(providers), [{ ...allowed, name: 'Muse Ember 1.1 · #1 AA', route: 'cloud' }]);
   assert.deepEqual(selectedFreeLlmHelpers(providers), []);
   assert.deepEqual(selectedFreeLlmHelpers(providers, [allowed, allowed, { connectionId: 'loopback', modelId }, { connectionId: 'allowed', modelId: 'paid' }]), [allowed]);
   assert.deepEqual(selectedFreeLlmHelpers(null, [allowed]), []);
+});
+
+test('the local Qwen4 profile can orchestrate the same swarm as Swift', () => {
+  assert.equal(isSwarmOrchestrator('qwen4-35b-a3b-custom-qwen4-35b-uncensored-loop-t2-mtp-cyrillic'), true);
+  assert.equal(isSwarmOrchestrator('swift-1.5-iq3-s'), true);
+  assert.equal(isSwarmOrchestrator('meta/muse-ember-1.1:free'), false);
 });
 
 test('registered LAN models can join the same selection up to its four-model limit', () => {

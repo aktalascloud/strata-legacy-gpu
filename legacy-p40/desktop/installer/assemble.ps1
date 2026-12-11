@@ -21,7 +21,9 @@ param(
   [Parameter(Mandatory)][string]$Stage,
   [string]$QwenComponentRoot,
   [ValidatePattern('^[a-fA-F0-9]{64}$')][string]$QwenComponentManifestSha256,
-  [string]$QwenDraftVocab
+  [string]$QwenDraftVocab,
+  [string]$QwenVision,
+  [ValidatePattern('^[a-fA-F0-9]{64}$')][string]$QwenVisionSha256
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -52,7 +54,7 @@ foreach ($entry in $engine.files) {
 }
 New-Item -ItemType Directory -Path $stage -ErrorAction Stop | Out-Null
 function Copy-Tree([string]$from,[string]$to) {
-  & robocopy.exe $from $to /E /XJ /XD __pycache__ test tests .git .venv marks /XF '*.pyc' '*.pyo' '*.pdb' '*.log' '*.map' '*.gguf' 'test_*.py' 'rcall_specimens.json' 'expert-profile.bin' 'msvcp140*.dll' 'vcruntime140*.dll' 'vcomp140.dll' /NFL /NDL /NJH /NJS /NP | Out-Null
+  & robocopy.exe $from $to /E /XJ /XD __pycache__ test tests .git .venv marks /XF '*.pyc' '*.pyo' '*.pdb' '*.log' '*.map' '*.gguf' 'test_*.py' 'rcall_specimens.json' 'harness-sanitization.json' 'expert-profile.bin' 'msvcp140*.dll' 'vcruntime140*.dll' 'vcomp140.dll' /NFL /NDL /NJH /NJS /NP | Out-Null
   if ($LASTEXITCODE -ge 8) { throw "Copy failed: $from" }
 }
 try {
@@ -92,6 +94,11 @@ try {
     foreach ($file in @('tools/qwen4-cyrillic-vocab.bin','tools/configure_qwen4.py','app/control/serve/qwen4_kind.py')) {
       $componentRecords += @{path=$file;sha256=(Get-FileHash -LiteralPath (Join-Path $stage $file)).Hash.ToLowerInvariant()}
     }
+    if (-not $QwenVisionSha256 -or (Get-FileHash -LiteralPath $QwenVision).Hash -ine $QwenVisionSha256) { throw 'Qwen4 CPU vision reader hash mismatch.' }
+    $reader = 'vision/qwen4/strata-vision.exe'
+    New-Item -ItemType Directory -Path (Join-Path $stage 'vision/qwen4') -Force | Out-Null
+    Copy-Item -LiteralPath $QwenVision -Destination (Join-Path $stage $reader)
+    $componentRecords += @{path=$reader;sha256=$QwenVisionSha256.ToLowerInvariant()}
   }
   $externalRecords = foreach ($item in @(@('cuda',$CudaRoot,@('cudart64_12.dll','cublas64_12.dll','cublasLt64_12.dll')), @('vision',$VisionRoot,@('libomp.dll')))) {
     foreach ($name in $item[2]) {

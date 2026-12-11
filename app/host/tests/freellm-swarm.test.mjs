@@ -90,7 +90,7 @@ test('a KoboldCpp swarm helper can turn thinking off without advertised reasonin
 });
 
 test('swarm accepts distinct saved FreeLLM models at the official endpoint only', () => {
-  assert.equal(selectSwarmHelpers(selection, { resolve }).length, 2);
+  assert.equal(selectSwarmHelpers(selection, { resolve }).length, 3);
   assert.throws(() => selectSwarmHelpers([selection[0], selection[0]], { resolve }), /distinct/);
   assert.throws(() => selectSwarmHelpers([{ connectionId: 'kilo', modelId: 'paid' }], { resolve }), /distinct/);
   for (const fields of [{ provider: 'custom' }, { baseUrl: 'http://example.test' }, { apiKey: 'key' }]) {
@@ -100,7 +100,7 @@ test('swarm accepts distinct saved FreeLLM models at the official endpoint only'
   }
 });
 
-test('the local planner makes separate text subtasks and both helpers run concurrently', async () => {
+test('the local planner makes separate text subtasks and all three helpers run concurrently', async () => {
   const helpers = selectSwarmHelpers(selection, { resolve });
   const calls = [];
   let schedule;
@@ -110,7 +110,7 @@ test('the local planner makes separate text subtasks and both helpers run concur
     assert.equal(extra.images, undefined);
     assert.equal(extra.maxTokens, 1024);
     calls.push(message);
-    if (calls.length === 2) schedule();
+    if (calls.length === 3) schedule();
     await scheduled;
     onFrame({ type: 'delta', text: 'answer from ' + selection.modelId });
   } };
@@ -118,12 +118,12 @@ test('the local planner makes separate text subtasks and both helpers run concur
     message: 'Current user message', helpers, providers, signal: AbortSignal.timeout(1000),
     plan: async (message, count) => {
       assert.equal(message, 'Current user message');
-      assert.equal(count, 2);
-      return '["Check cost","Check lifespan"]';
+      assert.equal(count, 3);
+      return '["Check cost","Check lifespan","Check compatibility"]';
     },
   });
-  assert.deepEqual(calls, ['Check cost', 'Check lifespan']);
-  assert.equal(notes.length, 2);
+  assert.deepEqual(calls, ['Check cost', 'Check lifespan', 'Check compatibility']);
+  assert.equal(notes.length, 3);
 });
 
 test('an invalid or cancelled local plan makes no cloud call', async () => {

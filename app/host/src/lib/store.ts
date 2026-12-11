@@ -30,7 +30,7 @@ import { readHistoryPictures, lostPicturesNote } from './history-pictures';
 import { applyNativeEvent, nativeState } from './native';
 import { pictureStatus } from './pictures';
 import { noModelNotice } from './no-model';
-import { canSendToFreeLlm, selectedFreeLlmHelpers } from './free-llm-helpers';
+import { canSendToFreeLlm, isSwarmOrchestrator, selectedFreeLlmHelpers } from './free-llm-helpers';
 import { taskHandoverMessage, taskHandoverTitle, chatHandoverMessage, chatHandoverTitle } from './task-handover';
 import type { Task } from './tasks';
 import { postWithFolderFallback } from './folder-pick';
@@ -2383,9 +2383,9 @@ export async function sendMessage(text: string, options: { fromLoop?: boolean; g
   };
   try {
     const native = nativeState(), remoteModel = state.remoteModel;
-    const localSwift = native?.instances.some(i => i.id === native.defaultId && i.model === 'swift-1.5-iq3-s' && i.status === 'ready');
+    const localOrchestrator = native?.instances.some(i => i.id === native.defaultId && isSwarmOrchestrator(i.model) && i.status === 'ready');
     const chatPrefs = state.sessions.find(s => s.id === sessionId)?.preferences;
-    const freeLlmHelpers = canSendToFreeLlm(body, { direct: options.allowFreeLlmHelpers === true, hasImages: !!pictures.length }) && !reattach && !planStart && !resume && localSwift && !remoteModel && chatPrefs?.agent !== false
+    const freeLlmHelpers = canSendToFreeLlm(body, { direct: options.allowFreeLlmHelpers === true, hasImages: !!pictures.length }) && !reattach && !planStart && !resume && localOrchestrator && !remoteModel && chatPrefs?.agent !== false
       ? selectedFreeLlmHelpers(state.providers, chatPrefs?.freeLlmHelpers) : [];
     await streamPost(
       reattach ? '/api/chat/attach' : planStart ? '/api/plan/start-goal' : '/api/chat/stream',

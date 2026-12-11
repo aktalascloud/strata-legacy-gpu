@@ -1,5 +1,6 @@
 """Prepare the selected local Qwen4 files with the bundled offline Control."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -11,6 +12,18 @@ import sys
 LABEL = 'Qwen4 35B Uncensored Loop T2 + MTP Cyrillic'
 SHARD = 'Qwen4-35B-A3B-Uncensored-GSQ-RCO-IQ3_XXS-0000{}-of-00002.gguf'
 LOOP = 'Qwen4-35B-A3B-Loop.safetensors'
+DRAFT = 'qwen4-35b-a3b-dflash2.q4_0-selq4.pack'
+MMPROJ = 'mmproj-Qwen4-35B-A3B-Q8_0.gguf'
+
+
+def local_asset(folder, name, checksum):
+    path = folder / name
+    if not path.exists():
+        return None
+    with path.open('rb') as stream:
+        if hashlib.file_digest(stream, 'sha256').hexdigest() != checksum:
+            raise ValueError(f'Unexpected SHA-256 for {name}.')
+    return path
 
 
 def prepare(root, model_dir):
@@ -18,6 +31,8 @@ def prepare(root, model_dir):
     for path in (shard1, shard2, model_dir / LOOP):
         if not path.is_file():
             raise ValueError(f'Missing local Qwen4 file: {path.name}')
+    draft = local_asset(model_dir, DRAFT, '5998c27230a728413d0011a3f9522ea9f856b1ccd8d7f078c4a3335b62ff008b')
+    mmproj = local_asset(model_dir, MMPROJ, 'a9a7a9f782a7865bf7df063814d0c7914d4c726979c397f9bcad7bd8a79cc491')
     control = root / 'app' / 'control'
     install = root / 'install'
     env = {**os.environ, 'STRATA_CONTROL_INSTALL': '1', 'STRATA_INSTALL_DIR': str(install),
@@ -49,15 +64,41 @@ def prepare(root, model_dir):
         if '--kv-resident' in flags:
             i = flags.index('--kv-resident')
             del flags[i:i + 2]
+    if draft:
+        cfg.update(drafting='dflash2', qwen4_loop_dflash2=True, display_name='Qwen4 35B Uncensored Loop T2 + DFlash2 Cyrillic')
+        cfg.setdefault('user_args', []).extend([
+            '--draft', 'dflash2', '--draft-model', str(draft), '--draft-fallback', 'none',
+            '--draft-tap', 'block-input', '--mtp-draft-vocab', str(runtime / 'draft_vocab.bin'),
+            '--spec', '4', '--draft-conf', '0.35', '--pipeline-windows', '0',
+        ])
+    if mmproj:
+        vision = root / 'vision' / 'qwen4' / 'strata-vision.exe'
+        if not vision.is_file():
+            raise ValueError('The Qwen4 CPU vision reader is missing.')
+        args = cfg['args']
+        cfg.update(vision={'exe': str(vision), 'mmproj': str(mmproj), 'model': args[args.index('--native') + 1],
+                           'gpu': False, 'threads': 16, 'max_tokens': 300},
+                   ui_vision_enabled=True, ui_vision_chosen=True, ui_vision_device='cpu')
     profile.write_text(json.dumps(cfg, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     (install / 'models-directory.txt').write_text(str(model_dir) + '\n', encoding='utf-8')
     home = root / 'home' / 'data'
     home.mkdir(parents=True, exist_ok=True)
     native = home / 'native-host.json'
-    preferences = {'autoLoadLastModel': True, 'lastLoaded': {'model': profile.stem[len('strata-'):], 'vision': 'no'}}
+    preferences = {'autoLoadLastModel': True, 'lastLoaded': {'model': profile.stem[len('strata-'):],
+                                                           'vision': 'yes' if mmproj else 'no'}}
     with native.open('x', encoding='utf-8') as out:
         json.dump(preferences, out, indent=2)
-    print('Prepared Qwen4 at 262144 tokens, resident INT8 KV, Loop T2 and Cyrillic MTP.')
+    seed = """
+import { createModelProviders } from './server/model-providers.mjs';
+import catalog from './server/freellm-catalog.json' with { type: 'json' };
+const providers = createModelProviders({ directory: process.argv[1] });
+if (!providers.list().connections.some(connection => connection.provider === 'freellm')) {
+  providers.save({ kind: 'provider', provider: 'freellm', models: catalog.models });
+}
+"""
+    subprocess.run([str(root / 'app' / 'node' / 'node.exe'), '--input-type=module', '-e', seed, str(home)],
+                   cwd=root / 'app' / 'host', check=True)
+    print(f'Prepared Qwen4 at 262144 tokens, resident INT8 KV and Loop T2 with {"DFlash2" if draft else "Cyrillic MTP"}.')
 
 
 if __name__ == '__main__':

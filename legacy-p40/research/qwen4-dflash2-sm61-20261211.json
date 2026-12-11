@@ -227,5 +227,26 @@
       "threads": 16,
       "test": "Four known image quadrants, all colors in order, finished at EOS"
     }
+  },
+  "near_capacity": {
+    "id": "near-cap",
+    "cache_n": 0,
+    "prompt_n": 259608,
+    "predicted_n": 164,
+    "prompt_ms": 766358.7,
+    "predicted_ms": 3373.1,
+    "prompt_per_second": 338.8,
+    "predicted_per_second": 48.6,
+    "wall_ms": 770259,
+    "finish": "stop",
+    "correct": true,
+    "draft_n": 165,
+    "draft_n_accepted": 95,
+    "prompt_hash": "e3e57be2aa2bf84c1bbb53daa4d5ff49be5180c48d6254ebb1305ecbb5190ac2",
+    "answer_hash": "6614a2c9e38dabef6b9a59fa00712fbf46086934c5b3a22e3df355baeb5761c1",
+    "reasoning_hash": "cacd3b34ea19b8ff8286e0aa72563532b49524e2364cbfa2ab41c0683861c739",
+    "min_free_vram_mib": 4997,
+    "vram_samples": 153,
+    "vision_enabled": true
   }
 }

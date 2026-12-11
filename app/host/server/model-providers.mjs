@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { makePrivate } from './private-file.mjs';
 import { cancelOnAbort } from './stream-abort.mjs';
-import { FREELLM_MODELS, FREELLM_URL } from './freellm.mjs';
+import { FREELLM_MODELS, FREELLM_NAMES, FREELLM_URL } from './freellm.mjs';
 import { isLanKobold } from './lan-kobold.mjs';
 
 export const PROVIDER_CATALOG = [
@@ -201,6 +201,12 @@ export function createModelProviders({ directory, changed = () => {}, fetchImpl 
     }
     const eligible = connection.provider === 'freellm' ? rows.filter(m => FREELLM_MODELS.includes(m.id) && m.isFree === true && zeroPrice(m.pricing?.prompt) && zeroPrice(m.pricing?.completion)) : rows;
     const models = [...new Map(eligible.filter(m => text(m.id, 256)).map(m => [m.id, { id: text(m.id, 256), name: text(m.display_name ?? m.name) || text(m.id, 256), contextMax: numeric(m.context_length ?? m.max_context_length ?? m.context_window), maxOutput: numeric(m.max_output_tokens ?? m.max_completion_tokens ?? m.top_provider?.max_completion_tokens), vision: modelReadsPictures(m), reasoning: modelSupportsReasoning(m) }])).values()];
+    if (connection.provider === 'freellm') {
+      return { models: FREELLM_MODELS.flatMap(id => {
+        const model = models.find(m => m.id === id);
+        return model ? [{ ...model, name: FREELLM_NAMES.get(id) }] : [];
+      }) };
+    }
     return { models: models.sort((a, b) => a.name.localeCompare(b.name)) };
   }
   async function refresh(selection, signal, expectedTarget) {

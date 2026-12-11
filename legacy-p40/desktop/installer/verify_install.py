@@ -41,6 +41,9 @@ def verify(root, integrity_sha256):
     commands += [[sys.executable, '-B', control / 'strata.py', '--help'], [node, '--version'], [node, harness_entry, '--version']]
     if (root / 'tools' / 'configure_qwen4.py').is_file():
         commands.append([sys.executable, '-B', '-c', 'import numpy; print(numpy.__version__)'])
+        commands.append([node, '--input-type=module', '-e',
+                         "import { FREELLM_MODELS } from './app/host/server/freellm.mjs'; "
+                         "if (FREELLM_MODELS.length !== 3) process.exit(1); console.log(FREELLM_MODELS.length);"])
     for command in commands:
         output = subprocess.check_output(command, cwd=root, env=env, timeout=90)
         if not output.strip():

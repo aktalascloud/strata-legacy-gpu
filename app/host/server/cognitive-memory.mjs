@@ -483,10 +483,12 @@ export function createCognitiveMemoryStore({ dataDir }) {
   function consolidateTurn({ userMessage = '', assistantAnswer = '', tools = [], workspacePath = '' } = {}) {
     const saved = [];
     const msg = String(userMessage ?? '').trim();
-    if (msg && msg.length <= 2000 && !msg.startsWith('SCRIPT:')) {
+    const hasCredential = /(?:\bsk-[\w-]{12,}|(?:api[_ -]?key|password|bearer|пароль|ключ\s+api|токен)\s*[:=]\s*\S+)/iu;
+    if (msg && msg.length <= 2000 && !msg.startsWith('SCRIPT:') && !hasCredential.test(msg)) {
       const conventionPatterns = [
         /(?:remember(?:\s+(?:our|this|the))?\s+(?:project\s+)?convention|project\s+convention|naming\s+convention|coding\s+rule)\s*[:\-–]?\s*([^\r\n]{8,280})/i,
         /\b(?:from now on|in this (?:repo|project|workspace),?\s+always|all\s+[a-z0-9_-]+\s+(?:codes?|names?|files?|functions?)\s+must\s+(?:start|end|use)\b)([^\r\n]{4,240})/i,
+        /^(?:запомни\s+(?:правило|соглашение|настройку)|в\s+этом\s+(?:проекте|репозитории)\s+всегда|с\s+этого\s+момента)\s*[:—–-]?\s+[^\r\n]{8,280}/iu,
       ];
       for (const re of conventionPatterns) {
         const m = re.exec(msg);
@@ -520,7 +522,8 @@ export function createCognitiveMemoryStore({ dataDir }) {
       )];
       const ranShellOk = tools.some(t => (t?.name === 'pwsh' || t?.name === 'bash') && t?.state === 'done');
       const answerSummary = String(assistantAnswer ?? '').trim();
-      if (editedFiles.length > 0 && ranShellOk && answerSummary.length >= 24 && /(?:fixed|pass|resolved|added|updated|verified)/i.test(answerSummary)) {
+      if (editedFiles.length > 0 && ranShellOk && answerSummary.length >= 24 && !hasCredential.test(answerSummary) &&
+          /(?:fixed|pass|resolved|added|updated|verified|исправил|проверил|добавил|обновил)/iu.test(answerSummary)) {
         const firstSentence = answerSummary.replace(/\s+/g, ' ').slice(0, 260);
         const res = remember({
           title: `Updated ${editedFiles.slice(0, 2).join(', ')}`,

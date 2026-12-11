@@ -19,7 +19,7 @@ import { plainFailureText } from '../lib/plain-errors';
 import { chooseChatFolder, setChatFolder, useChatFolder } from '../lib/chat-folder';
 import type { RemoteModelSelection, Session, SessionAgent } from '../lib/types';
 import { useNative } from '../lib/native';
-import { availableFreeLlmHelpers, selectedFreeLlmHelpers } from '../lib/free-llm-helpers';
+import { availableFreeLlmHelpers, isSwarmOrchestrator, selectedFreeLlmHelpers } from '../lib/free-llm-helpers';
 import type { PreviewArtifact } from '../lib/artifacts';
 export function ChatToolbar({ session, items, selected, onSelect, onClose, onCloseTab, inline, expanded, onExpand, extraTabs = [], previewWidth }: {
     onPauseForUpdate?: () => Promise<boolean>;
@@ -40,9 +40,9 @@ export function ChatToolbar({ session, items, selected, onSelect, onClose, onClo
     const providers = useStore(s => s.providers), streaming = useStore(s => s.streaming);
     const connected = useStore(s => s.connection === 'live');
     const native = useNative();
-    const swift = native?.instances.some(i => i.id === native.defaultId && i.model === 'swift-1.5-iq3-s' && i.status === 'ready');
+    const orchestrator = native?.instances.some(i => i.id === native.defaultId && isSwarmOrchestrator(i.model) && i.status === 'ready');
     const helpers = availableFreeLlmHelpers(providers);
-    const canUseHelpers = connected && !!swift && !remote && session?.preferences?.agent !== false && helpers.length > 0;
+    const canUseHelpers = connected && !!orchestrator && !remote && session?.preferences?.agent !== false && helpers.length > 0;
     const chosenHelpers = selectedFreeLlmHelpers(providers, session?.preferences?.freeLlmHelpers);
     const [helperDraft, setHelperDraft] = useState<RemoteModelSelection[] | null>(null);
     const defaultMode = useStore(s => s.chatDefaults.mode);
@@ -154,7 +154,7 @@ export function ChatToolbar({ session, items, selected, onSelect, onClose, onClo
       <Btn onClick={() => setHelperDraft(null)}>{tr('Cancel')}</Btn>
       <Btn variant="primary" disabled={streaming || !canUseHelpers} onClick={() => { setChatPreferences(session?.id, { freeLlmHelpers: selectedFreeLlmHelpers(providers, helperDraft ?? []) }); setHelperDraft(null); }}>{tr('Save settings')}</Btn>
     </>}>
-      <p>{tr('Swift drafts short text subtasks from your current message. The selected models receive those subtasks in parallel, then Swift combines their answers.')}</p>
+      <p>{tr('The local model drafts short subtasks. The selected helpers answer in parallel, and the local model combines their answers.')}</p>
       <p className="small muted">{tr('Helpers receive only the subtasks. Chat history and attachments stay on this computer.')}</p>
       <p className="small muted">{tr('Helpers work on text without tools. Commands and messages with attachments use the normal chat.')}</p>
       {helpers.some(h => h.route === 'cloud') ? <p className="small muted">{tr('FreeLLM sends your messages to Kilo and its providers. They may use prompts and answers to improve models. Do not send confidential data. NVIDIA free models are for trial use.')}</p> : null}
