@@ -1,0 +1,13 @@
+diff --git a/terminal/serve/qwen4_kind.py b/terminal/serve/qwen4_kind.py
+--- a/terminal/serve/qwen4_kind.py
++++ b/terminal/serve/qwen4_kind.py
+@@ -305,7 +305,8 @@
+             print(f"[strata] Qwen4-35B-A3B: {qwen4_family.STRATA_COMING_NOTE}", flush=True)
+         mtp = None
+     loop_file = cfg.get(qwen4_family.LOOP_CONFIG_KEY)
+-    if qwen4_family.loop_drops_mtp(build, be, loop_file and Path(str(loop_file)).is_file() and loop_file):       # the GGUF build's Loop is on: no --mtp (Q4-LOOP has not run the drafter with the Loop on this engine yet)
++    loop_mtp = bool(mtp) and cfg.get("qwen4_loop_mtp") is True and be == "cuda" and qwen4_family.is_gguf_build(build)
++    if not loop_mtp and qwen4_family.loop_drops_mtp(build, be, loop_file and Path(str(loop_file)).is_file() and loop_file):
+         had = "--mtp" in args or bool(mtp) or df2_active
+         if df2_active:
+             from strata_control import drafting

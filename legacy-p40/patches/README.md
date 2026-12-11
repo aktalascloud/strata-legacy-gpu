@@ -17,4 +17,6 @@
 - Control учитывает обе части Swift GGUF в бюджете кэша диалогов. Control counts all split GGUF files in its conversation cache budget. [PR #7579](https://github.com/Niko1221/Strata/pull/7579) · [Patch](control/01-split-gguf-cache-budget.patch)
 - `qwen4_loop_mtp` разрешает Loop T2 и кириллический MTP одновременно для Qwen4 GGUF на CUDA. Окно MTP 2 сохранило четыре полных ответа и рассуждения дословно на Q4 KV. [Патч](control/02-qwen4-loop-mtp.patch)
 
+Control 0.1.78 из комплекта Desktop собран из `d0974216`. Для этого исходника применяется [вариант патча комплекта](control/bundled-d097/02-qwen4-loop-mtp.patch).
+
 Крупные плитки INT8 для P40 входят в upstream с [b569fd723](https://github.com/Niko1221/Strata/commit/b569fd723). STRATA_I8_PASCAL_GRID=1 включает их.
