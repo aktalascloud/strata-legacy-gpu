@@ -77,7 +77,24 @@ CPU share on, same Swift build, five matched cold pairs. The 12-token lookup win
 
 Run `legacy-p40/build.ps1 -Geometry q4_lite` from an MSVC developer shell with CUDA 12.9. It builds the Qwen4 GGUF engine in a separate directory for sm_61 and AVX. Verified the component manifest, executable start, and geometry on Windows. Model inference on this build still requires a real-model run.
 
-Для Qwen4 GGUF используется отдельный движок `q4_lite`. Для выбранного GSQ-RCO IQ3_XXS нужен второй GGUF с таблицей n-gram Q8_0. В Strata 0.1.78 режим Loop T2 для GGUF отключает MTP. Кириллический MTP проверяется отдельно с выключенным Loop. [Документация Qwen4](https://github.com/Niko1221/Strata/blob/7db50583baa0cb355bcb156cd51651260c771546/docs/QWEN4_35B.md)
+Для Qwen4 GGUF используется отдельный движок `q4_lite`. Для выбранного GSQ-RCO IQ3_XXS нужен второй GGUF с таблицей n-gram Q8_0. Штатная Strata 0.1.78 запускает Loop T2 и MTP раздельно. [Документация Qwen4](https://github.com/Niko1221/Strata/blob/7db50583baa0cb355bcb156cd51651260c771546/docs/QWEN4_35B.md)
+
+### Qwen4 Loop T2 + Cyrillic MTP on P40
+
+The CUDA GGUF run config opt-in `qwen4_loop_mtp` enables both paths. On the Tesla P40, MTP `--spec 2` with a 51,205-token Cyrillic vocabulary preserved the complete answers and reasoning byte for byte across all four cold Q4 KV comparisons against Loop T2. Each length has two Russian prompts. The context window was 262,144, with zero reused prompt tokens and `reasoning_effort=high`.
+
+| Profile / Профиль | Short decode / Генерация | Long decode / Генерация | Short / Long complete response |
+|---|---:|---:|---:|
+| Loop T2, Q4 KV streaming | 37.6 tok/s | 36.7 tok/s | 6.99 / 23.97 s |
+| Cyrillic MTP, Q4 KV streaming | 93.0 tok/s | 85.1 tok/s | 3.53 / 15.82 s |
+| Loop T2 + MTP, Q4 KV streaming | 54.6 tok/s | 50.9 tok/s | 5.65 / 22.99 s |
+| Loop T2 + MTP, resident INT8 KV | 54.3 tok/s | 54.1 tok/s | 5.58 / 22.69 s |
+
+Short prompts used 815–816 tokens and long prompts used 9,753–9,758. The resident INT8 profile averaged 305.3 and 483.7 tok/s prefill. All four INT8 answers passed the fact checks. INT8 changes the numerical path and may change the wording. A separate cold prompt of 49,244 tokens finished in 109.42 s at 463.8 prefill and 50.1 decode tok/s.
+
+В рабочем профиле все 10 240 экспертов занимают 11,28 ГиБ VRAM. INT8 KV целиком размещён на P40 при окне 256K. Таблица n-gram Q8_0 занимает 20,3 ГиБ в ОЗУ. Установщик сохраняет профиль Qwen4 с Loop T2, кириллическим MTP 2 и автозапуском Windows. При установке укажите папку с двумя GGUF Tanarchy IQ3_XXS и официальным адаптером Loop T2. [Патч](legacy-p40/patches/control/02-qwen4-loop-mtp.patch) · [Установщик](legacy-p40/desktop/installer/README.md)
+
+The DP4A prefill path screened at 403.3 tok/s on the same 49,244-token INT8 workload during the parallel build. The production profile uses the regular INT8 prefill path. [Measurements](legacy-p40/research/qwen4-loop-mtp-int8-20261211.json)
 
 ### Earlier measurements
 

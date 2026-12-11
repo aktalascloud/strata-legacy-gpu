@@ -23,4 +23,9 @@ if ($Destination) {
   foreach ($file in $files) {
     [IO.File]::Copy($file, (Join-Path $target (Split-Path -Leaf $file)), $false)
   }
+  $numpy = Join-Path (Split-Path -Parent $target) 'app\control\python\Lib\site-packages\numpy.libs'
+  # The bundled NumPy 2.5.3 wheel links OpenBLAS against this renamed VC runtime.
+  if (Test-Path -LiteralPath (Join-Path $numpy 'libscipy_openblas64_-ed4f167a5330424524f45258e7ca2c8d.dll') -PathType Leaf) {
+    [IO.File]::Copy((Join-Path $target 'MSVCP140.dll'), (Join-Path $numpy 'msvcp140-a4c2229bdc2a2a630acdc095b4d86008.dll'), $false)
+  }
 }

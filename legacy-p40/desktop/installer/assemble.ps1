@@ -18,7 +18,10 @@ param(
   [Parameter(Mandatory)][string]$PonytailSkill,
   [Parameter(Mandatory)][string]$LicensesDir,
   [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string[]]$PrivatePrefix,
-  [Parameter(Mandatory)][string]$Stage
+  [Parameter(Mandatory)][string]$Stage,
+  [string]$QwenComponentRoot,
+  [ValidatePattern('^[a-fA-F0-9]{64}$')][string]$QwenComponentManifestSha256,
+  [string]$QwenDraftVocab
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -49,7 +52,7 @@ foreach ($entry in $engine.files) {
 }
 New-Item -ItemType Directory -Path $stage -ErrorAction Stop | Out-Null
 function Copy-Tree([string]$from,[string]$to) {
-  & robocopy.exe $from $to /E /XJ /XD __pycache__ test tests .git .venv /XF '*.pyc' '*.pyo' '*.pdb' '*.log' '*.map' '*.gguf' 'test_*.py' 'rcall_specimens.json' 'expert-profile.bin' 'msvcp140*.dll' 'vcruntime140*.dll' 'vcomp140.dll' /NFL /NDL /NJH /NJS /NP | Out-Null
+  & robocopy.exe $from $to /E /XJ /XD __pycache__ test tests .git .venv marks /XF '*.pyc' '*.pyo' '*.pdb' '*.log' '*.map' '*.gguf' 'test_*.py' 'rcall_specimens.json' 'expert-profile.bin' 'msvcp140*.dll' 'vcruntime140*.dll' 'vcomp140.dll' /NFL /NDL /NJH /NJS /NP | Out-Null
   if ($LASTEXITCODE -ge 8) { throw "Copy failed: $from" }
 }
 try {
@@ -68,6 +71,28 @@ try {
     if ((Get-FileHash -LiteralPath $to -Algorithm SHA256).Hash -ine $entry.sha256) { throw "Component copy mismatch: $($entry.path)" }
     @{ path = ('components/engine/' + (Split-Path -Leaf $ComponentRoot) + '/' + $entry.path); sha256 = $entry.sha256.ToLowerInvariant() }
   }
+  if ($QwenComponentRoot) {
+    $qwenManifest = Join-Path $QwenComponentRoot 'engine-component.json'
+    if ((Get-FileHash -LiteralPath $qwenManifest).Hash -ine $QwenComponentManifestSha256) { throw 'Qwen4 component manifest mismatch.' }
+    $qwen = Get-Content -LiteralPath $qwenManifest -Raw | ConvertFrom-Json
+    if ($qwen.id -ne 'strata-q4-lite' -or $qwen.shape -ne 'q4_lite' -or $qwen.backend -ne 'cuda' -or $qwen.platform -ne 'windows-x86_64' -or
+        'sm_61' -notin $qwen.archs -or $qwen.files.Count -ne 1 -or $qwen.files[0].path -ne 'strata.exe') { throw 'Unexpected Qwen4 engine package.' }
+    $relative = 'components/shapes/q4_lite/engine/' + (Split-Path -Leaf $QwenComponentRoot)
+    $qwenOut = New-Item -ItemType Directory -Path (Join-Path $stage $relative) -Force
+    Copy-Item -LiteralPath $qwenManifest,(Join-Path $QwenComponentRoot 'strata.exe') -Destination $qwenOut.FullName
+    if ((Get-FileHash -LiteralPath (Join-Path $qwenOut.FullName 'strata.exe')).Hash -ine $qwen.files[0].sha256) { throw 'Qwen4 engine copy mismatch.' }
+    $componentRecords = @($componentRecords) + @(
+      @{path="$relative/engine-component.json";sha256=$QwenComponentManifestSha256.ToLowerInvariant()},
+      @{path="$relative/strata.exe";sha256=$qwen.files[0].sha256.ToLowerInvariant()}
+    )
+    $vocab = Get-Item -LiteralPath $QwenDraftVocab
+    if ($vocab.Length -ne 51205 * 4) { throw 'Unexpected size for the Qwen4 Cyrillic vocabulary.' }
+    Copy-Item -LiteralPath $vocab.FullName -Destination (Join-Path $stage 'tools\qwen4-cyrillic-vocab.bin')
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'configure_qwen4.py') -Destination (Join-Path $stage 'tools')
+    foreach ($file in @('tools/qwen4-cyrillic-vocab.bin','tools/configure_qwen4.py','app/control/serve/qwen4_kind.py')) {
+      $componentRecords += @{path=$file;sha256=(Get-FileHash -LiteralPath (Join-Path $stage $file)).Hash.ToLowerInvariant()}
+    }
+  }
   $externalRecords = foreach ($item in @(@('cuda',$CudaRoot,@('cudart64_12.dll','cublas64_12.dll','cublasLt64_12.dll')), @('vision',$VisionRoot,@('libomp.dll')))) {
     foreach ($name in $item[2]) {
       $from = Join-Path $item[1] $name; $to = Join-Path (Join-Path $stage $item[0]) $name
@@ -84,7 +109,8 @@ try {
   $integrityPath = Join-Path $stage 'bundle-integrity.json'
   [IO.File]::WriteAllText($integrityPath, (ConvertTo-Json $integrity -Depth 8) + "`n", [Text.UTF8Encoding]::new($false))
   $hash = (Get-FileHash -LiteralPath $integrityPath -Algorithm SHA256).Hash.ToLowerInvariant()
-  $launcher = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'start-desktop.ps1.in')).Replace('@@BUNDLE_HASH@@', $hash)
+  $qwenPackage = if ($QwenComponentRoot) { '$true' } else { '$false' }
+  $launcher = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'start-desktop.ps1.in')).Replace('@@BUNDLE_HASH@@', $hash).Replace('@@QWEN4_PACKAGE@@', $qwenPackage)
   [IO.File]::WriteAllText((Join-Path $stage 'tools\start-desktop.ps1'), $launcher, [Text.UTF8Encoding]::new($false))
   if ((Get-FileHash -LiteralPath (Join-Path $PSScriptRoot 'make_profile.py') -Algorithm SHA256).Hash -ine '39e522a03b8c95dd82bd87a0f03cd91ae660257d83ba0115a7a9a8ac297ec807') { throw 'Uniform-profile generator changed.' }
   foreach ($name in @('configure_profile.py','prepare_receipt.py','check-old-task.ps1','make_profile.py','install_skill.py','verify_install.py','system-vc-runtime.ps1')) { Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination (Join-Path $stage 'tools') }

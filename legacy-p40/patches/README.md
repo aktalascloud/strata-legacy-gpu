@@ -15,5 +15,6 @@
 - DP4A для KQ на Pascal sm_61. Включается через STRATA_PATTN_DP4A=1, работает на блоках префилла от 512 токенов, поддерживает Q4_0, INT8 и K8V4. Opt-in prompt attention with Q15 queries. [Патч](engine/01-sm61-prefill-dp4a.patch) · [Issue #7703](https://github.com/Niko1221/Strata/issues/7703)
 
 - Control учитывает обе части Swift GGUF в бюджете кэша диалогов. Control counts all split GGUF files in its conversation cache budget. [PR #7579](https://github.com/Niko1221/Strata/pull/7579) · [Patch](control/01-split-gguf-cache-budget.patch)
+- `qwen4_loop_mtp` разрешает Loop T2 и кириллический MTP одновременно для Qwen4 GGUF на CUDA. Окно MTP 2 сохранило четыре полных ответа и рассуждения дословно на Q4 KV. [Патч](control/02-qwen4-loop-mtp.patch)
 
 Крупные плитки INT8 для P40 входят в upstream с [b569fd723](https://github.com/Niko1221/Strata/commit/b569fd723). STRATA_I8_PASCAL_GRID=1 включает их.

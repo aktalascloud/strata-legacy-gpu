@@ -25,7 +25,9 @@ def verify(root, integrity_sha256):
         if sha256(path) != record(root, item, fresh=True)['sha256']:
             raise ValueError(f'Bundle file hash mismatch: {item["path"]}')
 
-    engine = next(root / item['path'] for item in data['components'] if Path(item['path']).name == 'strata.exe')
+    engines = [root / item['path'] for item in data['components'] if Path(item['path']).name == 'strata.exe']
+    if not engines:
+        raise ValueError('No engine in the payload.')
     control = root / 'app/control'
     node = root / 'app/node/node.exe'
     harness = root / 'app/harness'
@@ -34,11 +36,17 @@ def verify(root, integrity_sha256):
     if not harness_entry.is_file():
         harness_entry = harness / 'lib/bin.js'
     env = {**os.environ, 'PATH': os.pathsep.join(map(str, (root / 'cuda', root / 'vision', os.environ.get('PATH', ''))))}
-    for command in ([engine, '--version'], [sys.executable, '-B', control / 'strata.py', '--help'],
-                    [node, '--version'], [node, harness_entry, '--version']):
+    commands = [[engine, '--version'] for engine in engines]
+    commands += [[engine, '--geometry'] for engine in engines if 'q4_lite' in engine.parts]
+    commands += [[sys.executable, '-B', control / 'strata.py', '--help'], [node, '--version'], [node, harness_entry, '--version']]
+    if (root / 'tools' / 'configure_qwen4.py').is_file():
+        commands.append([sys.executable, '-B', '-c', 'import numpy; print(numpy.__version__)'])
+    for command in commands:
         output = subprocess.check_output(command, cwd=root, env=env, timeout=90)
         if not output.strip():
             raise ValueError(f'Version or help returned no output: {Path(command[0]).name}')
+        if command[-1] == '--geometry' and output.strip() != b'q4_lite':
+            raise ValueError('The Qwen4 component reported the wrong geometry.')
     print('Verified Desktop bundle, native engine, Python Control, Node and Harness.')
 
 

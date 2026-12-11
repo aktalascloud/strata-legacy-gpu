@@ -6,6 +6,7 @@ $app = Join-Path $root 'app\strata-desktop.exe'
 $python = Join-Path $root 'app\control\python\python.exe'
 $manifest = Join-Path $root 'bundle-integrity.json'
 $manifestHash = '@@BUNDLE_HASH@@'
+$qwenPackage = @@QWEN4_PACKAGE@@
 function Get-Sha256([string]$path) {
   $stream = [IO.File]::OpenRead($path)
   $sha = [Security.Cryptography.SHA256]::Create()
@@ -43,13 +44,18 @@ try {
     STRATA_STATE_DIR = Join-Path $root 'state'
     STRATA_SETTINGS_FILE = Join-Path $root 'app-settings.json'
     STRATA_DESKTOP_DATA_DIR = $root
-    STRATA_DESKTOP_AUTOSTART_MODEL = 'swift-1.5-iq3-s'
-    STRATA_DESKTOP_AUTOSTART_PORT = '8093'
-    STRATA_DESKTOP_LEGACY_LOCK_FILE = Join-Path $root 'runtime\server.lock'
-    STRATA_DESKTOP_DLL_RECEIPT = Join-Path $root 'dll-receipt.json'
-    STRATA_DESKTOP_DLL_RECEIPT_SHA256 = $receiptHash
     STRATA_NO_REPAIR_ACCESS = '1'; STRATA_NO_BUNDLED_ENGINE = '1'; STRATA_NO_ACQUIRE = '1'; STRATA_KEEP_LEFTOVERS = '1'
     STRATA_SERVER_URL = 'http://127.0.0.1:1'
+  }
+  if (-not $qwenPackage) {
+    $envs.STRATA_DESKTOP_AUTOSTART_MODEL = 'swift-1.5-iq3-s'
+    $envs.STRATA_DESKTOP_AUTOSTART_PORT = '8093'
+    $envs.STRATA_DESKTOP_LEGACY_LOCK_FILE = Join-Path $root 'runtime\server.lock'
+    $envs.STRATA_DESKTOP_DLL_RECEIPT = Join-Path $root 'dll-receipt.json'
+    $envs.STRATA_DESKTOP_DLL_RECEIPT_SHA256 = $receiptHash
+  } else {
+    $si.EnvironmentVariables.Remove('STRATA_DESKTOP_AUTOSTART_MODEL')
+    $si.EnvironmentVariables.Remove('STRATA_DESKTOP_AUTOSTART_PORT')
   }
   foreach ($key in $envs.Keys) { $si.EnvironmentVariables[$key] = $envs[$key] }
   foreach ($key in @('PYTHONHOME','PYTHONPATH','VIRTUAL_ENV','STRATA_API_KEY')) { $si.EnvironmentVariables.Remove($key) }

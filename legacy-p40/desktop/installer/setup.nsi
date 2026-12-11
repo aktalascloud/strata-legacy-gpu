@@ -23,9 +23,11 @@ RequestExecutionLevel user
 SetCompressor /FINAL zlib
 ShowInstDetails show
 Var ModelDir
+!ifndef QWEN4
 Var MtpDir
-Var ModelInput
 Var MtpInput
+!endif
+Var ModelInput
 Var VerifyOnly
 
 !insertmacro MUI_PAGE_WELCOME
@@ -51,7 +53,9 @@ Function .onInit
     Abort
   ${EndIf}
   StrCpy $ModelDir ""
+!ifndef QWEN4
   StrCpy $MtpDir ""
+!endif
   StrCpy $VerifyOnly 0
   ${GetParameters} $0
   ClearErrors
@@ -97,13 +101,18 @@ WebViewMissing:
 FunctionEnd
 
 Function PickModel
+!ifdef QWEN4
+  nsDialogs::SelectFolderDialog "Выберите папку Qwen4 Uncensored IQ3_XXS с двумя GGUF и адаптером Loop T2" "$ModelDir"
+!else
   nsDialogs::SelectFolderDialog "Выберите папку с ОБЕИМИ частями Swift IQ3_S GGUF" "$ModelDir"
+!endif
   Pop $0
   ${If} $0 != error
     ${NSD_SetText} $ModelInput $0
   ${EndIf}
 FunctionEnd
 
+!ifndef QWEN4
 Function PickMtp
   nsDialogs::SelectFolderDialog "Выберите папку подготовленного Q2 MTP (необязательно)" "$MtpDir"
   Pop $0
@@ -111,6 +120,7 @@ Function PickMtp
     ${NSD_SetText} $MtpInput $0
   ${EndIf}
 FunctionEnd
+!endif
 
 Function ModelPage
   nsDialogs::Create 1018
@@ -118,13 +128,18 @@ Function ModelPage
   ${If} $0 == error
     Abort
   ${EndIf}
+!ifdef QWEN4
+  ${NSD_CreateLabel} 0 0 100% 28u "Выберите папку Qwen4 Uncensored GSQ-RCO IQ3_XXS с двумя GGUF и адаптером Loop T2. Установщик не содержит веса модели."
+!else
   ${NSD_CreateLabel} 0 0 100% 28u "Выберите существующую папку Swift IQ3_S. Файлы модели не входят в установщик и не копируются."
+!endif
   Pop $0
   ${NSD_CreateDirRequest} 0 31u 78% 13u "$ModelDir"
   Pop $ModelInput
   ${NSD_CreateBrowseButton} 80% 31u 20% 13u "Обзор..."
   Pop $0
   ${NSD_OnClick} $0 PickModel
+!ifndef QWEN4
   ${NSD_CreateLabel} 0 55u 100% 25u "Необязательно: выберите подготовленную папку Q2 MTP. Без неё MTP будет выключен."
   Pop $0
   ${NSD_CreateDirRequest} 0 83u 78% 13u "$MtpDir"
@@ -132,17 +147,35 @@ Function ModelPage
   ${NSD_CreateBrowseButton} 80% 83u 20% 13u "Обзор..."
   Pop $0
   ${NSD_OnClick} $0 PickMtp
+!endif
   nsDialogs::Show
 FunctionEnd
 
 Function ModelPageLeave
   ${NSD_GetText} $ModelInput $ModelDir
+!ifndef QWEN4
   ${NSD_GetText} $MtpInput $MtpDir
+!endif
   ${StrStr} $0 $ModelDir '$\"'
   ${If} $0 != ""
     MessageBox MB_ICONEXCLAMATION "Путь к модели не должен содержать кавычки."
     Abort
   ${EndIf}
+!ifdef QWEN4
+  ${If} $ModelDir == ""
+    Goto MissingQwen4
+  ${EndIf}
+  IfFileExists "$ModelDir\Qwen4-35B-A3B-Uncensored-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf" +2 0
+    Goto MissingQwen4
+  IfFileExists "$ModelDir\Qwen4-35B-A3B-Uncensored-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf" +2 0
+    Goto MissingQwen4
+  IfFileExists "$ModelDir\Qwen4-35B-A3B-Loop.safetensors" +2 0
+    Goto MissingQwen4
+  Return
+MissingQwen4:
+  MessageBox MB_ICONEXCLAMATION "В выбранной папке нужны обе части Qwen4 Uncensored GSQ-RCO IQ3_XXS и Qwen4-35B-A3B-Loop.safetensors."
+  Abort
+!else
   ${StrStr} $0 $MtpDir '$\"'
   ${If} $0 != ""
     MessageBox MB_ICONEXCLAMATION "Путь к MTP не должен содержать кавычки."
@@ -175,6 +208,7 @@ MissingModel:
 MissingMtp:
   MessageBox MB_ICONEXCLAMATION "В папке Q2 MTP нет всех обязательных файлов. Выберите подготовленный набор или оставьте поле пустым."
   Abort
+!endif
 FunctionEnd
 
 Section "Install"
@@ -217,11 +251,15 @@ Section "Install"
   FileOpen $0 "$INSTDIR\runtime\server.lock" w
   FileClose $0
   DetailPrint "Подготавливаются файлы из вашей модели GGUF. Это может занять несколько минут."
+!ifdef QWEN4
+  nsExec::ExecToLog '"$INSTDIR\app\control\python\python.exe" -X utf8 -B "$INSTDIR\tools\configure_qwen4.py" --install-root "$INSTDIR" --model-dir "$ModelDir"'
+!else
   ${If} $MtpDir == ""
     nsExec::ExecToLog '"$INSTDIR\app\control\python\python.exe" -X utf8 -B "$INSTDIR\tools\configure_profile.py" --install-root "$INSTDIR" --model-dir "$ModelDir"'
   ${Else}
     nsExec::ExecToLog '"$INSTDIR\app\control\python\python.exe" -X utf8 -B "$INSTDIR\tools\configure_profile.py" --install-root "$INSTDIR" --model-dir "$ModelDir" --mtp-dir "$MtpDir"'
   ${EndIf}
+!endif
   Pop $0
   ${If} $0 != 0
     SetErrorLevel 21

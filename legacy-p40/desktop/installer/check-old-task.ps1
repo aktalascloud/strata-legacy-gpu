@@ -12,9 +12,12 @@ try {
   } catch {
     $code = [BitConverter]::ToUInt32([BitConverter]::GetBytes([int32]$_.Exception.HResult), 0)
     if ($code -eq [uint32]2147942402 -or $code -eq [uint32]2147943568) { exit 0 }
-    exit 2
+    throw
   }
 } catch {
-  # An unqueryable scheduler is not evidence that the old startup is absent.
-  exit 2
+  $listing = & (Join-Path $env:WINDIR 'System32\schtasks.exe') /Query /FO CSV 2>$null
+  if ($LASTEXITCODE -ne 0 -or -not $listing) { exit 2 }
+  $tasks = $listing | ConvertFrom-Csv -Header TaskName,NextRunTime,Status
+  if ($tasks.TaskName -contains '\Strata - startup') { exit 1 }
+  exit 0
 }
