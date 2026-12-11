@@ -90,7 +90,7 @@ The CUDA GGUF run config opt-in `qwen4_loop_mtp` enables both paths. On the Tesl
 | Loop T2 + MTP, Q4 KV streaming | 54.6 tok/s | 50.9 tok/s | 5.65 / 22.99 s |
 | Loop T2 + MTP, resident INT8 KV | 54.3 tok/s | 54.1 tok/s | 5.58 / 22.69 s |
 
-Short prompts used 815–816 tokens and long prompts used 9,753–9,758. The resident INT8 profile averaged 305.3 and 483.7 tok/s prefill. All four INT8 answers passed the fact checks. INT8 changes the numerical path and may change the wording. A separate cold prompt of 49,244 tokens finished in 109.42 s at 463.8 prefill and 50.1 decode tok/s.
+Short prompts used 815–816 tokens and long prompts used 9,753–9,758. The resident INT8 profile averaged 305.3 and 483.7 tok/s prefill. All four INT8 answers passed the fact checks. INT8 changes the numerical path and may change the wording. A separate cold prompt of 49,244 tokens finished in 109.42 s at 463.8 prefill and 50.1 decode tok/s. A cold near-cap request used 259,608 input and 164 output tokens, finished at EOS in 770.21 s, and passed the fact checks. It ran without OOM at 338.8 prefill and 48.5 decode tok/s.
 
 В рабочем профиле все 10 240 экспертов занимают 11,28 ГиБ VRAM. INT8 KV целиком размещён на P40 при окне 256K. Таблица n-gram Q8_0 занимает 20,3 ГиБ в ОЗУ. Установщик сохраняет профиль Qwen4 с Loop T2, кириллическим MTP 2 и автозапуском Windows. При установке укажите папку с двумя GGUF Tanarchy IQ3_XXS и официальным адаптером Loop T2. [Патч](legacy-p40/patches/control/02-qwen4-loop-mtp.patch) · [Установщик](legacy-p40/desktop/installer/README.md)
 

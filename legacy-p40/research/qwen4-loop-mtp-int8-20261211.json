@@ -306,6 +306,24 @@
         "answer_hash": "0a421784f2d3faaa1909ec73eb198ed155df948dca8897a7ba2c064906936c5c",
         "reasoning_hash": "592ee1066bfe6e0238ff005f13629e0377663a0a4f95c3747d4b7d03c1f9a7b0"
       }
+    ],
+    "int8_resident_259k": [
+      {
+        "id": "near-cap",
+        "cache_n": 0,
+        "prompt_n": 259608,
+        "prompt_ms": 766293.8,
+        "predicted_n": 164,
+        "predicted_ms": 3380.5,
+        "wall_ms": 770207,
+        "finish": "stop",
+        "correct": true,
+        "draft_n": 89,
+        "draft_n_accepted": 77,
+        "prompt_hash": "e3e57be2aa2bf84c1bbb53daa4d5ff49be5180c48d6254ebb1305ecbb5190ac2",
+        "answer_hash": "6614a2c9e38dabef6b9a59fa00712fbf46086934c5b3a22e3df355baeb5761c1",
+        "reasoning_hash": "cacd3b34ea19b8ff8286e0aa72563532b49524e2364cbfa2ab41c0683861c739"
+      }
     ]
   }
 }
