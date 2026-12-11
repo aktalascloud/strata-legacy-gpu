@@ -147,6 +147,21 @@ class Sidecars(unittest.TestCase):
         self.assertNotIn("--loop-adapter", hip)
 
     @mock.patch.dict(F.LOOP_READY, ALL_READY)
+    def test_manual_gguf_dflash2_survives_loop_and_respects_draft_off(self):
+        draft = ["--draft", "dflash2", "--draft-fallback", "none", "--draft-model", "draft.pack",
+                 "--mtp-draft-vocab", "vocab.bin", "--draft-tap", "block-input"]
+        cfg = self.cfg(drafting="dflash2", qwen4_loop_dflash2=True, args=[*GGUF["args"], *draft],
+                       **{F.LOOP_CONFIG_KEY: str(self.loop)})
+        with with_info({"arch": "x", "images": "1", "mtp": "1"}):
+            args = server.engine_args(cfg, EXE, announce=False)
+            disabled = server.engine_args({**cfg, "mtp": False}, EXE, announce=False)
+        self.assertIn("--loop-adapter", args)
+        self.assertEqual(args[args.index("--draft"):][:len(draft)], draft)
+        self.assertNotIn("--mtp", args)
+        self.assertNotIn("--draft", disabled)
+        self.assertIn("--loop-adapter", disabled)
+
+    @mock.patch.dict(F.LOOP_READY, ALL_READY)
     def test_no_engine_argv_ever_has_loop_direct_t1_through_the_real_engine_args_path(self):
         stale = ["--loop-adapter", str(self.loop), "--loop-passes", "2", "--loop-coda", "universal", "--loop-direct-t1"]          # what an older setup wrote into the arguments
         strata_args = ["--model", "C:/m/Qwen4-35B-A3B-Compact.strata", "--ple-gguf", "C:/m/P.gguf", "--max-ctx", "32768"]

@@ -200,10 +200,19 @@ def has_vision_block(cfg: dict) -> bool:
     return isinstance(section, dict) and bool(section.get("exe")) and bool(section.get("mmproj"))
 
 
+def _explicit_loop_dflash2(cfg: dict) -> bool:
+    from strata_control import qwen4_family
+    return (cfg.get("qwen4_loop_dflash2") is True and cfg.get("drafting") == "dflash2"
+            and str(cfg.get("backend") or "cuda").lower() == "cuda"
+            and qwen4_family.is_gguf_build(qwen4_family.build_of_config(cfg)))
+
+
 def split_config(cfg: dict) -> dict:
     """The config the generic (Flash-Next) engine_args sees: without this module's keys, marked so it is not unpacked again."""
     inner = {k: v for k, v in cfg.items() if k not in CONFIG_KEYS}
     inner[SPLIT_MARK] = True
+    if _explicit_loop_dflash2(cfg):
+        inner["drafting"] = "manual"  # keep the profile's validated pack and flags for this start
     return inner
 
 
@@ -311,7 +320,8 @@ def extra_args(cfg: dict, base_args: list, exe: str | None = None, *, announce: 
     loop_file = cfg.get(qwen4_family.LOOP_CONFIG_KEY)
     main_env_override = {qwen4_family.QWEN4_ON_MAIN_ENV: "1"} if main_conv else None
     loop_mtp = bool(mtp) and cfg.get("qwen4_loop_mtp") is True and be == "cuda" and qwen4_family.is_gguf_build(build)
-    if not loop_mtp and qwen4_family.loop_drops_mtp(build, be, loop_file and Path(str(loop_file)).is_file() and loop_file, env=main_env_override):
+    loop_df2 = df2_active and _explicit_loop_dflash2(cfg)
+    if not (loop_mtp or loop_df2) and qwen4_family.loop_drops_mtp(build, be, loop_file and Path(str(loop_file)).is_file() and loop_file, env=main_env_override):
         had = "--mtp" in args or bool(mtp) or df2_active
         if df2_active:
             from strata_control import drafting

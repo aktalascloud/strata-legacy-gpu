@@ -96,6 +96,20 @@ Short prompts used 815–816 tokens and long prompts used 9,753–9,758. The res
 
 The DP4A prefill path screened at 403.3 tok/s on the same 49,244-token INT8 workload during the parallel build. The production profile uses the regular INT8 prefill path. [Measurements](legacy-p40/research/qwen4-loop-mtp-int8-20261211.json)
 
+### DFlash2 with Loop T2 on Pascal
+
+The CUDA GGUF engine's SIMT path ran the RadixArk Q4_0 DFlash2 pack on the P40. Control keeps the explicit draft flags when the run profile sets `drafting` to `dflash2` and `qwen4_loop_dflash2` to `true`. The tested profile uses the Q4_0 selector, `--draft-tap block-input`, `--draft-conf 0.35`, `--spec 4`, the 51,205-token Cyrillic vocabulary and `--draft-fallback none`. The 256K INT8 KV configuration and all 10,240 resident experts fit on the card.
+
+| Loop T2 drafter | Short generation | Long generation | Short / Long full response |
+|---|---:|---:|---:|
+| Cyrillic MTP 2 | 54.5 tok/s | 54.2 tok/s | 5.59 / 22.69 s |
+| DFlash2 window 4 | 58.4 tok/s | 55.4 tok/s | 5.35 / 22.56 s |
+| DFlash2 window 6 | 53.5 tok/s | 52.4 tok/s | 5.60 / 22.75 s |
+
+These are two cold Russian prompts per length, with 815–816 and 9,753–9,758 input tokens and complete responses. Window 4 preserved all four answer and reasoning hashes and shortened all four requests. [Measurements](legacy-p40/research/qwen4-dflash2-sm61-20261211.json) · [Control patch](legacy-p40/patches/control/03-qwen4-loop-dflash2.patch)
+
+Для изображений применён Qwen4 mmproj Q8_0 от ggml-org и собственный ридер Strata под AVX/F16C. Ридер работает на CPU в 16 потоков с лимитом 300 токенов изображения. [Проектор](https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/blob/a13293c9b6e09d4a3d767b3f5cad8e0b8491eb11/mmproj-Qwen4-35B-A3B-Q8_0.gguf)
+
 ### Earlier measurements
 
 Engine 0.1.73 on P40, upstream `781d7d55`. Swift IQ3_S, two cold runs per length and variant, 600 + 192 and 7,425 + 384 input/output tokens, 256K window, zero reused tokens. Times include prefill and decode.
