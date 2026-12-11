@@ -28,7 +28,9 @@ export async function consultSwarm({ message, helpers, plan, providers, signal }
   const response = await plan(message, helpers.length, signal);
   signal.throwIfAborted();
   let tasks;
-  try { tasks = JSON.parse(response.trim().replace(/^```(?:json)?\s*|\s*```$/gi, '')); }
+  const text = response.trim();
+  const fenced = /^```(?:json)?[ \t]*\r?\n([\s\S]*?)\r?\n```(?:\s|$)/i.exec(text);
+  try { tasks = JSON.parse((fenced?.[1] ?? text).trim().replace(/\]\s*\.$/, ']')); }
   catch { return []; }
   if (!Array.isArray(tasks) || tasks.length !== helpers.length ||
       tasks.some(task => typeof task !== 'string' || !task.trim() || task.length > 1600)) return [];

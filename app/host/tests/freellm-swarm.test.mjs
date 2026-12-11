@@ -137,3 +137,16 @@ test('an invalid or cancelled local plan makes no cloud call', async () => {
     return '["first","second"]';
   } }), { name: 'AbortError' });
 });
+
+test('Qwen4 planner formatting does not suppress a valid set of tasks', async () => {
+  const helpers = selectSwarmHelpers(selection, { resolve });
+  const providers = { stream: async ({ message, onFrame }) => onFrame({ type: 'delta', text: message }) };
+  const tasks = ['Check cost', 'Check lifespan', 'Check compatibility'];
+  const json = JSON.stringify(tasks);
+  for (const response of [`${json}.`, `\`\`\`json\n${json}\n\`\`\`\n\nPlan ready.`]) {
+    const notes = await consultSwarm({
+      message: 'question', helpers, providers, signal: AbortSignal.timeout(1000), plan: async () => response,
+    });
+    assert.deepEqual(notes.map(row => row.answer), tasks);
+  }
+});

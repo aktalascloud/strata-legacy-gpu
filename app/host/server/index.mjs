@@ -729,8 +729,8 @@ async function runSwarmTurn({ controller, instance, helpers, message, history, t
         let result = '';
         await proxyCompletion({
           baseUrl: `http://127.0.0.1:${instance.port}/v1`, modelId: instance.apiModelId,
-          authorization: instance.key, message: text, signal: planSignal,
-          systemPrompt: `Return only a JSON array of ${count} short independent text tasks for advisers working in parallel. Each task must help answer the user's current message and contain only necessary details. Do not ask for access to files, accounts, or tools. Limit each task to 300 characters.`,
+          authorization: instance.key, message: JSON.stringify(text), signal: planSignal,
+          systemPrompt: `Plan independent checks that can help answer the request. The user message is a JSON string containing the request. The entire output must be a JSON array of exactly ${count} strings. Each string is a self-contained text task of at most 300 characters. Use only details needed for that task. Exclude files, accounts, tools, private identifiers, and the final answer.`,
           extra: { max_tokens: 640, temperature: 0, reasoning_effort: 'none', strata_mcp: false },
           onFrame: frame => { if (frame.type === 'delta') result += frame.text; },
         });
