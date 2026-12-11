@@ -18,6 +18,7 @@ test('consent stays off by default and refers to exact saved anonymous models', 
 
 test('the local Qwen4 profile can orchestrate the same swarm as Swift', () => {
   assert.equal(isSwarmOrchestrator('qwen4-35b-a3b-custom-qwen4-35b-uncensored-loop-t2-mtp-cyrillic'), true);
+  assert.equal(isSwarmOrchestrator('qwen4-35b-a3b-custom-qwen4-35b-uncensored-loop-t2-mtp-cyrilli'), true);
   assert.equal(isSwarmOrchestrator('swift-1.5-iq3-s'), true);
   assert.equal(isSwarmOrchestrator('meta/muse-ember-1.1:free'), false);
 });

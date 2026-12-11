@@ -7,6 +7,7 @@
   ],
   "orchestrators": [
     "swift-1.5-iq3-s",
-    "qwen4-35b-a3b-custom-qwen4-35b-uncensored-loop-t2-mtp-cyrillic"
+    "qwen4-35b-a3b-custom-qwen4-35b-uncensored-loop-t2-mtp-cyrillic",
+    "qwen4-35b-a3b-custom-qwen4-35b-uncensored-loop-t2-mtp-cyrilli"
   ]
 }
