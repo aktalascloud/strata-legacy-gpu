@@ -44,6 +44,7 @@ try {
     STRATA_STATE_DIR = Join-Path $root 'state'
     STRATA_SETTINGS_FILE = Join-Path $root 'app-settings.json'
     STRATA_DESKTOP_DATA_DIR = $root
+    STRATA_FIXED_API_PORTS = '1'
     STRATA_NO_REPAIR_ACCESS = '1'; STRATA_NO_BUNDLED_ENGINE = '1'; STRATA_NO_ACQUIRE = '1'; STRATA_KEEP_LEFTOVERS = '1'
     STRATA_SERVER_URL = 'http://127.0.0.1:1'
   }

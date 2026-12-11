@@ -112,7 +112,18 @@ export function createNativeControl({directory,requests=()=>[],changed=()=>{},sp
  const legacyProfile=desktopAutostartConfig();let legacyOwnerHeld=null;const legacyLoads=new Set();
  mkdirSync(directory,{recursive:true});
  const settingsPath=join(directory,'native-host.json');
+ const endpointsPath=join(directory,'native-api-endpoints.json');
  let preferences=readJson(settingsPath,{repo:defaultRepo});
+ function readEndpoints(){
+  try{
+   const saved=JSON.parse(readFileSync(endpointsPath,'utf8'));
+   if(!saved||typeof saved!=='object'||Array.isArray(saved))throw new Error('Invalid endpoints');
+   return saved;
+  }catch(error){
+   if(error.code==='ENOENT')return {};
+   throw new Error('Could not read the saved model API connections.');
+  }
+ }
  function ramReserve(){
   const value=preferences.ramReserveGiB;
   return {gib:validRamReserve(value)?value:null};
@@ -935,17 +946,33 @@ return {summary:result.summary??(customRow?'Removed from Strata. Your model file
   await prepareDrafter(job,args,cfg,configFile,drafts,{noSplit});if(job.state!=='running')return;
   const fingerprint=createHash('sha256').update(JSON.stringify({...cfg,api_key:undefined,port:undefined})).digest('hex');
   const placement=Array.isArray(cfg.gpu)?cfg.gpu:cfg.gpu===undefined?[]:[cfg.gpu];const matching=[...instances.values()].find(i=>i.model===args.model&&JSON.stringify(i.gpus)===JSON.stringify(placement));
-  if(matching?.status==='ready'&&matching.fingerprint===fingerprint&&(args.multiple||instances.size===1))return {summary:`${matching.label} is already ready.`,instanceId:matching.id};
   const wasDefault=matching?.id===defaultId;
   const id=matching?.id??randomUUID();let apiModelId=matching?.apiModelId??args.model,suffix=1;while(!matching&&[...instances.values()].some(i=>i.apiModelId===apiModelId))apiModelId=`${args.model}--${++suffix}`;
+  const legacy=legacyProfile&&args.model===legacyProfile.model&&args.port===legacyProfile.port;
+  const endpoints=legacy?{}:readEndpoints();
+  const saved=Object.hasOwn(endpoints,apiModelId)?endpoints[apiModelId]:undefined;
+  if(saved!==undefined&&(!saved||!validModelPort(saved.port)||typeof saved.key!=='string'||!saved.key||saved.key==='none'))throw new Error('The saved model API connection is invalid.');
+  const requestedPort=args.port??(args.multiple?null:modelPort().port)??saved?.port??matching?.port;
+  if(requestedPort!==undefined&&!validModelPort(requestedPort))throw new Error('Choose a port from 1024 to 65535.');
+  if(matching?.status==='ready'&&matching.fingerprint===fingerprint&&matching.port===requestedPort&&(args.multiple||instances.size===1))return {summary:`${matching.label} is already ready.`,instanceId:matching.id};
   cfg.aliases=[...new Set([...(Array.isArray(cfg.aliases)?cfg.aliases:typeof cfg.aliases==='string'?cfg.aliases.split(',').map(s=>s.trim()).filter(Boolean):[]),apiModelId])];
-  const key=randomBytes(32).toString('hex');if(legacyProfile&&args.model===legacyProfile.model&&args.port===legacyProfile.port)Object.assign(cfg,legacyLocalConfig(cfg,legacyProfile,args,legacyOwnerHeld.directories));else cfg.api_key=key;cfg.port=await freePort(args.port);
   const work=join(directory,'native-instances');mkdirSync(work,{recursive:true});const configPath=join(work,`${id}.json`);
   const py=packaged?null:venvPython(repo());if(!packaged&&!existsSync(py))throw new Error('The Strata Python environment is missing. Use Download / repair first.');
   if(job.state!=='running')return;
   await beforeLoad();if(job.state!=='running')return;
   if(!args.multiple){if(busy(requests().filter(r=>instances.has(r.instanceId))))throw new Error('Finish or cancel native requests before switching models.');for(const id of [...instances.keys()])await unload(id);}else if(matching)await unload(matching.id);
   if(job.state!=='running')return;
+  cfg.port=await freePort(requestedPort);
+  if(legacy)Object.assign(cfg,legacyLocalConfig(cfg,legacyProfile,args,legacyOwnerHeld.directories));
+  else{
+   cfg.api_key=saved?.key??matching?.key??randomBytes(32).toString('hex');
+   if(saved?.port!==cfg.port||saved?.key!==cfg.api_key){
+    const temp=endpointsPath+'.tmp';
+    writeFileSync(temp,JSON.stringify({...endpoints,[apiModelId]:{port:cfg.port,key:cfg.api_key}},null,2),{mode:0o600});
+    renameSync(temp,endpointsPath);
+   }
+  }
+  const key=cfg.api_key;
   await refreshDraftLayer(job,args,configFile,config);if(job.state!=='running')return;   /* the engines this load replaces are stopped now: Qwen's new draft layer goes in before this model starts (never while its engine runs) */
   writeFileSync(configPath,JSON.stringify(cfg,null,2),{mode:0o600});
   const runSettings=nativeRunSettings(cfg);

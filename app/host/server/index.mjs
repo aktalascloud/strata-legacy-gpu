@@ -106,7 +106,7 @@ import { nativeGateway } from './native-gateway.mjs';
 import { nativeModelEntries } from './native-models.mjs';
 import { proxyCompletion } from './inference.mjs';
 import { apiPath } from './api-paths.mjs';
-import { appHostAnswers, findFreePort, listenProblem } from './ports.mjs';
+import { appHostAnswers, findFreePort, listenProblem, validModelPort } from './ports.mjs';
 import { copyTree } from './copy-tree.mjs';
 import { validateChatImages } from './chat-images.mjs';
 import { createTimeSkip, measureFolder, timeskipRevisionMessage, imageTypeOf, forgetTrial } from './timeskip.mjs';
@@ -127,6 +127,11 @@ const DIST = process.env.STRATA_DIST
     : join(ROOT, 'dist');
 const PORT = Number(process.env.STRATA_PORT ?? 8791);
 const HOST = process.env.STRATA_BIND ?? '127.0.0.1';
+const fixedApiPorts = process.env.STRATA_FIXED_API_PORTS === '1';
+if (fixedApiPorts) {
+  const wanted = readShellPrefs().port || DEFAULT_PORT;
+  if (PORT !== wanted) throw new Error(`The configured Desktop API port ${wanted} is unavailable. Free it or change it in Settings.`);
+}
 /* The folder chats work in when nothing else is chosen. It is never the app's own folder (the host is started inside its install
    directory, so `process.cwd()` was "host" in the sidebar and the agent could read and write the app): the person's own
    Documents\Strata\Workspace (the models folder is next to it, not in it), created on first use, unless STRATA_WORKSPACE names one. */
@@ -1190,9 +1195,15 @@ taskTimer.unref();
 // The share and tunnel listeners take a free port (the next ones above the host's own) instead of a fixed PORT+1 / PORT+2 that Docker, WSL or Hyper-V may hold or reserve.
 // The probe listens on the loopback address only: a probe on 0.0.0.0 made Windows Defender Firewall ask "Allow Node.js to communicate on these networks?" on the
 // first start of every new install path (QA 0213). Reserved or taken ports are caught on any address; the share listener itself binds 0.0.0.0 only when the person turns sharing on.
-const sharePort = await findFreePort(Number(process.env.STRATA_SHARE_PORT ?? PORT + 1), '127.0.0.1', { skip: [PORT] });
+const secondaryStart = PORT < 65534 ? PORT + 1 : 47832;
+const wantedSharePort = Number(process.env.STRATA_SHARE_PORT ?? secondaryStart);
+const wantedTunnelPort = Number(process.env.STRATA_TUNNEL_PORT ?? secondaryStart + 1);
+if (fixedApiPorts && (!validModelPort(wantedSharePort) || !validModelPort(wantedTunnelPort) || new Set([PORT, wantedSharePort, wantedTunnelPort]).size !== 3)) {
+  throw new Error('Desktop, sharing and tunnel origin API ports must be different ports between 1024 and 65535.');
+}
+const sharePort = fixedApiPorts ? wantedSharePort : await findFreePort(wantedSharePort, '127.0.0.1', { skip: [PORT] });
 const localShare = createLocalShare({ handle: (req, res, path, method) => openai(req, res, path, method, 'share'), hasKey: () => !!store.get().serving?.apiKey, port: sharePort, allowResponses: true, changed: () => serving.setSharing(localShare.state()) });
-const tunnelPort = await findFreePort(Number(process.env.STRATA_TUNNEL_PORT ?? PORT + 2), '127.0.0.1', { skip: [PORT, sharePort] });
+const tunnelPort = fixedApiPorts ? wantedTunnelPort : await findFreePort(wantedTunnelPort, '127.0.0.1', { skip: [PORT, sharePort] });
 const tunnelOrigin = createLocalShare({ handle: (req, res, path, method) => openai(req, res, path, method, 'tunnel'), hasKey: () => !!store.get().serving?.apiKey, host: '127.0.0.1', port: tunnelPort });
 const connector = createConnectorInstaller({ directory: join(store.HOME, 'engine', 'cloudflare'), componentDirectory: join(componentsDirectory(), 'cloudflared') });
 const cloudflare = createCloudflare({ origin: tunnelOrigin, originUrl: `http://127.0.0.1:${tunnelPort}`, hasKey: () => !!store.get().serving?.apiKey, changed: serving.setTunnel, locate: connector.locate, prepareConnector: connector.ensure, connectorInfo: connector.connector, findRunning: findRunningConnector });

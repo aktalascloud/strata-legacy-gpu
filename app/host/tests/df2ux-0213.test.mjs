@@ -10,6 +10,7 @@ import { EventEmitter } from 'node:events';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
+import { createServer } from 'node:net';
 import { createNativeControl } from '../server/native-control.mjs';
 import { createControl } from '../server/control-runtime.mjs';
 import { resolveDrafter as hostResolve } from '../server/native-settings.mjs';
@@ -82,8 +83,8 @@ function fixture({ fetchResult = { ok: true, event: 'result', pack: 'C:/d/dflash
     return child;
   };
   const fetcher = async url => String(url).endsWith('/metrics') ? Response.json({ engine: metrics }) : Response.json({ status: 'ok' });
-  const native = createNativeControl({ control, directory: data, spawnProcess, fetcher, requests: () => [], modelsDirectory: () => modelsDir, hardwareProbe: () => [0, 1].map(index => ({ index, vram_gb: 48 })) });
-  return { native, state, root, gguf, modelFolder, mtp, configPath, args,
+  const makeNative = () => createNativeControl({ control, directory: data, spawnProcess, fetcher, requests: () => [], modelsDirectory: () => modelsDir, hardwareProbe: () => [0, 1].map(index => ({ index, vram_gb: 48 })) });
+  return { native: makeNative(), makeNative, state, root, gguf, modelFolder, mtp, configPath, args,
     cleanup: () => { if (earlier === undefined) delete process.env.STRATA_INSTALL_DIR; else process.env.STRATA_INSTALL_DIR = earlier; rmSync(root, { recursive: true, force: true }); } };
 }
 const finish = async (native, id) => { for (let i = 0; i < 1500; i++) { const job = native.state().jobs.find(j => j.id === id); if (job.state !== 'running') return job; await new Promise(r => setTimeout(r, 10)); } throw new Error('job did not finish'); };
@@ -103,6 +104,42 @@ const splitPlan = (_options, state) => state.installs === 0 ? { ...SPLIT_PLAN, m
 const TUNED_PLAN = { ok: true, split: false, choice: 'dflash2', drafter: 'dflash2', needed: true, tuned_needed: true, tuned: true, gb: 0.34, drafter_gb: 0.34, mtp_needed: false, mtp_gb: 0, line: 'Drafting: DFlash2', serves: true };
 const READY_PLAN = { ...TUNED_PLAN, needed: false, tuned_needed: false, gb: 0 };
 const planAfterFetch = (_o, state) => (state.fetchCalls.length ? READY_PLAN : TUNED_PLAN);
+
+test('a native API keeps its port and key across restart and a busy port', async () => {
+  const f = fixture({ plan: READY_PLAN });
+  const holder = createServer();
+  let restarted;
+  const listen = port => new Promise(resolve => holder.listen(port, '127.0.0.1', resolve));
+  const release = () => new Promise(resolve => holder.close(resolve));
+  try {
+    await listen(0);
+    const { port } = holder.address();
+    await release();
+    await f.native.refresh(true);
+    const first = await finish(f.native, load(f, { port }).id);
+    assert.equal(first.state, 'done', first.error);
+    const original = f.state.saved.at(-1);
+    assert.match(original.api_key, /^[a-f0-9]{64}$/);
+    await f.native.close();
+    restarted = { ...f, native: f.makeNative() };
+    await restarted.native.refresh(true);
+    await listen(port);
+    const blocked = await finish(restarted.native, load(restarted).id);
+    assert.equal(blocked.state, 'error');
+    assert.match(blocked.error, /port is already in use/);
+    assert.equal(f.state.saved.length, 1);
+    await release();
+    const resumed = await finish(restarted.native, load(restarted).id);
+    assert.equal(resumed.state, 'done', resumed.error);
+    assert.equal(f.state.saved.at(-1).port, port);
+    assert.equal(f.state.saved.at(-1).api_key, original.api_key);
+    assert.equal(JSON.stringify(restarted.native.state()).includes(original.api_key), false);
+  } finally {
+    if (holder.listening) await release();
+    await (restarted?.native ?? f.native).close();
+    f.cleanup();
+  }
+});
 
 test('a plain load fetches the tuned drafter with the 12 hour rule, then plans again', async () => {
   const f = fixture({ plan: planAfterFetch });
