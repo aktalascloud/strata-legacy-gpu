@@ -66,7 +66,8 @@ def prepare(root, model_dir):
             del flags[i:i + 2]
     if draft:
         cfg.update(drafting='dflash2', qwen4_loop_dflash2=True, display_name='Qwen4 35B Uncensored Loop T2 + DFlash2 Cyrillic')
-        cfg['env'] = {**(cfg.get('env') or {}), 'STRATA_I8_IQ_DOWN': '1', 'STRATA_EXPERT_I8': '1'}
+        cfg['env'] = {**(cfg.get('env') or {}), 'STRATA_I8_IQ_DOWN': '1', 'STRATA_EXPERT_I8': '1',
+                      'STRATA_HC_Q8': '1', 'STRATA_HC_Q8_WIDE': '1'}
         cfg.setdefault('user_args', []).extend([
             '--draft', 'dflash2', '--draft-model', str(draft), '--draft-fallback', 'none',
             '--draft-tap', 'block-input', '--mtp-draft-vocab', str(runtime / 'draft_vocab.bin'),
@@ -80,12 +81,14 @@ def prepare(root, model_dir):
         cfg.update(vision={'exe': str(vision), 'mmproj': str(mmproj), 'model': args[args.index('--native') + 1],
                            'gpu': False, 'threads': 16, 'max_tokens': 300},
                    ui_vision_enabled=True, ui_vision_chosen=True, ui_vision_device='cpu')
+    cfg['ui_resource_profile'] = 'performance'
     profile.write_text(json.dumps(cfg, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     (install / 'models-directory.txt').write_text(str(model_dir) + '\n', encoding='utf-8')
     home = root / 'home' / 'data'
     home.mkdir(parents=True, exist_ok=True)
     native = home / 'native-host.json'
     preferences = {'autoLoadLastModel': True, 'lastLoaded': {'model': profile.stem[len('strata-'):],
+                                                           'resourceProfile': 'performance',
                                                            'vision': 'yes' if mmproj else 'no'}}
     with native.open('x', encoding='utf-8') as out:
         json.dump(preferences, out, indent=2)
