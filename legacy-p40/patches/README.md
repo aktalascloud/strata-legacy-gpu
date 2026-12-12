@@ -12,7 +12,14 @@
 - Быстрая проверка отсутствия cloudflared при запуске. Faster startup when cloudflared is absent. [08](desktop/08-windows-cloudflared-preflight.patch)
 - Архивные чаты хранятся до ручного удаления. Keep archived chats until manually deleted. [09](desktop/09-keep-archived-chats.patch)
 
+Актуальные изменения Desktop сохраняются отдельными патчами по коммитам форка.
+
+- Стабильные порты Desktop и движка, ключ хранится локально. Stable API ports and native credentials. [10](desktop/10-stable-api-endpoints.patch)
+- Разбор Markdown-блоков в чате и предпросмотре. Markdown fence parsing. [11](desktop/11-upstream-9439-markdown-fences.patch) · [PR #9439](https://github.com/Niko1221/Strata/pull/9439)
+- Анонимные FreeLLM с обновлением сохранённого помощника. Anonymous FreeLLM replacement for saved connections. [12](desktop/12-freellm-december-refresh.patch)
+
 - DP4A для KQ на Pascal sm_61. Включается через STRATA_PATTN_DP4A=1, работает на блоках префилла от 512 токенов, поддерживает Q4_0, INT8 и K8V4. Opt-in prompt attention with Q15 queries. [Патч](engine/01-sm61-prefill-dp4a.patch) · [Issue #7703](https://github.com/Niko1221/Strata/issues/7703)
+- INT8-префилл для i-quant down-проекций экспертов Qwen4. Включение через `STRATA_I8_IQ_DOWN=1` вместе с `STRATA_EXPERT_I8=1`. Int8 prompt path for i-quant expert down projections. [Патч](engine/02-optional-iq-down-int8-prefill.patch) · [PR #8738](https://github.com/Niko1221/Strata/pull/8738)
 
 - Control учитывает обе части Swift GGUF в бюджете кэша диалогов. Control counts all split GGUF files in its conversation cache budget. [PR #7579](https://github.com/Niko1221/Strata/pull/7579) · [Patch](control/01-split-gguf-cache-budget.patch)
 - `qwen4_loop_mtp` разрешает Loop T2 и кириллический MTP одновременно для Qwen4 GGUF на CUDA. Окно MTP 2 сохранило четыре полных ответа и рассуждения дословно на Q4 KV. [Патч](control/02-qwen4-loop-mtp.patch)

@@ -7362,6 +7362,10 @@ size_t native_expert_i8_scratch_bytes(int64_t cap_entries, int64_t cap_groups, i
 }
 
 bool native_expert_i8_supported(const NativeExpertLayout& L) noexcept {
+    // Quantizing the down activations changes rounding. Keep it opt-in for measured profiles.
+    static const bool iq_down = [] { const char* value = std::getenv("STRATA_I8_IQ_DOWN"); return value && std::strcmp(value, "1") == 0; }();
+    const int down = L.d_type;
+    if (!iq_down && (down == 16 || down == 17 || down == 18 || down == 21 || down == 22 || down == 23)) return false;
 #ifdef STRATA_Q4_OPT   // qwen4-opt: Q4_K (type 12) as the down type, needs a whole number of 256-value super-blocks like Q5_K / Q6_K, and STRATA_Q4_OPT != 0
 #if defined(__HIPCC__)
     static const bool explicit_q4_opt = std::getenv("STRATA_Q4_OPT") != nullptr;
@@ -7371,10 +7375,10 @@ bool native_expert_i8_supported(const NativeExpertLayout& L) noexcept {
     const bool q4_d12_ok = strata::core::q4_opt_lossy();
 #endif
     return i8_gu_type(L.gu_type) && i8_d_type(L.d_type) && (L.d_type != 12 || q4_d12_ok) && !L.gu_nib && L.tail_off == 0 && L.had_block == 0 && L.n_embd % 256 == 0 &&
-           L.n_ff % 128 == 0 && ((L.d_type != 12 && L.d_type != 13 && L.d_type != 14) || L.n_ff % 256 == 0) && L.n_embd % 64 == 0 && L.bytes < ((size_t) 1 << 32) &&   // 32-bit byte offsets inside one expert's blob
+           L.n_ff % 128 == 0 && (i8_block_vals(L.d_type) != 256 || L.n_ff % 256 == 0) && L.n_embd % 64 == 0 && L.bytes < ((size_t) 1 << 32) &&   // 32-bit byte offsets inside one expert's blob
 #else
     return i8_gu_type(L.gu_type) && i8_d_type(L.d_type) && !L.gu_nib && L.tail_off == 0 && L.had_block == 0 && L.n_embd % 256 == 0 &&
-           L.n_ff % 128 == 0 && ((L.d_type != 13 && L.d_type != 14) || L.n_ff % 256 == 0) && L.n_embd % 64 == 0 && L.bytes < ((size_t) 1 << 32) &&   // 32-bit byte offsets inside one expert's blob
+           L.n_ff % 128 == 0 && (i8_block_vals(L.d_type) != 256 || L.n_ff % 256 == 0) && L.n_embd % 64 == 0 && L.bytes < ((size_t) 1 << 32) &&   // 32-bit byte offsets inside one expert's blob
 #endif
            i8_smem_bytes(L.gu_type, L.d_type, 2) <= i8_smem_limit();                  // the smallest tile fits the device's shared memory per block
 }
@@ -7495,6 +7499,12 @@ void native_expert_i8(const NativeExpertLayout& L, const unsigned long long* grp
 #endif
     else if (L.d_type == 13) i8_launch<13, false>(tm, a, s);
     else if (L.d_type == 14) i8_launch<14, false>(tm, a, s);
+    else if (L.d_type == 16) i8_launch<16, false>(tm, a, s);   // the i-quant downs (mixed-type builds such as IST-DASLab GSQ-RCO, Unsloth UD-IQ3_S)
+    else if (L.d_type == 17) i8_launch<17, false>(tm, a, s);
+    else if (L.d_type == 18) i8_launch<18, false>(tm, a, s);
+    else if (L.d_type == 21) i8_launch<21, false>(tm, a, s);
+    else if (L.d_type == 22) i8_launch<22, false>(tm, a, s);
+    else if (L.d_type == 23) i8_launch<23, false>(tm, a, s);
     else i8_launch<42, false>(tm, a, s);
     check("native_expert_i8/down");
 }

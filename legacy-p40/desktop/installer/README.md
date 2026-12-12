@@ -5,6 +5,7 @@ The installer bundles Desktop 0.2.29, the Pascal CUDA 12.9 engines, CPU vision, 
 - Required: the two Tanarchy IQ3_XXS-compatible GGUF shards and the official Loop T2 adapter. [Model files](../../../README.md#установка-и-файлы)
 - Optional: the Q4_0 DFlash2 pack with Q4_0 selector and the Q8_0 projector. Setup verifies their SHA-256. With both files present, it starts Loop T2 with DFlash2 window 4 and CPU vision. Without the pack it uses Cyrillic MTP 2.
 - The profile uses 262,144 tokens, resident INT8 KV and a 200 MiB VRAM reserve. Ponytail, durable local memory and the ranked anonymous FreeLLM catalog are included.
+- The DFlash2 profile enables INT8 expert down projections during prefill on P40. This changes rounding. `STRATA_I8_IQ_DOWN=0` restores the previous projection path.
 - Windows prerequisites: NVIDIA driver, Microsoft Edge WebView2 Runtime and official Microsoft Visual C++ x64 Runtime 14.51.36247 or newer. [VC runtime](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist)
 
 Stage with `assemble.ps1`, using the matching Desktop and Host files, verified engine manifests, redistribution notices and a fresh output directory. The Qwen4 build takes `-QwenComponentRoot`, `-QwenComponentManifestSha256`, `-QwenDraftVocab`, `-QwenVision` and `-QwenVisionSha256`. Build with `build-installer.ps1 -Qwen4` and the manifest hash from staging.

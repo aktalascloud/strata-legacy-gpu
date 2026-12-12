@@ -66,6 +66,7 @@ def prepare(root, model_dir):
             del flags[i:i + 2]
     if draft:
         cfg.update(drafting='dflash2', qwen4_loop_dflash2=True, display_name='Qwen4 35B Uncensored Loop T2 + DFlash2 Cyrillic')
+        cfg['env'] = {**(cfg.get('env') or {}), 'STRATA_I8_IQ_DOWN': '1', 'STRATA_EXPERT_I8': '1'}
         cfg.setdefault('user_args', []).extend([
             '--draft', 'dflash2', '--draft-model', str(draft), '--draft-fallback', 'none',
             '--draft-tap', 'block-input', '--mtp-draft-vocab', str(runtime / 'draft_vocab.bin'),

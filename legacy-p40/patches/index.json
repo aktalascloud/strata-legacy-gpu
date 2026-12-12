@@ -2,7 +2,8 @@
   "schema": 1,
   "upstream": "7db50583baa0cb355bcb156cd51651260c771546",
   "application_order": [
-    1
+    1,
+    2
   ],
   "entries": [
     {
@@ -11,6 +12,13 @@
       "status": "selected",
       "patch": "engine/01-sm61-prefill-dp4a.patch",
       "sha256": "ee405e02f0116ec19ed5a6fd5da7b05975231531d64dc174ac9ac33a4671d9c3"
+    },
+    {
+      "id": 2,
+      "base": "7db50583baa0cb355bcb156cd51651260c771546",
+      "status": "selected",
+      "patch": "engine/02-optional-iq-down-int8-prefill.patch",
+      "sha256": "17afe5f0b179ecacfbba2bbf611f55519fc3784c27a6b708493dbfb7530270ce"
     }
   ]
 }

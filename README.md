@@ -4,7 +4,7 @@ Windows x64, Pascal sm_61 и Ivy Bridge AVX/F16C. Qwen4 35B IQ3_XXS с Loop T2, 
 
 ## Установка и файлы
 
-- [Релиз Windows Setup](https://github.com/aktalascloud/strata-legacy-gpu/releases/latest) · [Setup.exe](https://github.com/aktalascloud/strata-legacy-gpu/releases/download/v0.2.29-p40-qwen4-r2/Strata-0.2.29-p40-qwen4-r2-Windows-x64-Setup.exe) · [SHA256SUMS.txt](https://github.com/aktalascloud/strata-legacy-gpu/releases/download/v0.2.29-p40-qwen4-r2/SHA256SUMS.txt) · [Сборка](legacy-p40/desktop/installer/README.md)
+- [Релиз Windows Setup и SHA256SUMS](https://github.com/aktalascloud/strata-legacy-gpu/releases/latest) · [Сборка](legacy-p40/desktop/installer/README.md)
 - Qwen4 IQ3_XXS. [Первый GGUF](https://huggingface.co/tanarchy/Qwen4-35B-A3B-Uncensored-GSQ-RCO-GGUF/blob/26df5ebf9e55cadc171426085f9344b3d7e6939d/Qwen4-35B-A3B-Uncensored-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf) · [Второй GGUF, Q8_0 PLE](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/blob/5ad37d0645bfce69cab202c1077fad1243e25bed/ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf) · [Loop T2](https://huggingface.co/strata-engine/Qwen4-35B-A3B-Strata/blob/7075570aadec5c33168c9295521d032bc2b83c48/Qwen4-35B-A3B-Loop.safetensors)
 - Опционально. [Проектор mmproj Q8_0](https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/blob/a13293c9b6e09d4a3d767b3f5cad8e0b8491eb11/mmproj-Qwen4-35B-A3B-Q8_0.gguf) · [Исходные файлы DFlash2](https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2/tree/e2d573467f835d61d460885e34eb2b0fdd52f187) · [Сборщик DFlash2](terminal/tools/dflash2_pack.py)
 - [Активные патчи](legacy-p40/patches/README.md) · [Патч Loop T2 и DFlash2](legacy-p40/patches/control/03-qwen4-loop-dflash2.patch) · [Замеры](legacy-p40/research/) · [Предыдущая документация](https://github.com/aktalascloud/strata-legacy-gpu/blob/66756171815702bbb6b04f5e793ff689537b1d3c/README.md)
@@ -19,6 +19,8 @@ Windows x64, Pascal sm_61 и Ivy Bridge AVX/F16C. Qwen4 35B IQ3_XXS с Loop T2, 
 | 9753–9758 токенов | 54,2 | 55,4 | 22,69 / 22,56 с |
 
 Четыре полных ответа и рассуждения совпали. Холодный запрос на **259 608 входных токенов** завершился без OOM. DFlash2 выдал 164 токена за 770,26 с от начала запроса. Префилл — 338,8 ток/с, генерация — 48,6 ток/с. [Исходные замеры](legacy-p40/research/qwen4-dflash2-sm61-20261211.json)
+
+В r3 INT8 down-проекции экспертов подняли префилл с **293 до 562 ток/с** на ~770 токенах и с **480 до 623 ток/с** на ~9 360 токенах. Полное время замера с одинаковым лимитом вывода уменьшилось с **6,28 до 5,13 с** и с **25,34 до 20,85 с**. Округление изменило текст в замерах с фиксированным лимитом. Два отдельных полных ответа совпали. [A/B на P40](legacy-p40/research/qwen4-p40-int8-prefill-20261212.json)
 
 ## Рой и память
 

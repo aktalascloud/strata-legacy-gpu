@@ -1,0 +1,104 @@
+diff --git a/README.md b/README.md
+index 98715e726..d9bc53dfb 100644
+--- a/README.md
++++ b/README.md
+@@ -22,7 +22,7 @@ Windows x64, Pascal sm_61 и Ivy Bridge AVX/F16C. Qwen4 35B IQ3_XXS с Loop T2,
+ 
+ ## Рой и память
+ 
+-Рой работает с локальным Qwen4 или Swift. По Artificial Analysis среди проверенных анонимных моделей Kilo на 11 декабря 2026 года: [1. Muse Ember 1.1 — 41](https://artificialanalysis.ai/models/muse-ember-1-1), [2. Beam 1.0 Contributor — 18](https://artificialanalysis.ai/models/reflection-beam), [3. Nemotron 3.5 Super VL — 14](https://artificialanalysis.ai/models/nemotron-3-5-super-vl). [Условия доступа Kilo](https://github.com/Kilo-Org/kilocode/blob/main/packages/kilo-docs/pages/gateway/authentication.md#anonymous-access)
++Рой работает с локальным Qwen4 или Swift. Три анонимные модели Kilo, ответившие в проверке 12 декабря 2026 года, по рейтингу Artificial Analysis. [1. Muse Ember 1.1 — 41](https://artificialanalysis.ai/models/muse-ember-1-1) · [2. Beam 1.0 Contributor — 18](https://artificialanalysis.ai/models/reflection-beam) · [3. Nemotron 3.5 Lightning — 6](https://artificialanalysis.ai/models/nemotron-3-5-lightning) · [Условия доступа Kilo](https://github.com/Kilo-Org/kilocode/blob/main/packages/kilo-docs/pages/gateway/authentication.md#anonymous-access)
+ 
+ Ponytail предустановлен. Локальная память сохраняет явные правила и проверенные исправления и подбирает подходящие записи для нового чата.
+ 
+diff --git a/app/host/server/freellm-catalog.json b/app/host/server/freellm-catalog.json
+index d02f7f437..8f6405699 100644
+--- a/app/host/server/freellm-catalog.json
++++ b/app/host/server/freellm-catalog.json
+@@ -3,7 +3,7 @@
+   "models": [
+     { "id": "meta/muse-ember-1.1:free", "name": "Muse Ember 1.1 · #1 AA" },
+     { "id": "reflection/beam-contributor", "name": "Beam 1.0 Contributor · #2 AA" },
+-    { "id": "nvidia/nemotron-3.5-super-vl:free", "name": "Nemotron 3.5 Super VL · #3 AA" }
++    { "id": "nvidia/nemotron-3.5-lightning:free", "name": "Nemotron 3.5 Lightning · #3 AA", "replaces": "nvidia/nemotron-3.5-super-vl:free" }
+   ],
+   "orchestrators": [
+     "swift-1.5-iq3-s",
+diff --git a/app/host/server/freellm.mjs b/app/host/server/freellm.mjs
+index 39bb2e242..9a9932279 100644
+--- a/app/host/server/freellm.mjs
++++ b/app/host/server/freellm.mjs
+@@ -3,4 +3,5 @@ import catalog from './freellm-catalog.json' with { type: 'json' };
+ export const FREELLM_URL = catalog.url;
+ export const FREELLM_MODELS = Object.freeze(catalog.models.map(model => model.id));
+ export const FREELLM_NAMES = new Map(catalog.models.map(model => [model.id, model.name]));
++export const FREELLM_REPLACEMENTS = new Map(catalog.models.filter(model => model.replaces).map(({ replaces, id, name }) => [replaces, { id, name }]));
+ export const SWARM_ORCHESTRATORS = Object.freeze(catalog.orchestrators);
+diff --git a/app/host/server/model-providers.mjs b/app/host/server/model-providers.mjs
+index 2fa55967e..ddf894733 100644
+--- a/app/host/server/model-providers.mjs
++++ b/app/host/server/model-providers.mjs
+@@ -7,7 +7,7 @@ import { join } from 'node:path';
+ import { randomUUID } from 'node:crypto';
+ import { makePrivate } from './private-file.mjs';
+ import { cancelOnAbort } from './stream-abort.mjs';
+-import { FREELLM_MODELS, FREELLM_NAMES, FREELLM_URL } from './freellm.mjs';
++import { FREELLM_MODELS, FREELLM_NAMES, FREELLM_REPLACEMENTS, FREELLM_URL } from './freellm.mjs';
+ import { isLanKobold } from './lan-kobold.mjs';
+ 
+ export const PROVIDER_CATALOG = [
+@@ -110,7 +110,16 @@ export function createModelProviders({ directory, changed = () => {}, fetchImpl
+     // Do not silently erase connections if a credentials file needs repair.
+     const saved = JSON.parse(readFileSync(file, 'utf8'));
+     if (!Array.isArray(saved)) fail('The model connections file is invalid.');
+-    connections = saved; makePrivate(file);
++    connections = saved.map(connection => {
++      if (connection.kind !== 'provider' || connection.provider !== 'freellm' || connection.baseUrl !== FREELLM_URL ||
++          connection.protocol !== 'openai-chat' || connection.apiKey || !Array.isArray(connection.models)) return connection;
++      return { ...connection, models: connection.models.flatMap(model => {
++        const replacement = FREELLM_REPLACEMENTS.get(model.id);
++        if (!replacement) return [model];
++        return connection.models.some(row => row.id === replacement.id) ? [] : [{ ...replacement, contextMax: null, maxOutput: null, vision: null, reasoning: null }];
++      }) };
++    });
++    makePrivate(file);
+   }
+   function list() { return { catalog: PROVIDER_CATALOG, connections: connections.map(publicConnection) }; }
+   function persist(next) {
+diff --git a/app/host/tests/freellm-swarm.test.mjs b/app/host/tests/freellm-swarm.test.mjs
+index d63eefba5..bee8af8ba 100644
+--- a/app/host/tests/freellm-swarm.test.mjs
++++ b/app/host/tests/freellm-swarm.test.mjs
+@@ -1,6 +1,6 @@
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+-import { mkdtempSync, rmSync } from 'node:fs';
++import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+ import { tmpdir } from 'node:os';
+ import { join } from 'node:path';
+ import { FREELLM_MODELS, FREELLM_URL } from '../server/freellm.mjs';
+@@ -14,6 +14,24 @@ const resolve = row => ({
+   model: { id: row.modelId, name: row.modelId },
+ });
+ 
++test('an existing FreeLLM connection can use the replacement for an unavailable model', t => {
++  const directory = mkdtempSync(join(tmpdir(), 'strata-swarm-replacement-'));
++  t.after(() => rmSync(directory, { recursive: true, force: true }));
++  const old = { id: 'nvidia/nemotron-3.5-super-vl:free', name: 'Old entry', vision: true, contextMax: 123 };
++  const free = { id: 'saved-free', kind: 'provider', provider: 'freellm', protocol: 'openai-chat', baseUrl: FREELLM_URL, apiKey: '', models: [old] };
++  const other = { id: 'custom', kind: 'custom', models: [old] };
++  writeFileSync(join(directory, 'model-providers.json'), JSON.stringify([free, other]));
++  const providers = createModelProviders({ directory });
++  const [saved, custom] = providers.list().connections;
++  assert.equal(saved.id, free.id);
++  assert.equal(saved.models[0].id, 'nvidia/nemotron-3.5-lightning:free');
++  assert.equal(saved.models[0].vision, null);
++  assert.equal(saved.models[0].contextMax, null);
++  assert.deepEqual(custom.models, [old]);
++  const helper = { connectionId: saved.id, modelId: saved.models[0].id };
++  assert.equal(selectSwarmHelpers([helper], providers).length, 1);
++});
++
+ test('the swarm targets saved KoboldCpp LAN models without requiring Kilo', async () => {
+   const lan = { connectionId: 'lan', modelId: 'koboldcpp/local' };
+   const connection = { provider: 'koboldcpp-lan', baseUrl: 'http://192.168.0.9:5001/v1', protocol: 'openai-chat' };

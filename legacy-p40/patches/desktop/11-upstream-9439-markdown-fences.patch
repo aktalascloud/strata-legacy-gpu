@@ -1,0 +1,284 @@
+diff --git a/app/host/src/components/Markdown.tsx b/app/host/src/components/Markdown.tsx
+index bcab1e761..cab41ccf9 100644
+--- a/app/host/src/components/Markdown.tsx
++++ b/app/host/src/components/Markdown.tsx
+@@ -13,6 +13,7 @@ import { MathView } from './MathView';
+ import { displayBlock, hasMath, splitMath } from '../lib/math';
+ import { imagePlan } from '../lib/markdown-images';
+ import { splitLinks } from '../lib/autolink';
++import { closesFence, openFence, type MarkdownFence } from '../lib/markdown-fence';
+ const FILE_BADGES: Record<string, string> = {
+     ts: 'TS', tsx: 'TS', mts: 'TS', cts: 'TS',
+     js: 'JS', jsx: 'JS', mjs: 'JS', cjs: 'JS',
+@@ -95,6 +96,12 @@ function renderFileSpan(info: InlineFileRef, key: number | string, rawPath: stri
+       {info.loc ? <span className="md-file__loc">{info.loc}</span> : null}
+     </code>);
+ }
++function renderInlineCode(code: string, key: number | string, handlers?: FileClickHandlers): ReactNode {
++    const fileRef = parseInlineFileRef(code);
++    if (fileRef)
++        return renderFileSpan(fileRef, key, code, fileRef.dir ? code : undefined, handlers);
++    return <code key={key} className="md-code">{code}</code>;
++}
+ function inlineMarks(text: string, onOpenLink?: (url: string) => void, imageSession?: string | null, handlers?: FileClickHandlers): ReactNode {
+     return text.split(/(!\[[^\]]*\]\([^\s)]+\)|`[^`]+`|\*\*[^*]+\*\*|\*[^*\n]+\*|\[[^\]]+\]\([^\s)]+\))/g).map((part, i) => {
+         const image = part.match(/^!\[([^\]]*)\]\(([^\s)]+)\)$/);
+@@ -109,13 +116,8 @@ function inlineMarks(text: string, onOpenLink?: (url: string) => void, imageSess
+                 } }}>{image[1] || plan.href}</a>;
+             return <Fragment key={i}>{image[1] || part}</Fragment>;
+         }
+-        if (part.startsWith('`') && part.endsWith('`')) {
+-            const inner = part.slice(1, -1);
+-            const fileRef = parseInlineFileRef(inner);
+-            if (fileRef)
+-                return renderFileSpan(fileRef, i, inner, fileRef.dir ? inner : undefined, handlers);
+-            return <code key={i} className="md-code">{inner}</code>;
+-        }
++        if (part.startsWith('`') && part.endsWith('`'))
++            return renderInlineCode(part.slice(1, -1), i, handlers);
+         if (part.startsWith('**') && part.endsWith('**'))
+             return <strong key={i}>{part.slice(2, -2)}</strong>;
+         if (part.startsWith('*') && part.endsWith('*'))
+@@ -147,6 +149,24 @@ function inlineMarks(text: string, onOpenLink?: (url: string) => void, imageSess
+ }
+ /** Text with its inline marks and, outside code spans, its math (#3268). Math is cut out first: a * or _ inside a formula is not emphasis. */
+ function inline(text: string, onOpenLink?: (url: string) => void, imageSession?: string | null, handlers?: FileClickHandlers): ReactNode {
++    // A triple-backtick run at the start of a line can also be the opener of an inline code span.
++    const leading = /^ {0,3}(\x60{3,})/.exec(text);
++    if (leading) {
++        const openingEnd = leading[0].length;
++        const rest = text.slice(openingEnd);
++        for (const run of rest.matchAll(/\x60+/g)) {
++            if (run[0].length !== leading[1].length) continue;
++            const code = rest.slice(0, run.index);
++            return <>
++                {leading[0].slice(0, -leading[1].length)}
++                {renderInlineCode(code, 'leading-code', handlers)}
++                {inlineText(rest.slice(run.index + run[0].length), onOpenLink, imageSession, handlers)}
++            </>;
++        }
++    }
++    return inlineText(text, onOpenLink, imageSession, handlers);
++}
++function inlineText(text: string, onOpenLink?: (url: string) => void, imageSession?: string | null, handlers?: FileClickHandlers): ReactNode {
+     if (!hasMath(text))
+         return inlineMarks(text, onOpenLink, imageSession, handlers);
+     return text.split(/(`[^`]+`)/g).map((chunk, c) => {
+@@ -187,7 +207,7 @@ export function failedCall(lines: string[], at: number): { raw: string; end: num
+ /** Does this line continue the paragraph above it, or does it start a block of its own? */
+ export function continuesParagraph(lines: string[], at: number): boolean {
+     const line = lines[at];
+-    if (!line.trim() || /^\s*```/.test(line) || failedCall(lines, at) || /^(#{1,6})\s+(.+)$/.test(line) || /^\s*[-*+]\s+\S/.test(line) || /^\s*\d+[.)]\s+\S/.test(line) || /^>\s?/.test(line))
++    if (!line.trim() || openFence(line) || failedCall(lines, at) || /^(#{1,6})\s+(.+)$/.test(line) || /^\s*[-*+]\s+\S/.test(line) || /^\s*\d+[.)]\s+\S/.test(line) || /^>\s?/.test(line))
+         return false;
+     if (line.includes('|') && at + 1 < lines.length && /^\s*\|?\s*:?-{3,}/.test(lines[at + 1]))
+         return false;
+@@ -290,15 +310,16 @@ export function splitMarkdownSegments(text: string): string[] {
+     if (lines.length < 16)
+         return [lines.join('\n')];
+     let mathHoldFrom = lines.length;
+-    let fenceCheck = false;
++    let fenceCheck: MarkdownFence | null = null;
+     let openMathDelim = '';
+     let openMathLine = -1;
+     for (let k = 0; k < lines.length; k++) {
+         const raw = lines[k];
+-        if (/^\s*```/.test(raw)) {
+-            fenceCheck = !fenceCheck;
++        if (fenceCheck) {
++            if (closesFence(raw, fenceCheck)) fenceCheck = null;
+             continue;
+         }
++        fenceCheck = openFence(raw);
+         if (fenceCheck)
+             continue;
+         const trimmed = raw.trim();
+@@ -328,25 +349,28 @@ export function splitMarkdownSegments(text: string): string[] {
+     const segments: string[] = [];
+     let segStart = 0;
+     let segChars = 0;
+-    let inFence = false;
++    let inFence: MarkdownFence | null = null;
+     let inToolCall = false;
+     for (let i = 0; i < lines.length; i++) {
+         const line = lines[i];
+-        if (/^\s*```/.test(line)) {
+-            inFence = !inFence;
++        if (inFence) {
++            if (closesFence(line, inFence)) inFence = null;
+             segChars += line.length + 1;
+             continue;
+         }
+-        if (!inFence) {
+-            if (!inToolCall && /^\s*<tool_call>/.test(line)) {
+-                if (!line.includes('</tool_call>', line.indexOf('<tool_call>') + 11))
+-                    inToolCall = true;
+-            }
+-            else if (inToolCall && line.includes('</tool_call>')) {
+-                inToolCall = false;
+-            }
++        inFence = openFence(line);
++        if (inFence) {
++            segChars += line.length + 1;
++            continue;
++        }
++        if (!inToolCall && /^\s*<tool_call>/.test(line)) {
++            if (!line.includes('</tool_call>', line.indexOf('<tool_call>') + 11))
++                inToolCall = true;
++        }
++        else if (inToolCall && line.includes('</tool_call>')) {
++            inToolCall = false;
+         }
+-        if (i > segStart && i < mathHoldFrom && !inFence && !inToolCall && line.trim() !== '' && lines[i - 1].trim() === '' && segChars >= 600) {
++        if (i > segStart && i < mathHoldFrom && !inToolCall && line.trim() !== '' && lines[i - 1].trim() === '' && segChars >= 600) {
+             segments.push(lines.slice(segStart, i).join('\n'));
+             segStart = i;
+             segChars = 0;
+@@ -386,11 +410,12 @@ const MarkdownSegment = memo(function MarkdownSegment({ text, onOpenLink, previe
+             i++;
+             continue;
+         }
+-        if (/^\s*```/.test(line)) {
+-            const language = line.trim().slice(3);
++        const fence = openFence(line);
++        if (fence) {
++            const language = fence.info;
+             const body: string[] = [];
+             const key = i++;
+-            while (i < lines.length && !/^\s*```/.test(lines[i]))
++            while (i < lines.length && !closesFence(lines[i], fence))
+                 body.push(lines[i++]);
+             i++;
+             const code = body.join('\n');
+diff --git a/app/host/src/lib/markdown-fence.ts b/app/host/src/lib/markdown-fence.ts
+new file mode 100644
+index 000000000..c4640ca3e
+--- /dev/null
++++ b/app/host/src/lib/markdown-fence.ts
+@@ -0,0 +1,19 @@
++const FENCE_LINE = /^ {0,3}(\x60{3,}|~{3,})(.*)$/;
++
++export interface MarkdownFence {
++    marker: string;
++    length: number;
++    info: string;
++}
++
++export function openFence(line: string): MarkdownFence | null {
++    const match = FENCE_LINE.exec(line);
++    if (!match || (match[1][0] === '`' && match[2].includes('`')))
++        return null;
++    return { marker: match[1][0], length: match[1].length, info: match[2].trim() };
++}
++
++export function closesFence(line: string, fence: MarkdownFence): boolean {
++    const match = FENCE_LINE.exec(line);
++    return !!match && match[1][0] === fence.marker && match[1].length >= fence.length && /^[ \t]*$/.test(match[2]);
++}
+diff --git a/app/host/src/lib/preview-render.ts b/app/host/src/lib/preview-render.ts
+index 5f583f4fb..ca8ca0f02 100644
+--- a/app/host/src/lib/preview-render.ts
++++ b/app/host/src/lib/preview-render.ts
+@@ -9,6 +9,8 @@
+  * The components that use them are components/PreviewMarkdown.tsx and components/ArtifactPanel.tsx.
+  */
+ 
++import { closesFence, openFence, type MarkdownFence } from './markdown-fence';
++
+ /** Slices of about this many characters; a slice is the unit that is rendered, kept and skipped. */
+ export const PREVIEW_SLICE_CHARS = 6000;
+ /** Slices drawn at once when a file opens; the rest follow a few at a time, so the first paint is bounded however long the file is. */
+@@ -49,7 +51,8 @@ const MATH_LINES = 60;
+ export function splitPreview(text: string, target = PREVIEW_SLICE_CHARS): PreviewSlice[] {
+     const lines = text.split(/\r\n|\r|\n/);
+     const slices: PreviewSlice[] = [];
+-    let start = 0, size = 0, fenced = false, mathEnd = -1;
++    let start = 0, size = 0, mathEnd = -1;
++    let fenced: MarkdownFence | null = null;
+     const emit = (end: number) => {
+         const body = lines.slice(start, end).join('\n');
+         if (body.trim()) {
+@@ -62,10 +65,11 @@ export function splitPreview(text: string, target = PREVIEW_SLICE_CHARS): Previe
+     for (let i = 0; i < lines.length; i++) {
+         const line = lines[i];
+         size += line.length + 1;
+-        if (/^\s*```/.test(line)) {
+-            fenced = !fenced;
++        if (fenced) {
++            if (closesFence(line, fenced)) fenced = null;
+             continue;
+         }
++        fenced = openFence(line);
+         if (fenced)
+             continue;
+         const t = line.trim();
+diff --git a/app/host/tests/markdown-fences.test.mjs b/app/host/tests/markdown-fences.test.mjs
+new file mode 100644
+index 000000000..832e75ec9
+--- /dev/null
++++ b/app/host/tests/markdown-fences.test.mjs
+@@ -0,0 +1,64 @@
++import assert from 'node:assert/strict';
++import test from 'node:test';
++import { resolve } from 'node:path';
++import { createRequire } from 'node:module';
++import { build } from 'esbuild';
++
++const root = resolve(import.meta.dirname, '..');
++const source = `
++  import React from 'react';
++  import { renderToStaticMarkup } from 'react-dom/server';
++  import { Markdown, splitMarkdownSegments } from './src/components/Markdown.tsx';
++  export { splitMarkdownSegments };
++  export { splitPreview } from './src/lib/preview-render.ts';
++  export const render = text => renderToStaticMarkup(React.createElement(Markdown, { text }));
++`;
++const bundle = await build({
++  stdin: { contents: source, resolveDir: root, loader: 'ts' },
++  bundle: true, write: false, platform: 'node', format: 'cjs', jsx: 'automatic', loader: { '.css': 'empty' },
++});
++const mod = { exports: {} };
++new Function('require', 'module', 'exports', bundle.outputFiles[0].text)(createRequire(import.meta.url), mod, mod.exports);
++const { render, splitMarkdownSegments, splitPreview } = mod.exports;
++
++const backticks = length => '`'.repeat(length);
++const triple = backticks(3);
++const four = backticks(4);
++
++test('a same-line triple-backtick span leaves the following answer as prose', () => {
++  const html = render(['Before.', '', triple + 'text' + triple, '', 'AFTER-1234'].join('\n'));
++  assert.doesNotMatch(html, /class="st-code"/);
++  assert.match(html, /<p><code class="md-code">text<\/code><\/p><p>AFTER-1234<\/p>/);
++});
++
++test('a shorter or annotated delimiter does not close a longer block', () => {
++  const html = render([four, triple, 'inside', triple, four + ' still inside', four, 'AFTER-1234'].join('\n'));
++  assert.equal((html.match(/class="st-code"/g) ?? []).length, 1);
++  assert.match(html, /<pre[\s\S]*inside[\s\S]*still inside[\s\S]*<\/pre><\/div><p>AFTER-1234<\/p>/);
++});
++
++test('a longer tilde fence closes a tilde block while a backtick fence stays in its body', () => {
++  const html = render(['~~~text', triple, 'inside', '~~~~  ', 'AFTER-1234'].join('\r\n'));
++  assert.equal((html.match(/class="st-code"/g) ?? []).length, 1);
++  assert.match(html, /<pre[\s\S]*inside[\s\S]*<\/pre><\/div><p>AFTER-1234<\/p>/);
++});
++
++const splitters = {
++  streaming: splitMarkdownSegments,
++  preview: text => splitPreview(text, 100).map(s => s.text),
++};
++for (const [name, split] of Object.entries(splitters)) {
++  test(`the ${name} split keeps the whole fence together`, () => {
++    const padding = Array.from({ length: 10 }, (_, i) => 'lead ' + i).join('\n');
++    const inside = [
++      four + 'text', 'begin specimen', triple, 'long body ' + 'x'.repeat(650),
++      '', 'middle specimen', triple, 'end specimen', four,
++    ].join('\n');
++    const input = [padding, inside, '', 'outside specimen'].join('\n');
++    const pieces = split(input);
++    assert.ok(pieces.length >= 2);
++    const piece = pieces.find(part => part.includes('begin specimen'));
++    assert.ok(piece?.includes(inside));
++    assert.ok(!piece.includes('outside specimen'));
++  });
++}

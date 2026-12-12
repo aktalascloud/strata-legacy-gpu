@@ -1,0 +1,354 @@
+{
+  "date": "2026-12-12",
+  "upstream": "7db50583baa0cb355bcb156cd51651260c771546",
+  "gpu": "Tesla P40 sm_61, 24 GiB",
+  "cpu_isa": "Ivy Bridge AVX/F16C",
+  "toolkit": "CUDA 12.9.86",
+  "model": "Qwen4-35B-A3B IQ3_XXS with Q8_0 PLE",
+  "engine_sha256": "83f40d9cfe18fd95604d380b9b3a94bea52deecb29448c585560238401e06801",
+  "profile": {
+    "context": 262144,
+    "kv": "int8",
+    "draft": "DFlash2 window 4",
+    "loop_passes": 2,
+    "vram_reserve_mib": 200
+  },
+  "method": "Four synthetic Russian reports, two short and two long. Temperature 0, seed 42, reasoning high, prompt cache disabled. Fixed output caps of 256 or 384 tokens measure throughput. Separately verify two complete answers with reasoning off. Hashes cover streamed text and reasoning.",
+  "trials": {
+    "live_baseline": [
+      {
+        "id": 1,
+        "prompt_n": 768,
+        "predicted_n": 256,
+        "cache_n": 0,
+        "prompt_per_second": 292,
+        "predicted_per_second": 73.3,
+        "wall_ms": 6145,
+        "output_sha256": "65fa681b555062618b3902f74485f35f66ddeab8e6a4ddf9c85a4d10d3219013"
+      },
+      {
+        "id": 2,
+        "prompt_n": 9359,
+        "predicted_n": 384,
+        "cache_n": 0,
+        "prompt_per_second": 481,
+        "predicted_per_second": 68.7,
+        "wall_ms": 25085,
+        "output_sha256": "a52a4324c270f387978238052b9c6dec0171384a731c50960820dfb8e3a54ec3"
+      },
+      {
+        "id": 3,
+        "prompt_n": 767,
+        "predicted_n": 256,
+        "cache_n": 0,
+        "prompt_per_second": 294.9,
+        "predicted_per_second": 67.5,
+        "wall_ms": 6413,
+        "output_sha256": "6c1eacd6a90268a3776a0ce34932ff2124e3a43659c56570d90dcc75f54ad560"
+      },
+      {
+        "id": 4,
+        "prompt_n": 9358,
+        "predicted_n": 384,
+        "cache_n": 0,
+        "prompt_per_second": 478.8,
+        "predicted_per_second": 63.8,
+        "wall_ms": 25593,
+        "output_sha256": "594204e03751ea06c19d46c689b3dd5d1f2d1071b0cbe683215ba77d6ee71e1d"
+      }
+    ],
+    "pr8945_off": [
+      {
+        "id": 1,
+        "prompt_n": 768,
+        "predicted_n": 256,
+        "cache_n": 0,
+        "prompt_per_second": 294.2,
+        "predicted_per_second": 73.3,
+        "wall_ms": 6125,
+        "output_sha256": "65fa681b555062618b3902f74485f35f66ddeab8e6a4ddf9c85a4d10d3219013"
+      },
+      {
+        "id": 2,
+        "prompt_n": 9359,
+        "predicted_n": 384,
+        "cache_n": 0,
+        "prompt_per_second": 481.5,
+        "predicted_per_second": 67.4,
+        "wall_ms": 25164,
+        "output_sha256": "a52a4324c270f387978238052b9c6dec0171384a731c50960820dfb8e3a54ec3"
+      },
+      {
+        "id": 3,
+        "prompt_n": 767,
+        "predicted_n": 256,
+        "cache_n": 0,
+        "prompt_per_second": 294.3,
+        "predicted_per_second": 66.1,
+        "wall_ms": 6498,
+        "output_sha256": "6c1eacd6a90268a3776a0ce34932ff2124e3a43659c56570d90dcc75f54ad560"
+      },
+      {
+        "id": 4,
+        "prompt_n": 9358,
+        "predicted_n": 384,
+        "cache_n": 0,
+        "prompt_per_second": 478.7,
+        "predicted_per_second": 63.6,
+        "wall_ms": 25610,
+        "output_sha256": "594204e03751ea06c19d46c689b3dd5d1f2d1071b0cbe683215ba77d6ee71e1d"
+      }
+    ],
+    "pr8945_on": [
+      {
+        "id": 1,
+        "prompt_n": 768,
+        "predicted_n": 256,
+        "cache_n": 0,
+        "prompt_per_second": 293.7,
+        "predicted_per_second": 72.7,
+        "wall_ms": 6156,
+        "output_sha256": "65fa681b555062618b3902f74485f35f66ddeab8e6a4ddf9c85a4d10d3219013"
+      },
+      {
+        "id": 2,
+        "prompt_n": 9359,
+        "predicted_n": 384,
+        "cache_n": 0,
+        "prompt_per_second": 479.5,
+        "predicted_per_second": 67.4,
+        "wall_ms": 25246,
+        "output_sha256": "a52a4324c270f387978238052b9c6dec0171384a731c50960820dfb8e3a54ec3"
+      },
+      {
+        "id": 3,
+        "prompt_n": 767,
+        "predicted_n": 256,
+        "cache_n": 0,
+        "prompt_per_second": 294.3,
+        "predicted_per_second": 66,
+        "wall_ms": 6502,
+        "output_sha256": "6c1eacd6a90268a3776a0ce34932ff2124e3a43659c56570d90dcc75f54ad560"
+      },
+      {
+        "id": 4,
+        "prompt_n": 9358,
+        "predicted_n": 384,
+        "cache_n": 0,
+        "prompt_per_second": 477.5,
+        "predicted_per_second": 63.5,
+        "wall_ms": 25674,
+        "output_sha256": "594204e03751ea06c19d46c689b3dd5d1f2d1071b0cbe683215ba77d6ee71e1d"
+      }
+    ],
+    "pr9236_pascal_flags": [
+      {
+        "id": 1,
+        "prompt_n": 768,
+        "predicted_n": 256,
+        "cache_n": 0,
+        "prompt_per_second": 294.6,
+        "predicted_per_second": 73.3,
+        "wall_ms": 6120,
+        "output_sha256": "65fa681b555062618b3902f74485f35f66ddeab8e6a4ddf9c85a4d10d3219013"
+      },
+      {
+        "id": 2,
+        "prompt_n": 9359,
+        "predicted_n": 384,
+        "cache_n": 0,
+        "prompt_per_second": 479.4,
+        "predicted_per_second": 68,
+        "wall_ms": 25203,
+        "output_sha256": "a52a4324c270f387978238052b9c6dec0171384a731c50960820dfb8e3a54ec3"
+      },
+      {
+        "id": 3,
+        "prompt_n": 767,
+        "predicted_n": 256,
+        "cache_n": 0,
+        "prompt_per_second": 295,
+        "predicted_per_second": 66.5,
+        "wall_ms": 6465,
+        "output_sha256": "6c1eacd6a90268a3776a0ce34932ff2124e3a43659c56570d90dcc75f54ad560"
+      },
+      {
+        "id": 4,
+        "prompt_n": 9358,
+        "predicted_n": 384,
+        "cache_n": 0,
+        "prompt_per_second": 477.2,
+        "predicted_per_second": 64,
+        "wall_ms": 25636,
+        "output_sha256": "594204e03751ea06c19d46c689b3dd5d1f2d1071b0cbe683215ba77d6ee71e1d"
+      }
+    ],
+    "pr8738_unrestricted_candidate": [
+      {
+        "id": 1,
+        "prompt_n": 768,
+        "predicted_n": 256,
+        "cache_n": 0,
+        "prompt_per_second": 567.6,
+        "predicted_per_second": 73.4,
+        "wall_ms": 4858,
+        "output_sha256": "48dea8e2e697571ac7b0ace2fdff8fab4db7e9549141509e12e7ddf26cc80330"
+      },
+      {
+        "id": 2,
+        "prompt_n": 9359,
+        "predicted_n": 384,
+        "cache_n": 0,
+        "prompt_per_second": 622.9,
+        "predicted_per_second": 68.9,
+        "wall_ms": 20628,
+        "output_sha256": "ffcaaa188721fed019221794718ab411df0fff232af73c3d04982298db8ce993"
+      },
+      {
+        "id": 3,
+        "prompt_n": 767,
+        "predicted_n": 256,
+        "cache_n": 0,
+        "prompt_per_second": 568.3,
+        "predicted_per_second": 68.1,
+        "wall_ms": 5124,
+        "output_sha256": "74de156f3032a641fee710663546f81921f3b26f6c957517cd6d71997f795fe1"
+      },
+      {
+        "id": 4,
+        "prompt_n": 9358,
+        "predicted_n": 384,
+        "cache_n": 0,
+        "prompt_per_second": 620.4,
+        "predicted_per_second": 65.4,
+        "wall_ms": 20983,
+        "output_sha256": "650add527339dcab08956710f57073b28c69559ac1215ca2594970b224b485c8"
+      }
+    ],
+    "pr8738_scoped_release": [
+      {
+        "id": 1,
+        "prompt_n": 768,
+        "predicted_n": 256,
+        "cache_n": 0,
+        "prompt_per_second": 555.9,
+        "predicted_per_second": 69.3,
+        "wall_ms": 5111,
+        "output_sha256": "48dea8e2e697571ac7b0ace2fdff8fab4db7e9549141509e12e7ddf26cc80330"
+      },
+      {
+        "id": 2,
+        "prompt_n": 9359,
+        "predicted_n": 384,
+        "cache_n": 0,
+        "prompt_per_second": 623.5,
+        "predicted_per_second": 68.4,
+        "wall_ms": 20651,
+        "output_sha256": "ffcaaa188721fed019221794718ab411df0fff232af73c3d04982298db8ce993"
+      },
+      {
+        "id": 3,
+        "prompt_n": 767,
+        "predicted_n": 256,
+        "cache_n": 0,
+        "prompt_per_second": 567.9,
+        "predicted_per_second": 67.7,
+        "wall_ms": 5149,
+        "output_sha256": "74de156f3032a641fee710663546f81921f3b26f6c957517cd6d71997f795fe1"
+      },
+      {
+        "id": 4,
+        "prompt_n": 9358,
+        "predicted_n": 384,
+        "cache_n": 0,
+        "prompt_per_second": 621.8,
+        "predicted_per_second": 64.3,
+        "wall_ms": 21056,
+        "output_sha256": "650add527339dcab08956710f57073b28c69559ac1215ca2594970b224b485c8"
+      }
+    ]
+  },
+  "quality": {
+    "baseline": [
+      {
+        "input": 42,
+        "output": 3,
+        "answer": "42",
+        "wall_ms": 619,
+        "cache_n": 0,
+        "prompt_n": 42,
+        "prompt_ms": 525.8,
+        "prompt_per_token_ms": 12.519,
+        "prompt_per_second": 79.9,
+        "predicted_n": 3,
+        "predicted_ms": 64.8,
+        "predicted_per_token_ms": 21.6,
+        "predicted_per_second": 46.3,
+        "draft_n": 2,
+        "draft_n_accepted": 1
+      },
+      {
+        "input": 9350,
+        "output": 21,
+        "answer": "**68413, 117 кПа, 93 кПа**",
+        "wall_ms": 20066,
+        "cache_n": 0,
+        "prompt_n": 9350,
+        "prompt_ms": 19671.6,
+        "prompt_per_token_ms": 2.104,
+        "prompt_per_second": 475.3,
+        "predicted_n": 21,
+        "predicted_ms": 349.5,
+        "predicted_per_token_ms": 16.643,
+        "predicted_per_second": 60.1,
+        "draft_n": 20,
+        "draft_n_accepted": 13
+      }
+    ],
+    "candidate": [
+      {
+        "input": 42,
+        "output": 3,
+        "answer": "42",
+        "wall_ms": 532,
+        "cache_n": 0,
+        "prompt_n": 42,
+        "prompt_ms": 444.2,
+        "prompt_per_token_ms": 10.576,
+        "prompt_per_second": 94.6,
+        "predicted_n": 3,
+        "predicted_ms": 64.8,
+        "predicted_per_token_ms": 21.6,
+        "predicted_per_second": 46.3,
+        "draft_n": 2,
+        "draft_n_accepted": 1
+      },
+      {
+        "input": 9350,
+        "output": 21,
+        "answer": "**68413, 117 кПа, 93 кПа**",
+        "wall_ms": 15510,
+        "cache_n": 0,
+        "prompt_n": 9350,
+        "prompt_ms": 15139.4,
+        "prompt_per_token_ms": 1.619,
+        "prompt_per_second": 617.6,
+        "predicted_n": 21,
+        "predicted_ms": 339.2,
+        "predicted_per_token_ms": 16.152,
+        "predicted_per_second": 61.9,
+        "draft_n": 18,
+        "draft_n_accepted": 13
+      }
+    ]
+  },
+  "other_prs": {
+    "9141": "RTX 5090 benchmark for the consolidation. Did not import the full stack.",
+    "9445": "Correctness for an optional head path disabled in this Pascal profile.",
+    "9443": "cp.async path measured on Ampere. Pascal cannot use this path.",
+    "9395": "Cold-start results on a 16 GiB host. This host has 256 GiB RAM and every expert fits in VRAM.",
+    "9156": "KV grow measured on RTX 3090 Ti; this profile keeps its INT8 KV resident.",
+    "8506": "AVX1/CUDA 12 packaging already present in the fork.",
+    "9439": "Backported and passed all five dedicated Markdown tests."
+  }
+}

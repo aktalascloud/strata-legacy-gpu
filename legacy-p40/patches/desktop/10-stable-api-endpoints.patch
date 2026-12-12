@@ -1,0 +1,180 @@
+diff --git a/app/host/server/index.mjs b/app/host/server/index.mjs
+index 3ed046086..fc1a7ffbf 100644
+--- a/app/host/server/index.mjs
++++ b/app/host/server/index.mjs
+@@ -106,7 +106,7 @@ import { nativeGateway } from './native-gateway.mjs';
+ import { nativeModelEntries } from './native-models.mjs';
+ import { proxyCompletion } from './inference.mjs';
+ import { apiPath } from './api-paths.mjs';
+-import { appHostAnswers, findFreePort, listenProblem } from './ports.mjs';
++import { appHostAnswers, findFreePort, listenProblem, validModelPort } from './ports.mjs';
+ import { copyTree } from './copy-tree.mjs';
+ import { validateChatImages } from './chat-images.mjs';
+ import { createTimeSkip, measureFolder, timeskipRevisionMessage, imageTypeOf, forgetTrial } from './timeskip.mjs';
+@@ -127,6 +127,11 @@ const DIST = process.env.STRATA_DIST
+     : join(ROOT, 'dist');
+ const PORT = Number(process.env.STRATA_PORT ?? 8791);
+ const HOST = process.env.STRATA_BIND ?? '127.0.0.1';
++const fixedApiPorts = process.env.STRATA_FIXED_API_PORTS === '1';
++if (fixedApiPorts) {
++  const wanted = readShellPrefs().port || DEFAULT_PORT;
++  if (PORT !== wanted) throw new Error(`The configured Desktop API port ${wanted} is unavailable. Free it or change it in Settings.`);
++}
+ /* The folder chats work in when nothing else is chosen. It is never the app's own folder (the host is started inside its install
+    directory, so `process.cwd()` was "host" in the sidebar and the agent could read and write the app): the person's own
+    Documents\Strata\Workspace (the models folder is next to it, not in it), created on first use, unless STRATA_WORKSPACE names one. */
+@@ -1190,9 +1195,15 @@ taskTimer.unref();
+ // The share and tunnel listeners take a free port (the next ones above the host's own) instead of a fixed PORT+1 / PORT+2 that Docker, WSL or Hyper-V may hold or reserve.
+ // The probe listens on the loopback address only: a probe on 0.0.0.0 made Windows Defender Firewall ask "Allow Node.js to communicate on these networks?" on the
+ // first start of every new install path (QA 0213). Reserved or taken ports are caught on any address; the share listener itself binds 0.0.0.0 only when the person turns sharing on.
+-const sharePort = await findFreePort(Number(process.env.STRATA_SHARE_PORT ?? PORT + 1), '127.0.0.1', { skip: [PORT] });
++const secondaryStart = PORT < 65534 ? PORT + 1 : 47832;
++const wantedSharePort = Number(process.env.STRATA_SHARE_PORT ?? secondaryStart);
++const wantedTunnelPort = Number(process.env.STRATA_TUNNEL_PORT ?? secondaryStart + 1);
++if (fixedApiPorts && (!validModelPort(wantedSharePort) || !validModelPort(wantedTunnelPort) || new Set([PORT, wantedSharePort, wantedTunnelPort]).size !== 3)) {
++  throw new Error('Desktop, sharing and tunnel origin API ports must be different ports between 1024 and 65535.');
++}
++const sharePort = fixedApiPorts ? wantedSharePort : await findFreePort(wantedSharePort, '127.0.0.1', { skip: [PORT] });
+ const localShare = createLocalShare({ handle: (req, res, path, method) => openai(req, res, path, method, 'share'), hasKey: () => !!store.get().serving?.apiKey, port: sharePort, allowResponses: true, changed: () => serving.setSharing(localShare.state()) });
+-const tunnelPort = await findFreePort(Number(process.env.STRATA_TUNNEL_PORT ?? PORT + 2), '127.0.0.1', { skip: [PORT, sharePort] });
++const tunnelPort = fixedApiPorts ? wantedTunnelPort : await findFreePort(wantedTunnelPort, '127.0.0.1', { skip: [PORT, sharePort] });
+ const tunnelOrigin = createLocalShare({ handle: (req, res, path, method) => openai(req, res, path, method, 'tunnel'), hasKey: () => !!store.get().serving?.apiKey, host: '127.0.0.1', port: tunnelPort });
+ const connector = createConnectorInstaller({ directory: join(store.HOME, 'engine', 'cloudflare'), componentDirectory: join(componentsDirectory(), 'cloudflared') });
+ const cloudflare = createCloudflare({ origin: tunnelOrigin, originUrl: `http://127.0.0.1:${tunnelPort}`, hasKey: () => !!store.get().serving?.apiKey, changed: serving.setTunnel, locate: connector.locate, prepareConnector: connector.ensure, connectorInfo: connector.connector, findRunning: findRunningConnector });
+diff --git a/app/host/server/native-control.mjs b/app/host/server/native-control.mjs
+index bbfbc6761..38f055b04 100644
+--- a/app/host/server/native-control.mjs
++++ b/app/host/server/native-control.mjs
+@@ -112,7 +112,18 @@ export function createNativeControl({directory,requests=()=>[],changed=()=>{},sp
+  const legacyProfile=desktopAutostartConfig();let legacyOwnerHeld=null;const legacyLoads=new Set();
+  mkdirSync(directory,{recursive:true});
+  const settingsPath=join(directory,'native-host.json');
++ const endpointsPath=join(directory,'native-api-endpoints.json');
+  let preferences=readJson(settingsPath,{repo:defaultRepo});
++ function readEndpoints(){
++  try{
++   const saved=JSON.parse(readFileSync(endpointsPath,'utf8'));
++   if(!saved||typeof saved!=='object'||Array.isArray(saved))throw new Error('Invalid endpoints');
++   return saved;
++  }catch(error){
++   if(error.code==='ENOENT')return {};
++   throw new Error('Could not read the saved model API connections.');
++  }
++ }
+  function ramReserve(){
+   const value=preferences.ramReserveGiB;
+   return {gib:validRamReserve(value)?value:null};
+@@ -935,17 +946,33 @@ return {summary:result.summary??(customRow?'Removed from Strata. Your model file
+   await prepareDrafter(job,args,cfg,configFile,drafts,{noSplit});if(job.state!=='running')return;
+   const fingerprint=createHash('sha256').update(JSON.stringify({...cfg,api_key:undefined,port:undefined})).digest('hex');
+   const placement=Array.isArray(cfg.gpu)?cfg.gpu:cfg.gpu===undefined?[]:[cfg.gpu];const matching=[...instances.values()].find(i=>i.model===args.model&&JSON.stringify(i.gpus)===JSON.stringify(placement));
+-  if(matching?.status==='ready'&&matching.fingerprint===fingerprint&&(args.multiple||instances.size===1))return {summary:`${matching.label} is already ready.`,instanceId:matching.id};
+   const wasDefault=matching?.id===defaultId;
+   const id=matching?.id??randomUUID();let apiModelId=matching?.apiModelId??args.model,suffix=1;while(!matching&&[...instances.values()].some(i=>i.apiModelId===apiModelId))apiModelId=`${args.model}--${++suffix}`;
++  const legacy=legacyProfile&&args.model===legacyProfile.model&&args.port===legacyProfile.port;
++  const endpoints=legacy?{}:readEndpoints();
++  const saved=Object.hasOwn(endpoints,apiModelId)?endpoints[apiModelId]:undefined;
++  if(saved!==undefined&&(!saved||!validModelPort(saved.port)||typeof saved.key!=='string'||!saved.key||saved.key==='none'))throw new Error('The saved model API connection is invalid.');
++  const requestedPort=args.port??(args.multiple?null:modelPort().port)??saved?.port??matching?.port;
++  if(requestedPort!==undefined&&!validModelPort(requestedPort))throw new Error('Choose a port from 1024 to 65535.');
++  if(matching?.status==='ready'&&matching.fingerprint===fingerprint&&matching.port===requestedPort&&(args.multiple||instances.size===1))return {summary:`${matching.label} is already ready.`,instanceId:matching.id};
+   cfg.aliases=[...new Set([...(Array.isArray(cfg.aliases)?cfg.aliases:typeof cfg.aliases==='string'?cfg.aliases.split(',').map(s=>s.trim()).filter(Boolean):[]),apiModelId])];
+-  const key=randomBytes(32).toString('hex');if(legacyProfile&&args.model===legacyProfile.model&&args.port===legacyProfile.port)Object.assign(cfg,legacyLocalConfig(cfg,legacyProfile,args,legacyOwnerHeld.directories));else cfg.api_key=key;cfg.port=await freePort(args.port);
+   const work=join(directory,'native-instances');mkdirSync(work,{recursive:true});const configPath=join(work,`${id}.json`);
+   const py=packaged?null:venvPython(repo());if(!packaged&&!existsSync(py))throw new Error('The Strata Python environment is missing. Use Download / repair first.');
+   if(job.state!=='running')return;
+   await beforeLoad();if(job.state!=='running')return;
+   if(!args.multiple){if(busy(requests().filter(r=>instances.has(r.instanceId))))throw new Error('Finish or cancel native requests before switching models.');for(const id of [...instances.keys()])await unload(id);}else if(matching)await unload(matching.id);
+   if(job.state!=='running')return;
++  cfg.port=await freePort(requestedPort);
++  if(legacy)Object.assign(cfg,legacyLocalConfig(cfg,legacyProfile,args,legacyOwnerHeld.directories));
++  else{
++   cfg.api_key=saved?.key??matching?.key??randomBytes(32).toString('hex');
++   if(saved?.port!==cfg.port||saved?.key!==cfg.api_key){
++    const temp=endpointsPath+'.tmp';
++    writeFileSync(temp,JSON.stringify({...endpoints,[apiModelId]:{port:cfg.port,key:cfg.api_key}},null,2),{mode:0o600});
++    renameSync(temp,endpointsPath);
++   }
++  }
++  const key=cfg.api_key;
+   await refreshDraftLayer(job,args,configFile,config);if(job.state!=='running')return;   /* the engines this load replaces are stopped now: Qwen's new draft layer goes in before this model starts (never while its engine runs) */
+   writeFileSync(configPath,JSON.stringify(cfg,null,2),{mode:0o600});
+   const runSettings=nativeRunSettings(cfg);
+diff --git a/app/host/tests/df2ux-0213.test.mjs b/app/host/tests/df2ux-0213.test.mjs
+index 767bf122e..2caf81844 100644
+--- a/app/host/tests/df2ux-0213.test.mjs
++++ b/app/host/tests/df2ux-0213.test.mjs
+@@ -10,6 +10,7 @@ import { EventEmitter } from 'node:events';
+ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+ import { join, dirname } from 'node:path';
+ import { tmpdir } from 'node:os';
++import { createServer } from 'node:net';
+ import { createNativeControl } from '../server/native-control.mjs';
+ import { createControl } from '../server/control-runtime.mjs';
+ import { resolveDrafter as hostResolve } from '../server/native-settings.mjs';
+@@ -82,8 +83,8 @@ function fixture({ fetchResult = { ok: true, event: 'result', pack: 'C:/d/dflash
+     return child;
+   };
+   const fetcher = async url => String(url).endsWith('/metrics') ? Response.json({ engine: metrics }) : Response.json({ status: 'ok' });
+-  const native = createNativeControl({ control, directory: data, spawnProcess, fetcher, requests: () => [], modelsDirectory: () => modelsDir, hardwareProbe: () => [0, 1].map(index => ({ index, vram_gb: 48 })) });
+-  return { native, state, root, gguf, modelFolder, mtp, configPath, args,
++  const makeNative = () => createNativeControl({ control, directory: data, spawnProcess, fetcher, requests: () => [], modelsDirectory: () => modelsDir, hardwareProbe: () => [0, 1].map(index => ({ index, vram_gb: 48 })) });
++  return { native: makeNative(), makeNative, state, root, gguf, modelFolder, mtp, configPath, args,
+     cleanup: () => { if (earlier === undefined) delete process.env.STRATA_INSTALL_DIR; else process.env.STRATA_INSTALL_DIR = earlier; rmSync(root, { recursive: true, force: true }); } };
+ }
+ const finish = async (native, id) => { for (let i = 0; i < 1500; i++) { const job = native.state().jobs.find(j => j.id === id); if (job.state !== 'running') return job; await new Promise(r => setTimeout(r, 10)); } throw new Error('job did not finish'); };
+@@ -104,6 +105,42 @@ const TUNED_PLAN = { ok: true, split: false, choice: 'dflash2', drafter: 'dflash
+ const READY_PLAN = { ...TUNED_PLAN, needed: false, tuned_needed: false, gb: 0 };
+ const planAfterFetch = (_o, state) => (state.fetchCalls.length ? READY_PLAN : TUNED_PLAN);
+ 
++test('a native API keeps its port and key across restart and a busy port', async () => {
++  const f = fixture({ plan: READY_PLAN });
++  const holder = createServer();
++  let restarted;
++  const listen = port => new Promise(resolve => holder.listen(port, '127.0.0.1', resolve));
++  const release = () => new Promise(resolve => holder.close(resolve));
++  try {
++    await listen(0);
++    const { port } = holder.address();
++    await release();
++    await f.native.refresh(true);
++    const first = await finish(f.native, load(f, { port }).id);
++    assert.equal(first.state, 'done', first.error);
++    const original = f.state.saved.at(-1);
++    assert.match(original.api_key, /^[a-f0-9]{64}$/);
++    await f.native.close();
++    restarted = { ...f, native: f.makeNative() };
++    await restarted.native.refresh(true);
++    await listen(port);
++    const blocked = await finish(restarted.native, load(restarted).id);
++    assert.equal(blocked.state, 'error');
++    assert.match(blocked.error, /port is already in use/);
++    assert.equal(f.state.saved.length, 1);
++    await release();
++    const resumed = await finish(restarted.native, load(restarted).id);
++    assert.equal(resumed.state, 'done', resumed.error);
++    assert.equal(f.state.saved.at(-1).port, port);
++    assert.equal(f.state.saved.at(-1).api_key, original.api_key);
++    assert.equal(JSON.stringify(restarted.native.state()).includes(original.api_key), false);
++  } finally {
++    if (holder.listening) await release();
++    await (restarted?.native ?? f.native).close();
++    f.cleanup();
++  }
++});
++
+ test('a plain load fetches the tuned drafter with the 12 hour rule, then plans again', async () => {
+   const f = fixture({ plan: planAfterFetch });
+   try {
+diff --git a/legacy-p40/desktop/installer/start-desktop.ps1.in b/legacy-p40/desktop/installer/start-desktop.ps1.in
+index 496d8f84d..49e86c94e 100644
+--- a/legacy-p40/desktop/installer/start-desktop.ps1.in
++++ b/legacy-p40/desktop/installer/start-desktop.ps1.in
+@@ -44,6 +44,7 @@ try {
+     STRATA_STATE_DIR = Join-Path $root 'state'
+     STRATA_SETTINGS_FILE = Join-Path $root 'app-settings.json'
+     STRATA_DESKTOP_DATA_DIR = $root
++    STRATA_FIXED_API_PORTS = '1'
+     STRATA_NO_REPAIR_ACCESS = '1'; STRATA_NO_BUNDLED_ENGINE = '1'; STRATA_NO_ACQUIRE = '1'; STRATA_KEEP_LEFTOVERS = '1'
+     STRATA_SERVER_URL = 'http://127.0.0.1:1'
+   }
