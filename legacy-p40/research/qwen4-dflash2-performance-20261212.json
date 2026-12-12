@@ -1,0 +1,301 @@
+{
+  "model": "Qwen4-35B-A3B IQ3_XXS",
+  "profile": "P40 24 GiB, 256K INT8 KV, Loop T2, DFlash2, performance, CPU vision",
+  "method": "Four matched Russian prompts per arm. Temperature 0, seed 42, high effort. Fresh prompts, full responses. Confidence varied with window 4, then window varied at confidence 0.35. Single pass per arm.",
+  "runs": {
+    "draft-0.35": {
+      "wall_ms": 45270,
+      "items": [
+        {
+          "id": "short1",
+          "prompt_n": 816,
+          "predicted_n": 159,
+          "predicted_per_second": 57.4,
+          "draft_n": 145,
+          "draft_n_accepted": 90,
+          "wall_ms": 4322,
+          "answer_hash": "2d5fed26ee84c2e2db7a6e44322e35f625c5ae6ad8c27c90820dfc0e4be6a3d9",
+          "prompt_hash": "dd42ee2ed97eb09bb907046b1445be22cb849c979cd6ea7d204cfc71dbdc736a"
+        },
+        {
+          "id": "long1",
+          "prompt_n": 9753,
+          "predicted_n": 168,
+          "predicted_per_second": 52.6,
+          "draft_n": 167,
+          "draft_n_accepted": 93,
+          "wall_ms": 18866,
+          "answer_hash": "a1f807b770fc8c70c7a7b9e6150839f258092630d5ddb53eec9d2b5a69a9c149",
+          "prompt_hash": "1f1b94b3074152423999afb2a6986fd39856a11b2a6f10845f9b646db457e1e7"
+        },
+        {
+          "id": "short2",
+          "prompt_n": 815,
+          "predicted_n": 152,
+          "predicted_per_second": 58.6,
+          "draft_n": 141,
+          "draft_n_accepted": 88,
+          "wall_ms": 4008,
+          "answer_hash": "5cf66698b453d5c3dc0b91c83e450c47227d273de0ae3fed62776ec09306fea1",
+          "prompt_hash": "90e0ad24de54b0cf5e1429f64934f20803e2ffd7c2e8726514d173da5312f947"
+        },
+        {
+          "id": "long2",
+          "prompt_n": 9758,
+          "predicted_n": 129,
+          "predicted_per_second": 52.2,
+          "draft_n": 134,
+          "draft_n_accepted": 72,
+          "wall_ms": 18074,
+          "answer_hash": "90a50119b781467f156304930a8201078751295feacd8d03ceb91fd002d5ac22",
+          "prompt_hash": "c45e19897ee45ed90f49b68b682995e5592a4dc5b0d06672bda942e3597f2b49"
+        }
+      ]
+    },
+    "draft-0.18": {
+      "wall_ms": 45865,
+      "items": [
+        {
+          "id": "short1",
+          "prompt_n": 816,
+          "predicted_n": 159,
+          "predicted_per_second": 53.9,
+          "draft_n": 173,
+          "draft_n_accepted": 90,
+          "wall_ms": 4523,
+          "answer_hash": "2d5fed26ee84c2e2db7a6e44322e35f625c5ae6ad8c27c90820dfc0e4be6a3d9",
+          "prompt_hash": "dd42ee2ed97eb09bb907046b1445be22cb849c979cd6ea7d204cfc71dbdc736a"
+        },
+        {
+          "id": "long1",
+          "prompt_n": 9753,
+          "predicted_n": 168,
+          "predicted_per_second": 51.5,
+          "draft_n": 190,
+          "draft_n_accepted": 95,
+          "wall_ms": 18971,
+          "answer_hash": "a1f807b770fc8c70c7a7b9e6150839f258092630d5ddb53eec9d2b5a69a9c149",
+          "prompt_hash": "1f1b94b3074152423999afb2a6986fd39856a11b2a6f10845f9b646db457e1e7"
+        },
+        {
+          "id": "short2",
+          "prompt_n": 815,
+          "predicted_n": 152,
+          "predicted_per_second": 54.9,
+          "draft_n": 173,
+          "draft_n_accepted": 88,
+          "wall_ms": 4183,
+          "answer_hash": "5cf66698b453d5c3dc0b91c83e450c47227d273de0ae3fed62776ec09306fea1",
+          "prompt_hash": "90e0ad24de54b0cf5e1429f64934f20803e2ffd7c2e8726514d173da5312f947"
+        },
+        {
+          "id": "long2",
+          "prompt_n": 9758,
+          "predicted_n": 129,
+          "predicted_per_second": 51,
+          "draft_n": 150,
+          "draft_n_accepted": 73,
+          "wall_ms": 18188,
+          "answer_hash": "90a50119b781467f156304930a8201078751295feacd8d03ceb91fd002d5ac22",
+          "prompt_hash": "c45e19897ee45ed90f49b68b682995e5592a4dc5b0d06672bda942e3597f2b49"
+        }
+      ]
+    },
+    "draft-0.55": {
+      "wall_ms": 45331,
+      "items": [
+        {
+          "id": "short1",
+          "prompt_n": 816,
+          "predicted_n": 159,
+          "predicted_per_second": 58.7,
+          "draft_n": 123,
+          "draft_n_accepted": 88,
+          "wall_ms": 4278,
+          "answer_hash": "2d5fed26ee84c2e2db7a6e44322e35f625c5ae6ad8c27c90820dfc0e4be6a3d9",
+          "prompt_hash": "dd42ee2ed97eb09bb907046b1445be22cb849c979cd6ea7d204cfc71dbdc736a"
+        },
+        {
+          "id": "long1",
+          "prompt_n": 9753,
+          "predicted_n": 168,
+          "predicted_per_second": 53.8,
+          "draft_n": 133,
+          "draft_n_accepted": 89,
+          "wall_ms": 18840,
+          "answer_hash": "a1f807b770fc8c70c7a7b9e6150839f258092630d5ddb53eec9d2b5a69a9c149",
+          "prompt_hash": "1f1b94b3074152423999afb2a6986fd39856a11b2a6f10845f9b646db457e1e7"
+        },
+        {
+          "id": "short2",
+          "prompt_n": 815,
+          "predicted_n": 152,
+          "predicted_per_second": 56,
+          "draft_n": 114,
+          "draft_n_accepted": 79,
+          "wall_ms": 4125,
+          "answer_hash": "5cf66698b453d5c3dc0b91c83e450c47227d273de0ae3fed62776ec09306fea1",
+          "prompt_hash": "90e0ad24de54b0cf5e1429f64934f20803e2ffd7c2e8726514d173da5312f947"
+        },
+        {
+          "id": "long2",
+          "prompt_n": 9758,
+          "predicted_n": 129,
+          "predicted_per_second": 53.4,
+          "draft_n": 109,
+          "draft_n_accepted": 69,
+          "wall_ms": 18088,
+          "answer_hash": "90a50119b781467f156304930a8201078751295feacd8d03ceb91fd002d5ac22",
+          "prompt_hash": "c45e19897ee45ed90f49b68b682995e5592a4dc5b0d06672bda942e3597f2b49"
+        }
+      ]
+    },
+    "window-4": {
+      "wall_ms": 45354,
+      "items": [
+        {
+          "id": "short1",
+          "prompt_n": 816,
+          "predicted_n": 159,
+          "predicted_per_second": 57.6,
+          "draft_n": 145,
+          "draft_n_accepted": 90,
+          "wall_ms": 4334,
+          "answer_hash": "2d5fed26ee84c2e2db7a6e44322e35f625c5ae6ad8c27c90820dfc0e4be6a3d9",
+          "prompt_hash": "dd42ee2ed97eb09bb907046b1445be22cb849c979cd6ea7d204cfc71dbdc736a"
+        },
+        {
+          "id": "long1",
+          "prompt_n": 9753,
+          "predicted_n": 168,
+          "predicted_per_second": 52.8,
+          "draft_n": 167,
+          "draft_n_accepted": 93,
+          "wall_ms": 18897,
+          "answer_hash": "a1f807b770fc8c70c7a7b9e6150839f258092630d5ddb53eec9d2b5a69a9c149",
+          "prompt_hash": "1f1b94b3074152423999afb2a6986fd39856a11b2a6f10845f9b646db457e1e7"
+        },
+        {
+          "id": "short2",
+          "prompt_n": 815,
+          "predicted_n": 152,
+          "predicted_per_second": 58.8,
+          "draft_n": 141,
+          "draft_n_accepted": 88,
+          "wall_ms": 4005,
+          "answer_hash": "5cf66698b453d5c3dc0b91c83e450c47227d273de0ae3fed62776ec09306fea1",
+          "prompt_hash": "90e0ad24de54b0cf5e1429f64934f20803e2ffd7c2e8726514d173da5312f947"
+        },
+        {
+          "id": "long2",
+          "prompt_n": 9758,
+          "predicted_n": 129,
+          "predicted_per_second": 53.1,
+          "draft_n": 134,
+          "draft_n_accepted": 73,
+          "wall_ms": 18118,
+          "answer_hash": "90a50119b781467f156304930a8201078751295feacd8d03ceb91fd002d5ac22",
+          "prompt_hash": "c45e19897ee45ed90f49b68b682995e5592a4dc5b0d06672bda942e3597f2b49"
+        }
+      ]
+    },
+    "window-3": {
+      "wall_ms": 45450,
+      "items": [
+        {
+          "id": "short1",
+          "prompt_n": 816,
+          "predicted_n": 159,
+          "predicted_per_second": 57.1,
+          "draft_n": 125,
+          "draft_n_accepted": 84,
+          "wall_ms": 4326,
+          "answer_hash": "2d5fed26ee84c2e2db7a6e44322e35f625c5ae6ad8c27c90820dfc0e4be6a3d9",
+          "prompt_hash": "dd42ee2ed97eb09bb907046b1445be22cb849c979cd6ea7d204cfc71dbdc736a"
+        },
+        {
+          "id": "long1",
+          "prompt_n": 9753,
+          "predicted_n": 168,
+          "predicted_per_second": 51.5,
+          "draft_n": 145,
+          "draft_n_accepted": 84,
+          "wall_ms": 18984,
+          "answer_hash": "a1f807b770fc8c70c7a7b9e6150839f258092630d5ddb53eec9d2b5a69a9c149",
+          "prompt_hash": "1f1b94b3074152423999afb2a6986fd39856a11b2a6f10845f9b646db457e1e7"
+        },
+        {
+          "id": "short2",
+          "prompt_n": 815,
+          "predicted_n": 152,
+          "predicted_per_second": 57.5,
+          "draft_n": 121,
+          "draft_n_accepted": 81,
+          "wall_ms": 4056,
+          "answer_hash": "5cf66698b453d5c3dc0b91c83e450c47227d273de0ae3fed62776ec09306fea1",
+          "prompt_hash": "90e0ad24de54b0cf5e1429f64934f20803e2ffd7c2e8726514d173da5312f947"
+        },
+        {
+          "id": "long2",
+          "prompt_n": 9758,
+          "predicted_n": 129,
+          "predicted_per_second": 54.2,
+          "draft_n": 107,
+          "draft_n_accepted": 68,
+          "wall_ms": 18084,
+          "answer_hash": "90a50119b781467f156304930a8201078751295feacd8d03ceb91fd002d5ac22",
+          "prompt_hash": "c45e19897ee45ed90f49b68b682995e5592a4dc5b0d06672bda942e3597f2b49"
+        }
+      ]
+    },
+    "window-5": {
+      "wall_ms": 45906,
+      "items": [
+        {
+          "id": "short1",
+          "prompt_n": 816,
+          "predicted_n": 159,
+          "predicted_per_second": 54.2,
+          "draft_n": 166,
+          "draft_n_accepted": 93,
+          "wall_ms": 4510,
+          "answer_hash": "2d5fed26ee84c2e2db7a6e44322e35f625c5ae6ad8c27c90820dfc0e4be6a3d9",
+          "prompt_hash": "dd42ee2ed97eb09bb907046b1445be22cb849c979cd6ea7d204cfc71dbdc736a"
+        },
+        {
+          "id": "long1",
+          "prompt_n": 9753,
+          "predicted_n": 168,
+          "predicted_per_second": 51.7,
+          "draft_n": 182,
+          "draft_n_accepted": 98,
+          "wall_ms": 18992,
+          "answer_hash": "a1f807b770fc8c70c7a7b9e6150839f258092630d5ddb53eec9d2b5a69a9c149",
+          "prompt_hash": "1f1b94b3074152423999afb2a6986fd39856a11b2a6f10845f9b646db457e1e7"
+        },
+        {
+          "id": "short2",
+          "prompt_n": 815,
+          "predicted_n": 152,
+          "predicted_per_second": 54.2,
+          "draft_n": 160,
+          "draft_n_accepted": 88,
+          "wall_ms": 4221,
+          "answer_hash": "5cf66698b453d5c3dc0b91c83e450c47227d273de0ae3fed62776ec09306fea1",
+          "prompt_hash": "90e0ad24de54b0cf5e1429f64934f20803e2ffd7c2e8726514d173da5312f947"
+        },
+        {
+          "id": "long2",
+          "prompt_n": 9758,
+          "predicted_n": 129,
+          "predicted_per_second": 52.2,
+          "draft_n": 142,
+          "draft_n_accepted": 77,
+          "wall_ms": 18183,
+          "answer_hash": "90a50119b781467f156304930a8201078751295feacd8d03ceb91fd002d5ac22",
+          "prompt_hash": "c45e19897ee45ed90f49b68b682995e5592a4dc5b0d06672bda942e3597f2b49"
+        }
+      ]
+    }
+  }
+}
