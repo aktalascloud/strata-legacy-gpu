@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { makePrivate } from './private-file.mjs';
 import { cancelOnAbort } from './stream-abort.mjs';
-import { FREELLM_MODELS, FREELLM_NAMES, FREELLM_URL } from './freellm.mjs';
+import { FREELLM_MODELS, FREELLM_NAMES, FREELLM_REPLACEMENTS, FREELLM_URL } from './freellm.mjs';
 import { isLanKobold } from './lan-kobold.mjs';
 
 export const PROVIDER_CATALOG = [
@@ -110,7 +110,16 @@ export function createModelProviders({ directory, changed = () => {}, fetchImpl 
     // Do not silently erase connections if a credentials file needs repair.
     const saved = JSON.parse(readFileSync(file, 'utf8'));
     if (!Array.isArray(saved)) fail('The model connections file is invalid.');
-    connections = saved; makePrivate(file);
+    connections = saved.map(connection => {
+      if (connection.kind !== 'provider' || connection.provider !== 'freellm' || connection.baseUrl !== FREELLM_URL ||
+          connection.protocol !== 'openai-chat' || connection.apiKey || !Array.isArray(connection.models)) return connection;
+      return { ...connection, models: connection.models.flatMap(model => {
+        const replacement = FREELLM_REPLACEMENTS.get(model.id);
+        if (!replacement) return [model];
+        return connection.models.some(row => row.id === replacement.id) ? [] : [{ ...replacement, contextMax: null, maxOutput: null, vision: null, reasoning: null }];
+      }) };
+    });
+    makePrivate(file);
   }
   function list() { return { catalog: PROVIDER_CATALOG, connections: connections.map(publicConnection) }; }
   function persist(next) {
