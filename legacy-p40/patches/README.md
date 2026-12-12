@@ -29,3 +29,5 @@
 Control 0.1.78 из комплекта Desktop собран из `d0974216`. Для этого исходника применяются [MTP](control/bundled-d097/02-qwen4-loop-mtp.patch) и [DFlash2](control/bundled-d097/03-qwen4-loop-dflash2.patch).
 
 Крупные плитки INT8 для P40 входят в upstream с [b569fd723](https://github.com/Niko1221/Strata/commit/b569fd723). STRATA_I8_PASCAL_GRID=1 включает их.
+
+- P40 Qwen4. Ускорение генерации через 16-байтовые загрузки Q8 в shared memory. Включить STRATA_HC_Q8=1 и STRATA_HC_Q8_WIDE=1. [03](engine/03-p40-hc-wide.patch) · [PR #8269](https://github.com/Niko1221/Strata/pull/8269)

@@ -3,7 +3,8 @@
   "upstream": "7db50583baa0cb355bcb156cd51651260c771546",
   "application_order": [
     1,
-    2
+    2,
+    3
   ],
   "entries": [
     {
@@ -19,6 +20,13 @@
       "status": "selected",
       "patch": "engine/02-optional-iq-down-int8-prefill.patch",
       "sha256": "17afe5f0b179ecacfbba2bbf611f55519fc3784c27a6b708493dbfb7530270ce"
+    },
+    {
+      "id": 3,
+      "base": "7db50583baa0cb355bcb156cd51651260c771546",
+      "status": "selected",
+      "patch": "engine/03-p40-hc-wide.patch",
+      "sha256": "54d609ca3aaa0d85ec0d45bc2d06b0ef6651c02f438256d060d313c95d72f8b6"
     }
   ]
 }
