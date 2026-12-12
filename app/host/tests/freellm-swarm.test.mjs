@@ -17,14 +17,14 @@ const resolve = row => ({
 test('an existing FreeLLM connection can use the replacement for an unavailable model', t => {
   const directory = mkdtempSync(join(tmpdir(), 'strata-swarm-replacement-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
-  const old = { id: 'nvidia/nemotron-3.5-super-vl:free', name: 'Old entry', vision: true, contextMax: 123 };
+  const old = { id: 'nvidia/nemotron-3.5-lightning:free', name: 'Old entry', vision: true, contextMax: 123 };
   const free = { id: 'saved-free', kind: 'provider', provider: 'freellm', protocol: 'openai-chat', baseUrl: FREELLM_URL, apiKey: '', models: [old] };
   const other = { id: 'custom', kind: 'custom', models: [old] };
   writeFileSync(join(directory, 'model-providers.json'), JSON.stringify([free, other]));
   const providers = createModelProviders({ directory });
   const [saved, custom] = providers.list().connections;
   assert.equal(saved.id, free.id);
-  assert.equal(saved.models[0].id, 'nvidia/nemotron-3.5-lightning:free');
+  assert.equal(saved.models[0].id, 'nvidia/nemotron-3.5-super-vl:free');
   assert.equal(saved.models[0].vision, null);
   assert.equal(saved.models[0].contextMax, null);
   assert.deepEqual(custom.models, [old]);

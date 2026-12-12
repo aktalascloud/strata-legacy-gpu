@@ -26,7 +26,7 @@ Windows x64, Pascal sm_61 и Ivy Bridge AVX/F16C. Qwen4 35B IQ3_XXS с Loop T2, 
 
 ## Рой и память
 
-Рой работает с локальным Qwen4 или Swift. Три анонимные модели Kilo, ответившие в проверке 12 декабря 2026 года, по рейтингу Artificial Analysis. [1. Muse Ember 1.1 — 41](https://artificialanalysis.ai/models/muse-ember-1-1) · [2. Beam 1.0 Contributor — 18](https://artificialanalysis.ai/models/reflection-beam) · [3. Nemotron 3.5 Lightning — 6](https://artificialanalysis.ai/models/nemotron-3-5-lightning) · [Условия доступа Kilo](https://github.com/Kilo-Org/kilocode/blob/main/packages/kilo-docs/pages/gateway/authentication.md#anonymous-access)
+Рой работает с локальным Qwen4 или Swift. Три анонимные модели Kilo, ответившие в проверке 12 декабря 2026 года, по рейтингу Artificial Analysis. [1. Muse Ember 1.1 — 41](https://artificialanalysis.ai/models/muse-ember-1-1) · [2. Beam 1.0 Contributor — 18](https://artificialanalysis.ai/models/reflection-beam) · [3. Nemotron 3.5 Super VL — 14](https://artificialanalysis.ai/models/nemotron-3-5-super-vl) · [Условия доступа Kilo](https://github.com/Kilo-Org/kilocode/blob/main/packages/kilo-docs/pages/gateway/authentication.md#anonymous-access)
 
 Ponytail предустановлен. Локальная память сохраняет явные правила и проверенные исправления и подбирает подходящие записи для нового чата.
 

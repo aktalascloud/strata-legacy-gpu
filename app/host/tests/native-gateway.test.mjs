@@ -1,7 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import {nativeGateway} from '../server/native-gateway.mjs';
+import {documentPrefix, nativeGateway} from '../server/native-gateway.mjs';
+test('document checkpoints follow Unicode character boundaries and explicit cache choices', () => {
+  const document = '📌'.repeat(8200) + '\n';
+  const message = {role:'user', content:document + 'Какой итог?\n'};
+  const body = {messages:[message]};
+  assert.deepEqual(documentPrefix(body), {message:0, chars:8201});
+  for (const override of [{strata_checkpoint:false}, {strata_prefix:{tokens:42}}, {tools:[]},
+    {messages:[message,message]}, {messages:[{...message,content:'short\nquestion'}]},
+    {messages:[{...message,content:[{type:'image_url'}]}]}]) {
+    assert.equal(documentPrefix({...body, ...override}), undefined);
+  }
+});
 const listen=server=>new Promise(r=>server.listen(0,'127.0.0.1',()=>r(server.address().port)));
 const close=server=>new Promise(r=>{server.closeAllConnections();server.close(r);});
 test('native gateway preserves all three protocols and routes exact IDs, usage, errors and cancellation',{timeout:10000},async()=>{

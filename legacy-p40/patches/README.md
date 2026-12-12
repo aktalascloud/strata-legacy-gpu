@@ -17,6 +17,7 @@
 - Стабильные порты Desktop и движка, ключ хранится локально. Stable API ports and native credentials. [10](desktop/10-stable-api-endpoints.patch)
 - Разбор Markdown-блоков в чате и предпросмотре. Markdown fence parsing. [11](desktop/11-upstream-9439-markdown-fences.patch) · [PR #9439](https://github.com/Niko1221/Strata/pull/9439)
 - Анонимные FreeLLM с обновлением сохранённого помощника. Anonymous FreeLLM replacement for saved connections. [12](desktop/12-freellm-december-refresh.patch)
+- Повторное использование документа Qwen4, длительные запросы и Super VL. Qwen4 document reuse, long requests and Super VL. [13](desktop/13-qwen4-document-prefix-and-gateway.patch)
 
 - DP4A для KQ на Pascal sm_61. Включается через STRATA_PATTN_DP4A=1, работает на блоках префилла от 512 токенов, поддерживает Q4_0, INT8 и K8V4. Opt-in prompt attention with Q15 queries. [Патч](engine/01-sm61-prefill-dp4a.patch) · [Issue #7703](https://github.com/Niko1221/Strata/issues/7703)
 - INT8-префилл для i-quant down-проекций экспертов Qwen4. Включение через `STRATA_I8_IQ_DOWN=1` вместе с `STRATA_EXPERT_I8=1`. Int8 prompt path for i-quant expert down projections. [Патч](engine/02-optional-iq-down-int8-prefill.patch) · [PR #8738](https://github.com/Niko1221/Strata/pull/8738)

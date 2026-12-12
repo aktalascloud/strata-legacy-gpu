@@ -1,5 +1,7 @@
 /** Preserve native protocol events and tool payloads; the gateway owns identity and cancellation. */
 import { once } from 'node:events';
+import { request } from 'node:http';
+import { Readable } from 'node:stream';
 import { cancelOnAbort } from './stream-abort.mjs';
 import { looksLikeStrataModelId, sameModelName, notLoadedMessage } from './model-ids.mjs';
 /** FIX-APP A4: more than one model is loaded and the request named none of them: say which names work (the same IDs /v1/models lists). The engine's own sentence stays when there is nothing to list. */
@@ -9,7 +11,36 @@ export function unknownModelMessage(error,asked,control){
  return `The model "${asked.slice(0,80)}" is not loaded. Loaded models: ${ids.join(', ')}. Use one of these names as "model".`;
 }
 /* #5661: mcpAllowed(model) says whether this request may use the model's MCP tools (serving.mjs mcpToolsAllowed); without it they stay off. */
-export async function nativeGateway({req,res,path,body,control,serving,fetcher=fetch,mcpAllowed=()=>false}){
+// Local prefill at 256K can exceed fetch's five-minute header timeout.
+function engineRequest(url, { method, headers, signal, body }) {
+  return new Promise((resolve, reject) => {
+    const call = request(url, { method, headers: { ...headers, 'content-length': Buffer.byteLength(body) }, signal }, incoming => {
+      const status = incoming.statusCode;
+      const contentType = incoming.headers['content-type'] ?? 'application/json';
+      const empty = [204, 205, 304].includes(status);
+      if (empty) incoming.resume();
+      resolve(new Response(empty ? null : Readable.toWeb(incoming), { status, headers: { 'content-type': contentType } }));
+    });
+    call.on('error', reject);
+    call.setTimeout(30 * 60 * 1000, () => call.destroy(new Error('Local inference timed out after 30 minutes of inactivity.')));
+    call.end(body);
+  });
+}
+
+// Keep the document checkpoint available when a client changes just the question.
+export function documentPrefix(body) {
+  if ('strata_prefix' in body || body.strata_checkpoint === false || body.tools ||
+      !Array.isArray(body.messages) || body.messages.length !== 1) return;
+  const message = body.messages[0];
+  const text = message?.content;
+  if (message?.role !== 'user' || typeof text !== 'string' || text.length < 8192) return;
+  const end = text.trimEnd().lastIndexOf('\n') + 1;
+  if (end < 8192 || text.length - end > 1024) return;
+  const chars = Array.from(text.slice(0, end)).length;
+  return { message: 0, chars };
+}
+
+export async function nativeGateway({req,res,path,body,control,serving,fetcher=engineRequest,mcpAllowed=()=>false}){
  let instance;try{instance=control.resolveInstance(body.model);}catch(e){/* #5312: an Anthropic client sends a model name of its own (Claude Desktop: claude-5-5-sonnet) and cannot change it: with exactly one model loaded the route answers with it.
    FIX-APP A4 (0.2.16 test round): the same for chat completions and responses, as `strata serve` has always done ("Other names are still served"): an app that sends "gpt-4o" or "x" to the one
    loaded model got HTTP 400 here but works against the Terminal's server. With two or more loaded, an unknown name stays a 400, and it names the loaded IDs. */
@@ -29,6 +60,10 @@ export async function nativeGateway({req,res,path,body,control,serving,fetcher=f
  let tokensIn=null,tokensOut=null,tps=null,promptTps=null;
  const observe=value=>{/* Anthropic's stream carries the prompt count in message_start (message.usage) and only the output count in message_delta (usage): both are read (#4678). */for(const usage of [value.message?.usage,value.usage??value.response?.usage])if(usage){tokensIn=usage.prompt_tokens??usage.input_tokens??tokensIn;tokensOut=usage.completion_tokens??usage.output_tokens??tokensOut;}if(value.timings){tps=value.timings.predicted_per_second??tps;promptTps=value.timings.prompt_per_second??promptTps;}};
  try{
+  if (path === '/v1/chat/completions' && instance.apiModelId.startsWith('qwen4-35b-')) {
+    const prefix = documentPrefix(body);
+    if (prefix) body = { ...body, strata_prefix: prefix };
+  }
   const response=await fetcher(`http://127.0.0.1:${instance.port}${path}`,{method:'POST',headers:{'content-type':'application/json',authorization:`Bearer ${instance.key}`},signal:abort.signal,body:JSON.stringify({...body,model:instance.apiModelId,strata_mcp:body.strata_mcp===true&&mcpAllowed(instance.apiModelId)===true})});
   if(!response.ok){const content=await response.text();serving.finish(entry.id,{durationMs:Date.now()-started,error:`Engine returned ${response.status}`});res.writeHead(response.status,{'content-type':response.headers.get('content-type')??'application/json'});res.end(content);return;}
   serving.mark(entry.id,{state:'generating'});
