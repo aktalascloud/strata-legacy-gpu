@@ -350,5 +350,17 @@
     "9156": "KV grow measured on RTX 3090 Ti; this profile keeps its INT8 KV resident.",
     "8506": "AVX1/CUDA 12 packaging already present in the fork.",
     "9439": "Backported and passed all five dedicated Markdown tests."
+  },
+  "near_capacity_live": {
+    "prompt_tokens": 256741,
+    "output_tokens": 21,
+    "wall_ms": 662276,
+    "prefill_ms": 661761.8,
+    "prefill_tok_s": 388.0,
+    "decode_tok_s": 56.8,
+    "finish": "stop",
+    "gpu_free_mib_observed": 4985,
+    "oom": false,
+    "evidence": "Installed API request record, native engine metrics and engine log. The stream client did not retain the final answer text. A separate non-streaming attempt hit the host fetch timeout around 300 seconds."
   }
 }

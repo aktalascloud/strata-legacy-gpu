@@ -22,6 +22,8 @@ Windows x64, Pascal sm_61 и Ivy Bridge AVX/F16C. Qwen4 35B IQ3_XXS с Loop T2, 
 
 В r3 INT8 down-проекции экспертов подняли префилл с **293 до 562 ток/с** на ~770 токенах и с **480 до 623 ток/с** на ~9 360 токенах. Полное время замера с одинаковым лимитом вывода уменьшилось с **6,28 до 5,13 с** и с **25,34 до 20,85 с**. Округление изменило текст в замерах с фиксированным лимитом. Два отдельных полных ответа совпали. [A/B на P40](legacy-p40/research/qwen4-p40-int8-prefill-20261212.json)
 
+Установленный r3 обработал потоковый запрос на **256 741 входном токене** без OOM. Префилл — **388,0 ток/с**, полный запрос — **662,28 с**. [Замер около предела окна](legacy-p40/research/qwen4-p40-int8-prefill-20261212.json)
+
 ## Рой и память
 
 Рой работает с локальным Qwen4 или Swift. Три анонимные модели Kilo, ответившие в проверке 12 декабря 2026 года, по рейтингу Artificial Analysis. [1. Muse Ember 1.1 — 41](https://artificialanalysis.ai/models/muse-ember-1-1) · [2. Beam 1.0 Contributor — 18](https://artificialanalysis.ai/models/reflection-beam) · [3. Nemotron 3.5 Lightning — 6](https://artificialanalysis.ai/models/nemotron-3-5-lightning) · [Условия доступа Kilo](https://github.com/Kilo-Org/kilocode/blob/main/packages/kilo-docs/pages/gateway/authentication.md#anonymous-access)
