@@ -1,0 +1,285 @@
+diff --git a/docs/DETAILS.md b/docs/DETAILS.md
+index 242f54be0..a74b8602b 100644
+--- a/docs/DETAILS.md
++++ b/docs/DETAILS.md
+@@ -858,8 +858,10 @@ A request that continues a chat reads only the part after what the engine alread
+ checkpoints in RAM (up to 6, about 118 MB each, taken at the start of each new assistant turn and every 16K prompt tokens). A
+ checkpoint is used only when the prompt starts with exactly its tokens and pictures. The oldest checkpoint, in practice
+ the end of the system prompt that every chat of a client shares, is kept for good, so a new chat that shares the prefix
+-starts after it. A prompt of 2,048 tokens or more is also checkpointed at the end of its system prompt. Claude Code stamps its
+-system prompt with a billing header that changes on every request; the server pins both stamps so the prompt stays the same.
++starts after it. A system prompt of 2,048 tokens or more (`--prompt-cache-root`) is also checkpointed at its end. Where the
++template writes its own header as the first system turn (Qwen4), that end is after the system turns that follow the header,
++and the header turn (it holds the tools) is checkpointed as well when it is that long. Claude Code stamps its system prompt
++with a billing header that changes on every request; the server pins both stamps so the prompt stays the same.
+ 
+ | Option | Effect |
+ | --- | --- |
+diff --git a/engine/cmake/backends/cpu.cmake b/engine/cmake/backends/cpu.cmake
+index e539c87f8..ba1ca4f78 100644
+--- a/engine/cmake/backends/cpu.cmake
++++ b/engine/cmake/backends/cpu.cmake
+@@ -104,6 +104,9 @@ if(STRATA_BUILD_TESTS OR STRATA_BUILD_CONVERSATION_TESTS)
+   add_executable(message_boundary_test src/program/message_boundary_test.cpp)
+   target_include_directories(message_boundary_test PRIVATE include)
+   add_test(NAME message_boundary_test COMMAND message_boundary_test)
++  add_executable(root_boundary_test src/program/root_boundary_test.cpp)
++  target_include_directories(root_boundary_test PRIVATE include)
++  add_test(NAME root_boundary_test COMMAND root_boundary_test)
+   # --serve: the live branch a request leaves is only the reply it replaces (not parked)
+   add_executable(reply_branch_test src/program/reply_branch_test.cpp)
+   target_include_directories(reply_branch_test PRIVATE include)
+diff --git a/engine/include/strata/program/root_boundary.hpp b/engine/include/strata/program/root_boundary.hpp
+new file mode 100644
+index 000000000..646610e15
+--- /dev/null
++++ b/engine/include/strata/program/root_boundary.hpp
+@@ -0,0 +1,47 @@
++#pragma once
++
++#include <cstddef>
++#include <cstdint>
++#include <vector>
++
++namespace strata::program {
++
++/// Where a prompt read from token 0 is checkpointed for the next new chat of the same client (the chain's root, PR #65).
++/// `first`: the first turn boundary (the end of the first turn), as before.  `system_end`: the end of the run of
++/// leading turns that open with the first turn's role, when that run is longer than one turn.  A template that writes
++/// its own header as the first system turn (Qwen4: `<|im_start|>system` + "Reasoning effort is set to low." + tools)
++/// renders the client's system prompt as the next system turn, so `first` ends a few tokens in (or after the tools)
++/// and only `system_end` is the end of the system prompt.  Each is -1 below `min_prefix` tokens; boundaries are
++/// looked for before `last_turn` (the last turn opening, the new turn's header).
++struct RootBoundaries {
++    int64_t first = -1;
++    int64_t system_end = -1;
++};
++
++inline RootBoundaries root_checkpoint_boundaries(const std::vector<int64_t>& ids, int64_t last_turn,
++                                                 int64_t turn_token, int64_t min_prefix) {
++    RootBoundaries r;
++    const int64_t n = int64_t(ids.size());
++    if (turn_token < 0 || min_prefix <= 0 || n < 2) return r;
++    if (last_turn > n) last_turn = n;
++    auto next_turn = [&](int64_t from) {
++        for (int64_t i = from; i < last_turn; ++i)
++            if (ids[std::size_t(i)] == turn_token) return i;
++        return int64_t(-1);
++    };
++    const int64_t first = next_turn(1);
++    if (first < 0) return r;
++    if (first >= min_prefix) r.first = first;
++    if (ids[0] != turn_token) return r;   // no turn opens the prompt: no role to follow
++    const int64_t role0 = ids[1];
++    int64_t end = first;
++    while (end + 1 < n && ids[std::size_t(end + 1)] == role0) {
++        const int64_t next = next_turn(end + 1);
++        if (next < 0) return r;           // the run reaches the new turn's header: nothing after it to share
++        end = next;
++    }
++    if (end > first && end >= min_prefix) r.system_end = end;
++    return r;
++}
++
++} // namespace strata::program
+diff --git a/engine/src/program/generate.cpp b/engine/src/program/generate.cpp
+index 9f06c01b5..63a04a20b 100644
+--- a/engine/src/program/generate.cpp
++++ b/engine/src/program/generate.cpp
+@@ -151,6 +151,7 @@
+ #include "strata/program/prefill_plan.hpp"
+ #include "strata/program/draft_kv_plan.hpp"
+ #include "strata/program/message_boundary.hpp"
++#include "strata/program/root_boundary.hpp"
+ #include "strata/program/reply_branch.hpp"
+ #include "strata/spec/draft_policy.hpp"
+ #include "strata/spec/draft_vocab.hpp"
+@@ -23631,13 +23632,17 @@ int main(int argc, char** argv) {
+             // is cheaper to read again than the extra part costs (~0.3 s).
+             const int64_t last_turn = turn_at;   // ckpt=0 drops the split there, the root is still looked for before it
+             if (!req_ckpt) turn_at = -1;
+-            int64_t root_at = -1;
+-            if (o.prompt_cache > 0 && o.turn_token >= 0 && o.prompt_cache_root > 0 && (read_from == 0 || resumed_from0))
+-                for (int64_t i = 1; i < last_turn; ++i)
+-                    if (ids[(size_t) i] == o.turn_token) {
+-                        if (i >= o.prompt_cache_root) root_at = i;
+-                        break;
+-                    }
++            // ... and at the end of the leading system turns when the template writes its own header as the first one
++            // (Qwen4): there the first boundary is the header's end, the client's system prompt ends further on.  Both
++            // are kept when both qualify; the shorter one is the chain's root (conv_cache.hpp).  The root is looked for
++            // only in a read from token 0; the end of the system turns also in a read that resumed before it (another
++            // client's chat with the same tools resumed from the header's checkpoint, and this system prompt is new)
++            int64_t root_at = -1, system_at = -1;
++            if (o.prompt_cache > 0 && o.turn_token >= 0 && o.prompt_cache_root > 0) {
++                const auto rb = strata::program::root_checkpoint_boundaries(ids, last_turn, o.turn_token, o.prompt_cache_root);
++                if (read_from == 0 || resumed_from0) root_at = rb.first;
++                if (rb.system_end > read_from) system_at = rb.system_end;
++            }
+             static const bool message_checkpoint = [] {
+                 const char* e = std::getenv("STRATA_CACHE_MESSAGE_BOUNDARY");
+                 return e != nullptr && std::atoi(e) != 0;
+@@ -23670,10 +23675,10 @@ int main(int argc, char** argv) {
+                                  "%lld)\n", (long long) req_pin, (long long) read_from);
+             }
+             std::vector<int64_t> cuts = {reread_to, root_at, message_at, turn_at, n - 1};
+-            if (pin_at >= 0) {
+-                cuts.push_back(pin_at);
++            if (pin_at >= 0) cuts.push_back(pin_at);
++            if (system_at >= 0) cuts.push_back(system_at);
++            if (pin_at >= 0 || system_at >= 0)
+                 std::sort(cuts.begin(), cuts.end());   // the skipped -1s first, n - 1 still last
+-            }
+             int64_t at = read_from;
+             // STRATA_ADMIT_MERGE_FIRST: the last part, when it goes through the windows, leaves its last tokens (up to
+             // max_t with the last prompt token) to the first window, which starts at merge_at (-1: the first window
+@@ -23684,7 +23689,7 @@ int main(int argc, char** argv) {
+             auto merge_from = [&](int64_t a0, int64_t to) -> int64_t {
+                 if (!admit_merge_first_env() || admit_slot < 0 || max_new != 1 || batch_mtp || pipe) return -1;
+                 if (hist_n > 0 && !pen_prompt) return -1;   // #4590: the merged window's prompt rows would join the reply-only penalty window
+-                if (to != n - 1 || to == turn_at || to == root_at || to == message_at || to == pin_at) return -1;
++                if (to != n - 1 || to == turn_at || to == root_at || to == system_at || to == message_at || to == pin_at) return -1;
+                 if (!req_imgs.empty() || kvg.on || peer.valid() || remote_caches || remote_opt || fs_swap) return -1;
+                 if (std::getenv("STRATA_LOGPOS") != nullptr) return -1;
+                 if (host_res.empty() || !pending.empty() ||
+@@ -23757,8 +23762,9 @@ int main(int argc, char** argv) {
+                     break;
+                 }
+                 at = to;
+-                if ((to == turn_at || to == root_at || to == message_at || to == pin_at) &&
+-                    !checkpoint_at(to, nullptr, to == message_at && to != turn_at && to != root_at && to != pin_at)) {   // the tail kind leaves first
++                if ((to == turn_at || to == root_at || to == system_at || to == message_at || to == pin_at) &&
++                    !checkpoint_at(to, nullptr, to == message_at && to != turn_at && to != root_at && to != system_at &&
++                                                to != pin_at)) {   // the tail kind leaves first
+                     if (!ckpt_why.empty() || !checkpoint_failure_is_survivable()) {   // #3350: only an unwell GPU ends the request
+                         std::printf("ERR saving a conversation checkpoint failed%s\n", ckpt_why.c_str());
+                         return 1;
+diff --git a/engine/src/program/root_boundary_test.cpp b/engine/src/program/root_boundary_test.cpp
+new file mode 100644
+index 000000000..d42a254b2
+--- /dev/null
++++ b/engine/src/program/root_boundary_test.cpp
+@@ -0,0 +1,60 @@
++#include "strata/program/root_boundary.hpp"
++
++#include <cstdio>
++#include <initializer_list>
++#include <utility>
++#include <vector>
++
++int main() {
++    using strata::program::root_checkpoint_boundaries;
++    constexpr int64_t turn = 248045, sys = 8678, user = 846, asst = 74455;
++    int checks = 0;
++    // <|im_start|> role ... at each position given, filler 7 elsewhere
++    auto prompt = [&](int64_t n, std::initializer_list<std::pair<int64_t, int64_t>> turns) {
++        std::vector<int64_t> ids(std::size_t(n), 7);
++        for (const auto& [at, role] : turns) {
++            ids[std::size_t(at)] = turn;
++            ids[std::size_t(at + 1)] = role;
++        }
++        return ids;
++    };
++    auto check = [&](const std::vector<int64_t>& ids, int64_t last, int64_t min, int64_t first, int64_t system_end) {
++        ++checks;
++        const auto r = root_checkpoint_boundaries(ids, last, turn, min);
++        if (r.first != first || r.system_end != system_end) {
++            std::printf("check %d: first %lld (want %lld), system_end %lld (want %lld)\n", checks, (long long) r.first,
++                        (long long) first, (long long) r.system_end, (long long) system_end);
++            return false;
++        }
++        return true;
++    };
++    bool ok = true;
++    // Flash-Next: one merged system turn, then the user turn: the root as before, nothing else
++    ok &= check(prompt(5000, {{0, sys}, {3000, user}, {4990, asst}}), 4990, 2048, 3000, -1);
++    ok &= check(prompt(5000, {{0, sys}, {1500, user}, {4990, asst}}), 4990, 2048, -1, -1);
++    // Qwen4 without tools: a 10-token header turn, the client's system prompt as the second system turn
++    ok &= check(prompt(5000, {{0, sys}, {10, sys}, {4400, user}, {4990, asst}}), 4990, 2048, -1, 4400);
++    ok &= check(prompt(1700, {{0, sys}, {10, sys}, {1240, user}, {1690, asst}}), 1690, 1024, -1, 1240);
++    ok &= check(prompt(1700, {{0, sys}, {10, sys}, {1240, user}, {1690, asst}}), 1690, 2048, -1, -1);
++    // Qwen4 with tools: the header turn holds the tools (first qualifies) and the system prompt follows: both
++    ok &= check(prompt(40000, {{0, sys}, {20000, sys}, {35000, user}, {39990, asst}}), 39990, 2048, 20000, 35000);
++    // several system turns in a row, then the user
++    ok &= check(prompt(9000, {{0, sys}, {10, sys}, {3000, sys}, {6000, user}, {8990, asst}}), 8990, 2048, -1, 6000);
++    // a later system turn (after a user turn) is not part of the run
++    ok &= check(prompt(9000, {{0, sys}, {10, sys}, {3000, user}, {5000, sys}, {8990, asst}}), 8990, 2048, -1, 3000);
++    // the system run reaches the new turn's header: no boundary to share
++    ok &= check(prompt(5000, {{0, sys}, {10, sys}, {4990, asst}}), 4990, 2048, -1, -1);
++    // no turn token at 0 (a BOS first): the first boundary only
++    ok &= check(prompt(5000, {{1, sys}, {11, sys}, {4400, user}, {4990, asst}}), 4990, 2048, -1, -1);
++    // no boundary before the last turn, bad arguments, an empty prompt
++    ok &= check(prompt(5000, {{0, sys}, {4990, asst}}), 4990, 2048, -1, -1);
++    ok &= check(prompt(5000, {{0, sys}, {10, sys}, {4400, user}, {4990, asst}}), 4990, 0, -1, -1);
++    ok &= check({}, 0, 2048, -1, -1);
++    {
++        ++checks;
++        const auto r = root_checkpoint_boundaries(prompt(5000, {{0, sys}, {3000, user}}), 5000, -1, 2048);
++        ok &= r.first == -1 && r.system_end == -1;
++    }
++    if (!ok) return 1;
++    std::printf("root_boundary_test OK (%d checks)\n", checks);
++}
+diff --git a/engine/sycl/src/program/generate.cpp b/engine/sycl/src/program/generate.cpp
+index 501b4f7de..d33a657e7 100644
+--- a/engine/sycl/src/program/generate.cpp
++++ b/engine/sycl/src/program/generate.cpp
+@@ -94,6 +94,7 @@ namespace strata::prefill { bool set_ep_peer(Prefill& pf, int device, core::Expe
+ #include "strata/program/logits_selection.hpp"
+ #include "strata/program/conv_cache.hpp"
+ #include "strata/program/message_boundary.hpp"
++#include "strata/program/root_boundary.hpp"
+ #include "strata/spec/draft_policy.hpp"
+ #include "strata/spec/draft_source.hpp"
+ #include "strata/spec/suffix_drafter.hpp"
+@@ -12326,13 +12327,17 @@ int main(int argc, char **argv) try {
+             // is cheaper to read again than the extra part costs (~0.3 s).
+             const int64_t last_turn = turn_at;   // ckpt=0 drops the split there, the root is still looked for before it
+             if (!req_ckpt) turn_at = -1;
+-            int64_t root_at = -1;
+-            if (o.prompt_cache > 0 && o.turn_token >= 0 && o.prompt_cache_root > 0 && (read_from == 0 || resumed_from0))
+-                for (int64_t i = 1; i < last_turn; ++i)
+-                    if (ids[(size_t) i] == o.turn_token) {
+-                        if (i >= o.prompt_cache_root) root_at = i;
+-                        break;
+-                    }
++            // ... and at the end of the leading system turns when the template writes its own header as the first one
++            // (Qwen4): there the first boundary is the header's end, the client's system prompt ends further on.  Both
++            // are kept when both qualify; the shorter one is the chain's root (conv_cache.hpp).  The root is looked for
++            // only in a read from token 0; the end of the system turns also in a read that resumed before it (another
++            // client's chat with the same tools resumed from the header's checkpoint, and this system prompt is new)
++            int64_t root_at = -1, system_at = -1;
++            if (o.prompt_cache > 0 && o.turn_token >= 0 && o.prompt_cache_root > 0) {
++                const auto rb = strata::program::root_checkpoint_boundaries(ids, last_turn, o.turn_token, o.prompt_cache_root);
++                if (read_from == 0 || resumed_from0) root_at = rb.first;
++                if (rb.system_end > read_from) system_at = rb.system_end;
++            }
+             static const bool message_checkpoint = [] {
+                 const char* e = std::getenv("STRATA_CACHE_MESSAGE_BOUNDARY");
+                 return e != nullptr && std::atoi(e) != 0;
+@@ -12345,7 +12350,12 @@ int main(int argc, char **argv) try {
+                 ? strata::program::message_checkpoint_boundary(ids, resume, turn_at, o.turn_token,
+                                                                8192, 16384) : -1;
+             int64_t at = read_from;
+-            for (const int64_t to : {reread_to, root_at, message_at, turn_at, n - 1}) {
++            std::vector<int64_t> cuts = {reread_to, root_at, message_at, turn_at, n - 1};
++            if (system_at >= 0) {
++                cuts.push_back(system_at);
++                std::sort(cuts.begin(), cuts.end());   // the skipped -1s first, n - 1 still last
++            }
++            for (const int64_t to : cuts) {
+                 if (to <= at) continue;
+                 err.clear();
+                 const bool win = windows_ok(at, to);
+@@ -12380,8 +12390,9 @@ int main(int argc, char **argv) try {
+                     break;
+                 }
+                 at = to;
+-                if ((to == turn_at || to == root_at || to == message_at) &&
+-                    !checkpoint_at(to, nullptr, to == message_at && to != turn_at && to != root_at)) {   // the tail kind leaves first
++                if ((to == turn_at || to == root_at || to == system_at || to == message_at) &&
++                    !checkpoint_at(to, nullptr, to == message_at && to != turn_at && to != root_at &&
++                                                to != system_at)) {   // the tail kind leaves first
+                     if (!ckpt_why.empty() || !checkpoint_failure_is_survivable()) {   // #3350: only an unwell GPU ends the request
+                         std::printf("ERR saving a conversation checkpoint failed%s\n", ckpt_why.c_str());
+                         return 1;

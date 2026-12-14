@@ -4,7 +4,8 @@
   "application_order": [
     1,
     2,
-    3
+    3,
+    4
   ],
   "entries": [
     {
@@ -27,6 +28,13 @@
       "status": "selected",
       "patch": "engine/03-p40-hc-wide.patch",
       "sha256": "54d609ca3aaa0d85ec0d45bc2d06b0ef6651c02f438256d060d313c95d72f8b6"
+    },
+    {
+      "id": 4,
+      "base": "7db50583baa0cb355bcb156cd51651260c771546",
+      "status": "selected",
+      "patch": "engine/04-qwen4-system-root.patch",
+      "sha256": "f996fa6cf3bc61787b81c7cc47150249ef1c68c5c743cd404a33c9c757d75278"
     }
   ]
 }

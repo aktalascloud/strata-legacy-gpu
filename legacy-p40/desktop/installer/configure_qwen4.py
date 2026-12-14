@@ -11,6 +11,7 @@ import sys
 
 LABEL = 'Qwen4 35B Uncensored Loop T2 + MTP Cyrillic'
 SHARD = 'Qwen4-35B-A3B-Uncensored-GSQ-RCO-IQ3_XXS-0000{}-of-00002.gguf'
+SWIFT = 'Swift-Qwen4-35B-A3B-Uncensored-Heretic-GSQ-RCO-IQ3_XXS-0000{}-of-00002.gguf'
 LOOP = 'Qwen4-35B-A3B-Loop.safetensors'
 DRAFT = 'qwen4-35b-a3b-dflash2.q4_0-selq4.pack'
 MMPROJ = 'mmproj-Qwen4-35B-A3B-Q8_0.gguf'
@@ -27,12 +28,20 @@ def local_asset(folder, name, checksum):
 
 
 def prepare(root, model_dir):
-    shard1, shard2 = (model_dir / SHARD.format(index) for index in (1, 2))
+    pairs = [(model_dir / pattern.format(1), model_dir / pattern.format(2)) for pattern in (SWIFT, SHARD)]
+    complete = [pair for pair in pairs if all(path.is_file() for path in pair)]
+    if len(complete) != 1:
+        raise ValueError('Choose one complete Swift Heretic or Qwen4 IQ3_XXS pair in its own folder.')
+    shard1, shard2 = complete[0]
+    swift = shard1.name == SWIFT.format(1)
     for path in (shard1, shard2, model_dir / LOOP):
         if not path.is_file():
             raise ValueError(f'Missing local Qwen4 file: {path.name}')
     draft = local_asset(model_dir, DRAFT, '5998c27230a728413d0011a3f9522ea9f856b1ccd8d7f078c4a3335b62ff008b')
     mmproj = local_asset(model_dir, MMPROJ, 'a9a7a9f782a7865bf7df063814d0c7914d4c726979c397f9bcad7bd8a79cc491')
+    if swift and not mmproj:
+        mmproj = local_asset(model_dir, 'mmproj-Qwen4-35B-A3B-BF16.gguf',
+                            'db3ccef727493272bd338ca87a3e186caaf5fe442118de1c561f7e07ac15a70e')
     control = root / 'app' / 'control'
     install = root / 'install'
     env = {**os.environ, 'STRATA_CONTROL_INSTALL': '1', 'STRATA_INSTALL_DIR': str(install),
@@ -81,6 +90,8 @@ def prepare(root, model_dir):
         cfg.update(vision={'exe': str(vision), 'mmproj': str(mmproj), 'model': args[args.index('--native') + 1],
                            'gpu': False, 'threads': 16, 'max_tokens': 300},
                    ui_vision_enabled=True, ui_vision_chosen=True, ui_vision_device='cpu')
+    if swift:
+        cfg['display_name'] = 'Swift Qwen4 Heretic Loop T2 + ' + ('DFlash2' if draft else 'MTP Cyrillic')
     cfg['ui_resource_profile'] = 'performance'
     profile.write_text(json.dumps(cfg, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     (install / 'models-directory.txt').write_text(str(model_dir) + '\n', encoding='utf-8')

@@ -1,0 +1,193 @@
+diff --git a/app/host/server/agent/agent-bridge.mjs b/app/host/server/agent/agent-bridge.mjs
+index a76e788fd..4c2b4d1ae 100644
+--- a/app/host/server/agent/agent-bridge.mjs
++++ b/app/host/server/agent/agent-bridge.mjs
+@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url';
+ import { createHash, randomUUID } from 'node:crypto';
+ import { saveCheckpoint, workspaceState } from './update-checkpoint.mjs';
+ import { GatewayClient } from './gateway-client.mjs';
+-import { HarnessProcess, resolveHarness, redact, stopStaleAgent } from './harness-runtime.mjs';
++import { HarnessProcess, resolveHarness, redact, stopStaleAgent, settleStaleAgent } from './harness-runtime.mjs';
+ import { StatusReporter } from './status.mjs';
+ import { buildProfile, routeFor, MODE_PRESETS, modeOf, effortOf, localOutputBudget, compactionThreshold } from './profile.mjs';
+ import { TurnProjector, parseArguments as parseArgs, baselineItems } from './events.mjs';
+@@ -2272,7 +2272,10 @@ ${note.text}
+       }
+       const harness = rt?.hp;
+       await close();
+-      if (harness?.running || existsSync(join(root, 'harness.pid'))) throw new Error('The Harness process has no confirmed exit.');
++      // A record left by an app that was killed has no running Harness of this host behind it: it is cleared as the next start would clear it, and only a Harness of ours that is really still there refuses the update.
++      const stale = harness?.running ? { live: true } : await settleStaleAgent(join(root, 'harness.pid'));
++      if (stale.live || existsSync(join(root, 'harness.pid'))) throw new Error('The Harness process has no confirmed exit.');
++      if (stale.pid) log(`agent · stopped a leftover Harness process (pid ${stale.pid}) before the update`);
+       const checkpoint = await saveCheckpoint(checkpointDir, 'ready', { at: new Date().toISOString(), chats: snapshot(), workspaces: await gitState(), receipts });
+       return { checkpoint, receipts };
+     } catch (error) {
+diff --git a/app/host/server/agent/harness-runtime.mjs b/app/host/server/agent/harness-runtime.mjs
+index 97874c14e..c05226a63 100644
+--- a/app/host/server/agent/harness-runtime.mjs
++++ b/app/host/server/agent/harness-runtime.mjs
+@@ -182,6 +182,22 @@ export function stopStaleAgent(pidFile) {
+   return pid;
+ }
+ 
++/**
++ * Before an update: a record that is left from an app that was killed (agent/harness.pid, no running Harness of this host) is cleared the way the next start would
++ * (stopStaleAgent: the record goes, a process is ended only when it is still our Harness), and the answer says whether a Harness of ours is really still there after
++ * a short wait. `live` true means the update must be refused; a dead PID or one that is some other program's is not a reason (#QA-0229 stale harness.pid).
++ * `stop`, `alive` (the command line of a PID, or null) and `waitMs` are injectable for tests.
++ */
++export async function settleStaleAgent(pidFile, { stop = stopStaleAgent, alive = commandLineOf, waitMs = 4000 } = {}) {
++  if (!existsSync(pidFile)) return { live: false, pid: null };
++  const pid = stop(pidFile);
++  if (!pid) return { live: false, pid: null };
++  const ours = cmd => !!cmd && /lib[\\/]bin\.js/.test(cmd) && /--profile web/.test(cmd);
++  const end = Date.now() + waitMs;
++  while (ours(alive(pid)) && Date.now() < end) await new Promise(resolve => setTimeout(resolve, 100));
++  return { live: ours(alive(pid)), pid };
++}
++
+ /** How long a taskkill may take. spawnSync blocks the host's whole event loop (every timer and every HTTP call) until the program returns, so it must have an end. */
+ export const TASKKILL_TIMEOUT_MS = 10_000;
+ 
+diff --git a/app/host/server/native-control.mjs b/app/host/server/native-control.mjs
+index 38f055b04..425983cd0 100644
+--- a/app/host/server/native-control.mjs
++++ b/app/host/server/native-control.mjs
+@@ -1089,7 +1089,7 @@ return {summary:result.summary??(customRow?'Removed from Strata. Your model file
+    let paused=false;
+    const pauseAgentsOnce=async()=>{
+     if(paused)return;
+-    await beforeUpdate();
++    try{await beforeUpdate();}catch(error){paused=true;throw error;}   /* a pause that failed half way is still undone in the finally below, or the agent would stay paused with the update gone */
+     paused=true;
+     if(closing||job.state!=='running')throw new Error('The Strata update was cancelled.');
+    };
+diff --git a/app/host/tests/stale-pid-update.test.mjs b/app/host/tests/stale-pid-update.test.mjs
+new file mode 100644
+index 000000000..6d6d02333
+--- /dev/null
++++ b/app/host/tests/stale-pid-update.test.mjs
+@@ -0,0 +1,122 @@
++import './helpers/isolate-profile.mjs';   // a test run never writes the owner's real Strata profile
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { spawn } from 'node:child_process';
++import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync } from 'node:fs';
++import { join } from 'node:path';
++import { tmpdir } from 'node:os';
++import { createAgentBridge } from '../server/agent/agent-bridge.mjs';
++import { settleStaleAgent } from '../server/agent/harness-runtime.mjs';
++import { createNativeControl } from '../server/native-control.mjs';
++
++/**
++ * QA-0229: an app that is killed during a chat leaves agent/harness.pid with a dead PID. The in-app Update then refused ("The Harness process has no
++ * confirmed exit") on every press, and a restart did not clear it. Before an update the record is cleared as the next start clears it (stopStaleAgent: the record
++ * goes, a process is ended only when it is still our Harness); only a Harness of ours that is really still alive refuses the update.
++ * The second half: an update whose pause failed half way left the agent paused with nothing to resume it.
++ */
++const ROOT = mkdtempSync(join(tmpdir(), 'strata-stalepid-'));
++process.on('exit', () => { try { rmSync(ROOT, { recursive: true, force: true }); } catch { /* best effort */ } });
++const win = process.platform === 'win32';
++const kept = [];
++process.on('exit', () => { for (const child of kept) { try { child.kill('SIGKILL'); } catch { /* gone */ } } });
++
++/** A process that sleeps; `harness` gives it the command line of our Harness (<dir>/lib/bin.js --profile web), `stubborn` makes it ignore SIGTERM. */
++function sleeper(t, { harness = false, stubborn = false } = {}) {
++  const dir = mkdtempSync(join(ROOT, 's-'));
++  const script = harness ? join(dir, 'lib', 'bin.js') : join(dir, 'other.js');
++  mkdirSync(join(dir, 'lib'), { recursive: true });
++  writeFileSync(script, `${stubborn ? "process.on('SIGTERM', () => {});" : ''} setInterval(() => {}, 1000); console.log('up');`);
++  const child = spawn(process.execPath, harness ? [script, '--profile', 'web'] : [script], { stdio: ['ignore', 'pipe', 'ignore'] });
++  kept.push(child);
++  t.after(() => { child.stdout.destroy(); child.kill('SIGKILL'); });      // an open pipe or a live child would keep the test process from ending
++  return new Promise(resolve => child.stdout.once('data', () => resolve(child)));
++}
++const alive = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
++const deadPid = () => { const c = spawn(process.execPath, ['-e', '0']); const pid = c.pid; return new Promise(r => c.on('exit', () => r(pid))); };
++
++function bridgeWith(record) {
++  const dir = mkdtempSync(join(ROOT, 'b-'));
++  const agent = join(dir, 'agent');
++  mkdirSync(agent, { recursive: true });
++  const pidFile = join(agent, 'harness.pid');
++  if (record !== undefined) writeFileSync(pidFile, JSON.stringify(record));
++  return { bridge: createAgentBridge({ dataDir: dir, connections: () => [], localInstances: () => [] }), pidFile };
++}
++
++test('a record with a dead PID no longer stops the update: the record is removed and the preparation completes', async () => {
++  const { bridge, pidFile } = bridgeWith({ pid: await deadPid() });
++  const report = await bridge.prepareForUpdate();
++  assert.ok(existsSync(report.checkpoint));
++  assert.equal(existsSync(pidFile), false, 'the stale record is gone');
++});
++
++test('an unreadable record is removed too', async () => {
++  const { bridge, pidFile } = bridgeWith();
++  writeFileSync(pidFile, 'not json');
++  await bridge.prepareForUpdate();
++  assert.equal(existsSync(pidFile), false);
++});
++
++test('a record whose PID is some other live program: the record goes, the program is left alone', async t => {
++  const other = await sleeper(t);
++  const { bridge, pidFile } = bridgeWith({ pid: other.pid });
++  await bridge.prepareForUpdate();
++  assert.equal(existsSync(pidFile), false);
++  assert.equal(alive(other.pid), true, 'a PID that is not our Harness is never touched');
++});
++
++test('a record whose PID is a live Harness of ours that stays up: the update is still refused', { skip: win ? 'SIGTERM is not how a Windows process is ended' : false }, async t => {
++  const stubborn = await sleeper(t, { harness: true, stubborn: true });
++  const { bridge, pidFile } = bridgeWith({ pid: stubborn.pid });
++  await assert.rejects(bridge.prepareForUpdate(), /no confirmed exit/);
++  assert.equal(existsSync(pidFile), false, 'the record is cleared either way; the live process is what refuses');
++});
++
++test('settleStaleAgent: a leftover Harness that ends when asked is cleared and the update goes on; the answers for the other cases', async () => {
++  const dir = mkdtempSync(join(ROOT, 'p-'));
++  const pidFile = join(dir, 'harness.pid');
++  assert.deepEqual(await settleStaleAgent(pidFile), { live: false, pid: null }, 'no record');
++  writeFileSync(pidFile, JSON.stringify({ pid: 4242 }));
++  const cmd = 'node /x/lib/bin.js --profile web';
++  let calls = 0;
++  const stop = () => 4242;
++  const gone = await settleStaleAgent(pidFile, { stop, alive: () => (calls++ < 2 ? cmd : null), waitMs: 5000 });
++  assert.deepEqual(gone, { live: false, pid: 4242 }, 'it ended after being asked');
++  const stays = await settleStaleAgent(pidFile, { stop, alive: () => cmd, waitMs: 250 });
++  assert.deepEqual(stays, { live: true, pid: 4242 }, 'still there after the wait');
++  const reused = await settleStaleAgent(pidFile, { stop, alive: () => 'some other program', waitMs: 250 });
++  assert.equal(reused.live, false, 'the PID is now another program');
++});
++
++test('a pause that failed half way is undone: the agent is resumed after a failed seamless update', async () => {
++  const root = mkdtempSync(join(ROOT, 'n-'));
++  const install = join(root, 'install'), data = join(root, 'data');
++  mkdirSync(install, { recursive: true });
++  process.env.STRATA_INSTALL_DIR = install;
++  const events = [];
++  const control = {
++    control: { dir: join(root, 'control') }, version: '0.1.74.1',
++    async installedModels() { return { install_dir: install, models: [] }; },
++    async engine() { return { usable: true, backend: 'cuda', components_dir: join(root, 'c'), previous: null, engine: { version: '0.1.73', platform: 'windows-x86_64', backend: 'cuda', exe: 'e', root: 'r' } }; },
++    async saveProfile() { return {}; }, async start() { return { ok: true, state: 'ready' }; }, async stop() { return { ok: true }; },
++    async update() { return { ok: true, results: [{ component: 'strata-control', status: 'updated' }] }; },
++  };
++  const appUpdater = { check: async () => ({ available: true, version: '0.2.29' }), download: async () => ({ state: 'staged' }), apply: async () => { events.push('app-apply'); return { state: 'done' }; } };
++  const native = createNativeControl({
++    control, appUpdater, directory: data, lockWaitMs: 200, lockPollMs: 5,
++    beforeUpdate: async () => { events.push('pause'); throw new Error('The Harness process has no confirmed exit.'); },
++    afterUpdate: async () => { events.push('resume'); },
++    spawnProcess: () => { throw new Error('no process'); }, fetcher: async () => Response.json({}), requests: () => [],
++  });
++  try {
++    await native.refresh(true);
++    const id = native.operation('update-strata', { seamless: true }).id;
++    let job;
++    for (let i = 0; i < 600; i++) { job = native.state().jobs.find(j => j.id === id); if (job.state !== 'running') break; await new Promise(r => setTimeout(r, 10)); }
++    assert.notEqual(job.state, 'running');
++    assert.ok(events.includes('pause'), 'the pause was tried');
++    assert.ok(!events.includes('app-apply'), 'the app was not installed');
++    assert.ok(events.includes('resume'), 'the failed pause is undone');
++  } finally { await native.close(); }
++});

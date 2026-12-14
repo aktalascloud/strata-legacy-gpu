@@ -129,7 +129,7 @@ Function ModelPage
     Abort
   ${EndIf}
 !ifdef QWEN4
-  ${NSD_CreateLabel} 0 0 100% 28u "Выберите папку Qwen4 Uncensored GSQ-RCO IQ3_XXS с двумя GGUF и адаптером Loop T2. Установщик не содержит веса модели."
+  ${NSD_CreateLabel} 0 0 100% 28u "Выберите папку Swift Heretic или Qwen4 GSQ-RCO IQ3_XXS с двумя GGUF и адаптером Loop T2. Установщик не содержит веса модели."
 !else
   ${NSD_CreateLabel} 0 0 100% 28u "Выберите существующую папку Swift IQ3_S. Файлы модели не входят в установщик и не копируются."
 !endif
@@ -166,14 +166,21 @@ Function ModelPageLeave
     Goto MissingQwen4
   ${EndIf}
   IfFileExists "$ModelDir\Qwen4-35B-A3B-Uncensored-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf" +2 0
-    Goto MissingQwen4
+    Goto CheckSwiftHeretic
   IfFileExists "$ModelDir\Qwen4-35B-A3B-Uncensored-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf" +2 0
     Goto MissingQwen4
+  Goto CheckLoop
+CheckSwiftHeretic:
+  IfFileExists "$ModelDir\Swift-Qwen4-35B-A3B-Uncensored-Heretic-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf" +2 0
+    Goto MissingQwen4
+  IfFileExists "$ModelDir\Swift-Qwen4-35B-A3B-Uncensored-Heretic-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf" +2 0
+    Goto MissingQwen4
+CheckLoop:
   IfFileExists "$ModelDir\Qwen4-35B-A3B-Loop.safetensors" +2 0
     Goto MissingQwen4
   Return
 MissingQwen4:
-  MessageBox MB_ICONEXCLAMATION "В выбранной папке нужны обе части Qwen4 Uncensored GSQ-RCO IQ3_XXS и Qwen4-35B-A3B-Loop.safetensors."
+  MessageBox MB_ICONEXCLAMATION "В выбранной папке нужны обе части Swift Heretic или Qwen4 GSQ-RCO IQ3_XXS и Qwen4-35B-A3B-Loop.safetensors."
   Abort
 !else
   ${StrStr} $0 $MtpDir '$\"'
