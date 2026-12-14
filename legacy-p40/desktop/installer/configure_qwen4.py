@@ -47,11 +47,11 @@ def prepare(root, model_dir):
     env = {**os.environ, 'STRATA_CONTROL_INSTALL': '1', 'STRATA_INSTALL_DIR': str(install),
            'STRATA_COMPONENTS_DIR': str(root / 'components'), 'STRATA_SETTINGS_FILE': str(root / 'app-settings.json'),
            'STRATA_HOME': str(root / 'home'), 'STRATA_RUNTIME_DIR': str(root / 'runtime' / 'control'),
-           'STRATA_OFFLINE': '1', 'STRATA_NO_BUNDLED_ENGINE': '1', 'PYTHONUTF8': '1', 'PYTHONNOUSERSITE': '1',
+           'STRATA_UPDATE_FEED': str(root / 'components'), 'STRATA_OFFLINE': '1', 'STRATA_NO_BUNDLED_ENGINE': '1', 'PYTHONUTF8': '1', 'PYTHONNOUSERSITE': '1',
            'PATH': os.pathsep.join((str(root / 'cuda'), str(root / 'vision'), os.environ.get('PATH', '')))}
     for key in ('STRATA_NO_ACQUIRE', 'PYTHONHOME', 'PYTHONPATH', 'STRATA_API_KEY', 'STRATA_DESKTOP_AUTOSTART_MODEL'):
         env.pop(key, None)
-    subprocess.run([sys.executable, '-X', 'utf8', '-B', str(control / 'setup.py'), '--family', 'qwen4-35b-a3b',
+    subprocess.run([sys.executable, '-X', 'utf8', '-B', str(control / 'setup.py'), '--feed', str(root / 'components'), '--family', 'qwen4-35b-a3b',
                     '--model', 'GSQ-RCO-IQ3_XXS', '--custom-label', LABEL, '--context', '262144', '--kv', 'int8',
                     '--vram-reserve-mib', '200', '--vision', 'no', '--loop', 'on', '--mtp', 'on', '--effort', 'high',
                     '--gguf-dir', str(model_dir), '--gguf-file', f'shard1={shard1}', '--gguf-file', f'shard2={shard2}',
@@ -77,11 +77,19 @@ def prepare(root, model_dir):
         cfg.update(drafting='dflash2', qwen4_loop_dflash2=True, display_name='Qwen4 35B Uncensored Loop T2 + DFlash2 Cyrillic')
         cfg['env'] = {**(cfg.get('env') or {}), 'STRATA_I8_IQ_DOWN': '1', 'STRATA_EXPERT_I8': '1',
                       'STRATA_HC_Q8': '1', 'STRATA_HC_Q8_WIDE': '1'}
-        cfg.setdefault('user_args', []).extend([
+        draft_flags = [
             '--draft', 'dflash2', '--draft-model', str(draft), '--draft-fallback', 'none',
             '--draft-tap', 'block-input', '--mtp-draft-vocab', str(runtime / 'draft_vocab.bin'),
-            '--spec', '4', '--draft-conf', '0.35', '--pipeline-windows', '0',
-        ])
+            '--spec', '4', '--draft-conf', '0.50' if swift else '0.35', '--pipeline-windows', '0',
+        ]
+        cfg.setdefault('user_args', []).extend(draft_flags)
+        for name in ('args', 'args_written'):
+            flags = cfg.get(name)
+            if flags is not None:
+                if '--spec' in flags:
+                    i = flags.index('--spec')
+                    del flags[i:i + 2]
+                flags.extend(draft_flags)
     if mmproj:
         vision = root / 'vision' / 'qwen4' / 'strata-vision.exe'
         if not vision.is_file():

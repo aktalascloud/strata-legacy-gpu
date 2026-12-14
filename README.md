@@ -2,9 +2,23 @@
 
 [Windows x64 Setup + SHA256SUMS](https://github.com/aktalascloud/strata-legacy-gpu/releases/latest) · [Русский](#русский) · [English](#english) · [CUDA patch](legacy-p40/patches/engine/03-p40-hc-wide.patch) · [Build](legacy-p40/desktop/installer/README.md) · [Upstream](https://github.com/Niko1221/Strata/tree/7db50583baa0cb355bcb156cd51651260c771546)
 
-**Qwen4 35B IQ3_XXS · Loop T2 · DFlash2 · 256K INT8 KV**
+**Swift Qwen4 Heretic 35B IQ3_XXS · Loop T2 · DFlash2 · 256K INT8 KV**
 
 Windows x64 · Tesla P40 24 GiB (sm_61) · CUDA 12.9 · Ivy Bridge AVX/F16C · Engine 0.1.78
+
+**[Swift Heretic · 36 прогонов / 36 runs](legacy-p40/research/swift-qwen4-20261214.json)**
+
+DFlash2 Q4_0 · `--spec 4 --draft-conf 0.50` · BF16 mmproj CPU × 16 · 10,240 GPU experts · 200 MiB reserve.
+
+| Swift · 256K | Prefill tok/s | Decode tok/s |
+|---|---:|---:|
+| 4 prompts × 2 · confidence 0.35 | 619.41 | 57.94 |
+| 4 prompts × 2 · confidence 0.50 | 618.02 | 58.27 |
+| 259,608 input + 139 output · cold | 389.4 | 49.6 |
+
+На четырёх русских запросах генерация ускорилась на 0,58%, полное время осталось около 43,4 с. Два вопроса с общей системной инструкцией заняли 0,69 с каждый после первого запроса за 16 с.
+
+Decode gained 0.58% on four Russian prompts. Total time held at ~43.4 s. Two follow-ups using the same 9,724-token system prefix took 0.69 s each after a 16 s first request.
 
 **r6 · [PR #9729](https://github.com/Niko1221/Strata/pull/9729) · [A/B](legacy-p40/research/qwen4-system-20261214.json)**
 
@@ -12,7 +26,7 @@ Windows x64 · Tesla P40 24 GiB (sm_61) · CUDA 12.9 · Ivy Bridge AVX/F16C · E
 
 Two follow-ups sharing a 9,724-token system prefix averaged 0.77 s vs 16.07 s end to end. First request took 15.91 s. Cold decode stayed at 57.7 tok/s across four prompts. Single pass per build on one P40.
 
-**r5 · CUDA Q8 wide**
+**r5 · Tanarchy Qwen4 · CUDA Q8 wide**
 
 | Вход / Input tokens | Базовая скорость / Baseline | Q8 wide | Прирост / Gain |
 |---|---:|---:|---:|

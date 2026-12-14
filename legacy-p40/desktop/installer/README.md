@@ -2,7 +2,7 @@
 
 The installer bundles Desktop 0.2.29, the Pascal CUDA 12.9 engines, CPU vision, Control and Harness. It uses local model files. A clean installation registers the Windows sign-in entry and restores the saved Qwen4 profile.
 
-- Required: one pair of GSQ-RCO IQ3_XXS shards (Swift Heretic or Tanarchy) and the official Loop T2 adapter. [Model files](../../../README.md#СѓСЃС‚Р°РЅРѕРІРєР°-Рё-С„Р°Р№Р»С‹)
+- Required: one pair of GSQ-RCO IQ3_XXS shards (Swift Heretic or Tanarchy) and the official Loop T2 adapter. [Model files](../../../README.md#русский)
 - Optional: the Q4_0 DFlash2 pack with Q4_0 selector and the Q8_0 projector or Swift BF16 projector. Setup verifies their SHA-256. With both files present, it starts Loop T2 with DFlash2 window 4 and CPU vision. Without the pack it uses Cyrillic MTP 2.
 - The profile uses 262,144 tokens, resident INT8 KV and a 200 MiB VRAM reserve. Ponytail, durable local memory and the ranked anonymous FreeLLM catalog are included.
 - The DFlash2 profile enables INT8 expert down projections during prefill on P40. This changes rounding. `STRATA_I8_IQ_DOWN=0` restores the previous projection path.
