@@ -30,14 +30,17 @@ function engineRequest(url, { method, headers, signal, body }) {
 // Keep the document checkpoint available when a client changes just the question.
 export function documentPrefix(body) {
   if ('strata_prefix' in body || body.strata_checkpoint === false || body.tools ||
-      !Array.isArray(body.messages) || body.messages.length !== 1) return;
-  const message = body.messages[0];
+      !Array.isArray(body.messages)) return;
+  const first = body.messages[0];
+  const index = first?.role === 'system' && typeof first.content === 'string' ? 1 : 0;
+  if (body.messages.length !== index + 1) return;
+  const message = body.messages[index];
   const text = message?.content;
   if (message?.role !== 'user' || typeof text !== 'string' || text.length < 8192) return;
   const end = text.trimEnd().lastIndexOf('\n') + 1;
   if (end < 8192 || text.length - end > 1024) return;
   const chars = Array.from(text.slice(0, end)).length;
-  return { message: 0, chars };
+  return { message: index, chars };
 }
 
 export async function nativeGateway({req,res,path,body,control,serving,fetcher=engineRequest,mcpAllowed=()=>false}){

@@ -34,3 +34,7 @@ Control 0.1.78 из комплекта Desktop собран из `d0974216`. Д�
 
 - [04](engine/04-qwen4-system-root.patch) · [#9729](https://github.com/Niko1221/Strata/pull/9729) · Кэш общей системной инструкции Qwen4 / Shared system prefix checkpoint.
 - [14](desktop/14-stale-harness.patch) · [415aa2286](https://github.com/Niko1221/Strata/commit/415aa2286) · Восстановление агента при сбое обновления / Recover agent after a failed update.
+
+- [15](desktop/15-qwen4-system-document.patch) · Qwen4. Общий документ после system / Cache the user document after a system message.
+- [16](desktop/16-freellm-solar.patch) · FreeLLM. Beam заменён на Solar Mini 4.5 / Replace unavailable Beam with Solar Mini 4.5.
+- [17](desktop/17-provider-context.patch) · [#9905](https://github.com/Niko1221/Strata/pull/9905). Чтение окна при обнаружении моделей / Read provider context during discovery.

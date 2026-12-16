@@ -7,6 +7,11 @@ test('document checkpoints follow Unicode character boundaries and explicit cach
   const message = {role:'user', content:document + 'Какой итог?\n'};
   const body = {messages:[message]};
   assert.deepEqual(documentPrefix(body), {message:0, chars:8201});
+  const pair = {messages:[{role:'system',content:'Ответь числом'}, message]};
+  assert.deepEqual(documentPrefix(pair), {message:1, chars:8201});
+  assert.equal(documentPrefix({...pair, strata_checkpoint:false}), undefined);
+  assert.equal(documentPrefix({...pair, tools:[]}), undefined);
+  assert.equal(documentPrefix({messages:[...pair.messages, message]}), undefined);
   for (const override of [{strata_checkpoint:false}, {strata_prefix:{tokens:42}}, {tools:[]},
     {messages:[message,message]}, {messages:[{...message,content:'short\nquestion'}]},
     {messages:[{...message,content:[{type:'image_url'}]}]}]) {

@@ -1,3 +1,4 @@
+import { modelContextMax } from './announced-context.mjs';
 /** Saved API connections. Secrets never leave the host's private credentials file. */
 import { modelReadsPictures, modelSupportsReasoning } from './vision-probe.mjs';
 import { connectionReasoningEfforts, connectionReasoningFormat, REASONING_FORMATS } from './agent/profile.mjs';
@@ -209,7 +210,7 @@ export function createModelProviders({ directory, changed = () => {}, fetchImpl 
       after = data.last_id; if (!after) break;
     }
     const eligible = connection.provider === 'freellm' ? rows.filter(m => FREELLM_MODELS.includes(m.id) && m.isFree === true && zeroPrice(m.pricing?.prompt) && zeroPrice(m.pricing?.completion)) : rows;
-    const models = [...new Map(eligible.filter(m => text(m.id, 256)).map(m => [m.id, { id: text(m.id, 256), name: text(m.display_name ?? m.name) || text(m.id, 256), contextMax: numeric(m.context_length ?? m.max_context_length ?? m.context_window), maxOutput: numeric(m.max_output_tokens ?? m.max_completion_tokens ?? m.top_provider?.max_completion_tokens), vision: modelReadsPictures(m), reasoning: modelSupportsReasoning(m) }])).values()];
+    const models = [...new Map(eligible.filter(m => text(m.id, 256)).map(m => [m.id, { id: text(m.id, 256), name: text(m.display_name ?? m.name) || text(m.id, 256), contextMax: modelContextMax(m), maxOutput: numeric(m.max_output_tokens ?? m.max_completion_tokens ?? m.top_provider?.max_completion_tokens), vision: modelReadsPictures(m), reasoning: modelSupportsReasoning(m) }])).values()];
     if (connection.provider === 'freellm') {
       return { models: FREELLM_MODELS.flatMap(id => {
         const model = models.find(m => m.id === id);
