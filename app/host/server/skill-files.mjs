@@ -87,7 +87,7 @@ export function parseSkillFile(text) {
     const more = [];
     for (let j = at + 1; j < lines.length && (lines[j] === '' || /^\s/.test(lines[j])); j++) more.push(lines[j].trim());
     while (more.length && more[more.length - 1] === '') more.pop();
-    if (/^[|>](?:[1-9][+-]?|[+-][1-9]?|)(?:[ \t]+#.*)?$/.test(head)) return head.startsWith('|') ? more.join('\n') : more.filter(Boolean).join(' ');
+    if (/^[|>](?:[1-9][+-]?|[+-][1-9]?|)(?:[ \t]+#.*)?$/.test(head)) return (head.startsWith('|') ? more.join('\n') : more.filter(Boolean).join(' ')) || null;
     const line = [head, ...more].filter(Boolean).join(' ');
     try { if (/^["']/.test(line)) return typeof JSON.parse(line.replace(/^'(.*)'$/, '"$1"')) === 'string' ? JSON.parse(line.replace(/^'(.*)'$/, '"$1"')) : line; } catch { /* plain scalar */ }
     return line;

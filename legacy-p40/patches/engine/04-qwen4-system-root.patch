@@ -1,5 +1,5 @@
 diff --git a/docs/DETAILS.md b/docs/DETAILS.md
-index 242f54be0..a74b8602b 100644
+index e5ec807f5..abea91ed3 100644
 --- a/docs/DETAILS.md
 +++ b/docs/DETAILS.md
 @@ -858,8 +858,10 @@ A request that continues a chat reads only the part after what the engine alread
@@ -16,10 +16,10 @@ index 242f54be0..a74b8602b 100644
  | Option | Effect |
  | --- | --- |
 diff --git a/engine/cmake/backends/cpu.cmake b/engine/cmake/backends/cpu.cmake
-index e539c87f8..ba1ca4f78 100644
+index 1860b60a9..97241a8aa 100644
 --- a/engine/cmake/backends/cpu.cmake
 +++ b/engine/cmake/backends/cpu.cmake
-@@ -104,6 +104,9 @@ if(STRATA_BUILD_TESTS OR STRATA_BUILD_CONVERSATION_TESTS)
+@@ -110,6 +110,9 @@ if(STRATA_BUILD_TESTS OR STRATA_BUILD_CONVERSATION_TESTS)
    add_executable(message_boundary_test src/program/message_boundary_test.cpp)
    target_include_directories(message_boundary_test PRIVATE include)
    add_test(NAME message_boundary_test COMMAND message_boundary_test)
@@ -83,10 +83,10 @@ index 000000000..646610e15
 +
 +} // namespace strata::program
 diff --git a/engine/src/program/generate.cpp b/engine/src/program/generate.cpp
-index 9f06c01b5..63a04a20b 100644
+index 7cd86196e..403196227 100644
 --- a/engine/src/program/generate.cpp
 +++ b/engine/src/program/generate.cpp
-@@ -151,6 +151,7 @@
+@@ -160,6 +160,7 @@
  #include "strata/program/prefill_plan.hpp"
  #include "strata/program/draft_kv_plan.hpp"
  #include "strata/program/message_boundary.hpp"
@@ -94,7 +94,7 @@ index 9f06c01b5..63a04a20b 100644
  #include "strata/program/reply_branch.hpp"
  #include "strata/spec/draft_policy.hpp"
  #include "strata/spec/draft_vocab.hpp"
-@@ -23631,13 +23632,17 @@ int main(int argc, char** argv) {
+@@ -26181,13 +26182,17 @@ int main(int argc, char** argv) {
              // is cheaper to read again than the extra part costs (~0.3 s).
              const int64_t last_turn = turn_at;   // ckpt=0 drops the split there, the root is still looked for before it
              if (!req_ckpt) turn_at = -1;
@@ -119,7 +119,7 @@ index 9f06c01b5..63a04a20b 100644
              static const bool message_checkpoint = [] {
                  const char* e = std::getenv("STRATA_CACHE_MESSAGE_BOUNDARY");
                  return e != nullptr && std::atoi(e) != 0;
-@@ -23670,10 +23675,10 @@ int main(int argc, char** argv) {
+@@ -26220,10 +26225,10 @@ int main(int argc, char** argv) {
                                   "%lld)\n", (long long) req_pin, (long long) read_from);
              }
              std::vector<int64_t> cuts = {reread_to, root_at, message_at, turn_at, n - 1};
@@ -133,7 +133,7 @@ index 9f06c01b5..63a04a20b 100644
              int64_t at = read_from;
              // STRATA_ADMIT_MERGE_FIRST: the last part, when it goes through the windows, leaves its last tokens (up to
              // max_t with the last prompt token) to the first window, which starts at merge_at (-1: the first window
-@@ -23684,7 +23689,7 @@ int main(int argc, char** argv) {
+@@ -26234,7 +26239,7 @@ int main(int argc, char** argv) {
              auto merge_from = [&](int64_t a0, int64_t to) -> int64_t {
                  if (!admit_merge_first_env() || admit_slot < 0 || max_new != 1 || batch_mtp || pipe) return -1;
                  if (hist_n > 0 && !pen_prompt) return -1;   // #4590: the merged window's prompt rows would join the reply-only penalty window
@@ -142,7 +142,7 @@ index 9f06c01b5..63a04a20b 100644
                  if (!req_imgs.empty() || kvg.on || peer.valid() || remote_caches || remote_opt || fs_swap) return -1;
                  if (std::getenv("STRATA_LOGPOS") != nullptr) return -1;
                  if (host_res.empty() || !pending.empty() ||
-@@ -23757,8 +23762,9 @@ int main(int argc, char** argv) {
+@@ -26313,8 +26318,9 @@ int main(int argc, char** argv) {
                      break;
                  }
                  at = to;
@@ -221,7 +221,7 @@ index 000000000..d42a254b2
 +    std::printf("root_boundary_test OK (%d checks)\n", checks);
 +}
 diff --git a/engine/sycl/src/program/generate.cpp b/engine/sycl/src/program/generate.cpp
-index 501b4f7de..d33a657e7 100644
+index 4a62e9cf9..19eaf38cf 100644
 --- a/engine/sycl/src/program/generate.cpp
 +++ b/engine/sycl/src/program/generate.cpp
 @@ -94,6 +94,7 @@ namespace strata::prefill { bool set_ep_peer(Prefill& pf, int device, core::Expe

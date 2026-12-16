@@ -1,40 +1,78 @@
 {
   "schema": 1,
-  "upstream": "7db50583baa0cb355bcb156cd51651260c771546",
+  "upstream": "16d6fc8dbcb26c95d048ff3df13a059909858bdb",
   "application_order": [
     1,
     2,
     3,
-    4
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
   ],
   "entries": [
     {
       "id": 1,
-      "base": "7db50583baa0cb355bcb156cd51651260c771546",
-      "status": "selected",
-      "patch": "engine/01-sm61-prefill-dp4a.patch",
-      "sha256": "ee405e02f0116ec19ed5a6fd5da7b05975231531d64dc174ac9ac33a4671d9c3"
+      "patch": "control/01-split-gguf-cache-budget.patch",
+      "sha256": "890b1a2a1abd6e270731597a9600fd3d69af17544f05db43f69699814ab4e0df",
+      "files": 2
     },
     {
       "id": 2,
-      "base": "7db50583baa0cb355bcb156cd51651260c771546",
-      "status": "selected",
-      "patch": "engine/02-optional-iq-down-int8-prefill.patch",
-      "sha256": "17afe5f0b179ecacfbba2bbf611f55519fc3784c27a6b708493dbfb7530270ce"
+      "patch": "control/02-qwen4-loop-drafting.patch",
+      "sha256": "05c0f87d339ea8f10b13a1251d93846c7278c457534fd642372a31493a56fc31",
+      "files": 2
     },
     {
       "id": 3,
-      "base": "7db50583baa0cb355bcb156cd51651260c771546",
-      "status": "selected",
-      "patch": "engine/03-p40-hc-wide.patch",
-      "sha256": "54d609ca3aaa0d85ec0d45bc2d06b0ef6651c02f438256d060d313c95d72f8b6"
+      "patch": "desktop/01-windows-shell.patch",
+      "sha256": "bf3a2a21a63ef731dd68998ea156ff290a9b6874bc488bb1c6794c653751adc1",
+      "files": 8
     },
     {
       "id": 4,
-      "base": "7db50583baa0cb355bcb156cd51651260c771546",
-      "status": "selected",
+      "patch": "desktop/02-host.patch",
+      "sha256": "53940d61c3a3059851115c101200a1b50b25f91779ad07d4c9a6c9f52af3815b",
+      "files": 28
+    },
+    {
+      "id": 5,
+      "patch": "desktop/03-ui.patch",
+      "sha256": "771c3680fb64a279bddce9ddcec904bf60eca5f049127f4be439956c78adbdf3",
+      "files": 35
+    },
+    {
+      "id": 6,
+      "patch": "desktop/04-tests.patch",
+      "sha256": "197b6b3e2cbfd692aaad23aa5d9b37021fb1516110f6a0a82874d1375887129b",
+      "files": 31
+    },
+    {
+      "id": 7,
+      "patch": "engine/01-sm61-prefill-dp4a.patch",
+      "sha256": "0fda7845e3f639f3a4a46c5b68688c8f0411d1cbf3cf3cb7ccea1629eeab4c0f",
+      "files": 4
+    },
+    {
+      "id": 8,
+      "patch": "engine/02-optional-iq-down-int8-prefill.patch",
+      "sha256": "56195ec02cc03c635254b49bf6d823258f27181a01404ccfe318a88de2227a6b",
+      "files": 3
+    },
+    {
+      "id": 9,
+      "patch": "engine/03-p40-hc-wide.patch",
+      "sha256": "5208f6f01d422d82dbeffad3c4439ed1a53868bebd03d0a6990963bbdc3a2d95",
+      "files": 1
+    },
+    {
+      "id": 10,
       "patch": "engine/04-qwen4-system-root.patch",
-      "sha256": "f996fa6cf3bc61787b81c7cc47150249ef1c68c5c743cd404a33c9c757d75278"
+      "sha256": "94bf21bc3e5f45cf20da7c5f306239258f141af3003e2467f93201ef6785e31e",
+      "files": 6
     }
   ]
 }

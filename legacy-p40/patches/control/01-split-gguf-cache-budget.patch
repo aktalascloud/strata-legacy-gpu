@@ -1,8 +1,8 @@
 diff --git a/terminal/strata_control/conversation_cache_size.py b/terminal/strata_control/conversation_cache_size.py
-index f13a5f10c93..bc681ba879d 100644
+index f13a5f10c..bc681ba87 100644
 --- a/terminal/strata_control/conversation_cache_size.py
 +++ b/terminal/strata_control/conversation_cache_size.py
-@@ -12,13 +12,14 @@
+@@ -12,13 +12,14 @@ an unreadable RAM figure and every explicit setting of the person behave as befo
  
    budget = min( 40 % of (free RAM now - the model's size - slack - the RAM floor),  25 % of the RAM of the PC,  128 GiB )
  
@@ -53,10 +53,10 @@ index f13a5f10c93..bc681ba879d 100644
  
  def wanted(args: list) -> bool:
 diff --git a/terminal/tests/terminal/test_conversation_cache_size.py b/terminal/tests/terminal/test_conversation_cache_size.py
-index c4ebbdad984..05d2f0dfe48 100644
+index c4ebbdad9..05d2f0dfe 100644
 --- a/terminal/tests/terminal/test_conversation_cache_size.py
 +++ b/terminal/tests/terminal/test_conversation_cache_size.py
-@@ -117,6 +117,51 @@ def test_a_missing_model_file_counts_as_nothing(self):
+@@ -117,6 +117,51 @@ class Args(unittest.TestCase):
          self.assertEqual(C.model_mib(["--native", "/no/such/file.gguf"]), 0.0)
          self.assertEqual(C.model_mib(["--max-context", "4096"]), 0.0)
  

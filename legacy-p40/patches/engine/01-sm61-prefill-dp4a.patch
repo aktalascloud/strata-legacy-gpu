@@ -1,5 +1,5 @@
 diff --git a/engine/include/strata/kernels/qsa_decode_attn.hpp b/engine/include/strata/kernels/qsa_decode_attn.hpp
-index 771824b66..8c32fab1b 100644
+index f322b0794..fcbeeecd3 100644
 --- a/engine/include/strata/kernels/qsa_decode_attn.hpp
 +++ b/engine/include/strata/kernels/qsa_decode_attn.hpp
 @@ -67,6 +67,10 @@ void qsa_decode_attn_step(const float* q, const QsaAttnPools& pools, const int32
@@ -14,14 +14,14 @@ index 771824b66..8c32fab1b 100644
  constexpr int kQsaAttnMaxSlots = 64;
  
 diff --git a/engine/src/kernels/cuda/qsa_decode_attn.cu b/engine/src/kernels/cuda/qsa_decode_attn.cu
-index e76c17a2c..9220ea39c 100644
+index d9a8ef19d..0bf7a29a5 100644
 --- a/engine/src/kernels/cuda/qsa_decode_attn.cu
 +++ b/engine/src/kernels/cuda/qsa_decode_attn.cu
-@@ -649,7 +649,79 @@ __device__ __forceinline__ float load_v1(const QsaAttnPools& p, long long row, i
+@@ -940,7 +940,79 @@ __device__ __forceinline__ float load_v1(const QsaAttnPools& p, long long row, i
      }
  }
  
--template <int KV_MODE, int NC_ = 2, bool DPP_ = false>
+-template <int KV_MODE, int NC_ = 2, bool DPP_ = false, bool SWAP_XZ = false>
 +// Encode each eight-value query slice as two signed byte planes (Q15). Q8 would
 +// save two DP4A operations but introduces more error before the softmax.
 +struct Dp4aQuery {
@@ -94,21 +94,21 @@ index e76c17a2c..9220ea39c 100644
 +#endif
 +}
 +
-+template <int KV_MODE, int NC_ = 2, bool DPP_ = false, bool DP4A = false>
++template <int KV_MODE, int NC_ = 2, bool DPP_ = false, bool SWAP_XZ = false, bool DP4A = false>
  __device__ __forceinline__ void attn_chunk_pre75_body(const float* __restrict__ q, const QsaAttnPools& p,
                                                        const int32_t* __restrict__ ids,
                                                        const int32_t* __restrict__ step, int n_kv_heads,
-@@ -663,7 +735,8 @@ __device__ __forceinline__ void attn_chunk_pre75_body(const float* __restrict__
-     part_acc += (size_t) blockIdx.z * (size_t) scratch_stride;
-     part_m += (size_t) blockIdx.z * (size_t) scratch_stride;
-     part_l += (size_t) blockIdx.z * (size_t) scratch_stride;
+@@ -955,7 +1027,8 @@ __device__ __forceinline__ void attn_chunk_pre75_body(const float* __restrict__
+     part_acc += (size_t) qi_b * (size_t) scratch_stride;
+     part_m += (size_t) qi_b * (size_t) scratch_stride;
+     part_l += (size_t) qi_b * (size_t) scratch_stride;
 -    __shared__ __align__(16) float sq[G][HD];     // 12 KB: this KV head's query heads (dead once the scores are done)
 +    constexpr int query_words = DP4A ? 32 * (int) sizeof(Dp4aQuery) / (int) sizeof(float) : HD;
 +    __shared__ __align__(16) float sq[G][query_words];   // also holds the probabilities once scores finish
      __shared__ float sp[G][CHUNK];                // scores
      __shared__ long long srow[CHUNK];             // pool row of each cell (page, kv head, slot)
      // probabilities, cell-major: the value loop reads one cell's 12 as three float4.  They are first written after the
-@@ -681,7 +754,13 @@ __device__ __forceinline__ void attn_chunk_pre75_body(const float* __restrict__
+@@ -973,7 +1046,13 @@ __device__ __forceinline__ void attn_chunk_pre75_body(const float* __restrict__
          if (t < G) { part_m[slot * G + t] = -FLT_MAX; part_l[slot * G + t] = 0.0f; }
          return;
      }
@@ -123,7 +123,7 @@ index e76c17a2c..9220ea39c 100644
      if (t < CHUNK) {
          long long r = -1;
          if (t < n_here) {
-@@ -694,62 +773,67 @@ __device__ __forceinline__ void attn_chunk_pre75_body(const float* __restrict__
+@@ -986,66 +1065,71 @@ __device__ __forceinline__ void attn_chunk_pre75_body(const float* __restrict__
          srow[t] = r;
      }
      __syncthreads();
@@ -131,21 +131,21 @@ index e76c17a2c..9220ea39c 100644
 -    // (warp + 8 * (i + j)): a lane's q slice comes out of shared memory once for all of them, which cuts the traffic
 -    // that bounds this phase (24 x 16 B per lane per cell, against the FMAs) by NC; every dot product is the same
 -    // expression as for a single cell, so the scores are unchanged.
--    constexpr int NC = NC_;   // CUDA 2 (4 measured slower on a V100: the registers cost occupancy); HIP gfx103x 8
+-    constexpr int NC = (NC_ == 8) ? 4 : NC_;   // Phase 5: compile-time 2x4 passes cut VGPR 140->~84 (2x occupancy, PRIV=0, 0-ULP!)
 -    const int hd = head_of_lane(lane);
--    for (int i = 0; i < CHUNK / WARPS; i += NC) {
+-    auto score_pass = [&](int i_base) {
 -        int cc[NC];
 -        bool all_ok = true;
 -#pragma unroll
 -        for (int j = 0; j < NC; ++j) {
--            cc[j] = warp + WARPS * (i + j);
+-            cc[j] = warp + WARPS * (i_base + j);
 -            all_ok = all_ok && cc[j] < n_here && srow[cc[j]] >= 0;
 -        }
 -        if (all_ok) {
 -            float kk[NC][8];
 -#pragma unroll
 -            for (int j = 0; j < NC; ++j) load8<KV_MODE>(p, false, srow[cc[j]], lane * 8, kk[j]);
--            float pp[NC][16];
+-            float pp[NC][G];
 -#pragma unroll
 -            for (int h = 0; h < G; ++h) {
 -                const float4 qa = *reinterpret_cast<const float4*>(&sq[h][lane * 8]);
@@ -164,22 +164,20 @@ index e76c17a2c..9220ea39c 100644
 +        // (warp + 8 * (i + j)): a lane's q slice comes out of shared memory once for all of them, which cuts the traffic
 +        // that bounds this phase (24 x 16 B per lane per cell, against the FMAs) by NC; every dot product is the same
 +        // expression as for a single cell, so the scores are unchanged.
-+        constexpr int NC = NC_;   // CUDA 2 (4 measured slower on a V100: the registers cost occupancy); HIP gfx103x 8
++        constexpr int NC = (NC_ == 8) ? 4 : NC_;   // Phase 5: compile-time 2x4 passes cut VGPR 140->~84 (2x occupancy, PRIV=0, 0-ULP!)
 +        const int hd = head_of_lane(lane);
-+        for (int i = 0; i < CHUNK / WARPS; i += NC) {
++        auto score_pass = [&](int i_base) {
 +            int cc[NC];
 +            bool all_ok = true;
 +    #pragma unroll
              for (int j = 0; j < NC; ++j) {
--#pragma unroll
--                for (int h = G; h < 16; ++h) pp[j][h] = 0.0f;
 -                const float sj = reduce12<DPP_>(pp[j], lane);
 -                if ((lane & 1) == 0 && hd < G) sp[hd][cc[j]] = sj * scale;
-+                cc[j] = warp + WARPS * (i + j);
++                cc[j] = warp + WARPS * (i_base + j);
 +                all_ok = all_ok && cc[j] < n_here && srow[cc[j]] >= 0;
              }
 -        } else {
--            for (int k = 0; k < NC; ++k) {   // a masked or out-of-range cell in the group: one cell at a time
+-            for (int k = 0; k < NC; ++k) {
 -                const int c = cc[k];
 -                if (c >= n_here || srow[c] < 0) {
 -                    if (lane < G) sp[lane][c] = -FLT_MAX;
@@ -187,13 +185,13 @@ index e76c17a2c..9220ea39c 100644
 -                }
 -                float k8[8];
 -                load8<KV_MODE>(p, false, srow[c], lane * 8, k8);
--                float part[16];
+-                float part[G];
 -#pragma unroll
 +            if (all_ok) {
 +                float kk[NC][8];
 +    #pragma unroll
 +                for (int j = 0; j < NC; ++j) load8<KV_MODE>(p, false, srow[cc[j]], lane * 8, kk[j]);
-+                float pp[NC][16];
++                float pp[NC][G];
 +    #pragma unroll
                  for (int h = 0; h < G; ++h) {
                      const float4 qa = *reinterpret_cast<const float4*>(&sq[h][lane * 8]);
@@ -207,13 +205,11 @@ index e76c17a2c..9220ea39c 100644
 +                }
 +    #pragma unroll
 +                for (int j = 0; j < NC; ++j) {
-+    #pragma unroll
-+                    for (int h = G; h < 16; ++h) pp[j][h] = 0.0f;
 +                    const float sj = reduce12<DPP_>(pp[j], lane);
 +                    if ((lane & 1) == 0 && hd < G) sp[hd][cc[j]] = sj * scale;
 +                }
 +            } else {
-+                for (int k = 0; k < NC; ++k) {   // a masked or out-of-range cell in the group: one cell at a time
++                for (int k = 0; k < NC; ++k) {
 +                    const int c = cc[k];
 +                    if (c >= n_here || srow[c] < 0) {
 +                        if (lane < G) sp[lane][c] = -FLT_MAX;
@@ -221,7 +217,7 @@ index e76c17a2c..9220ea39c 100644
 +                    }
 +                    float k8[8];
 +                    load8<KV_MODE>(p, false, srow[c], lane * 8, k8);
-+                    float part[16];
++                    float part[G];
 +    #pragma unroll
 +                    for (int h = 0; h < G; ++h) {
 +                        const float4 qa = *reinterpret_cast<const float4*>(&sq[h][lane * 8]);
@@ -229,45 +225,55 @@ index e76c17a2c..9220ea39c 100644
 +                        part[h] = k8[0] * qa.x + k8[1] * qa.y + k8[2] * qa.z + k8[3] * qa.w +
 +                                  k8[4] * qb.x + k8[5] * qb.y + k8[6] * qb.z + k8[7] * qb.w;
 +                    }
-+    #pragma unroll
-+                    for (int h = G; h < 16; ++h) part[h] = 0.0f;
 +                    const float s = reduce12<DPP_>(part, lane);
 +                    if ((lane & 1) == 0 && hd < G) sp[hd][c] = s * scale;
                  }
--#pragma unroll
--                for (int h = G; h < 16; ++h) part[h] = 0.0f;
 -                const float s = reduce12<DPP_>(part, lane);
 -                if ((lane & 1) == 0 && hd < G) sp[hd][c] = s * scale;
              }
++        };
++        if constexpr (NC_ == 8 && (CHUNK / WARPS) == 8) {
++            score_pass(0);
++            score_pass(4);
++        } else {
++            for (int i = 0; i < CHUNK / WARPS; i += NC) score_pass(i);
          }
+-    };
+-    if constexpr (NC_ == 8 && (CHUNK / WARPS) == 8) {
+-        score_pass(0);
+-        score_pass(4);
+-    } else {
+-        for (int i = 0; i < CHUNK / WARPS; i += NC) score_pass(i);
      }
-@@ -796,7 +880,7 @@ __device__ __forceinline__ void attn_chunk_pre75_body(const float* __restrict__
+     __syncthreads();
+     // per-head chunk max and exp-sum: warp w handles heads w and w+8.
+@@ -1097,7 +1181,7 @@ __device__ __forceinline__ void attn_chunk_pre75_body(const float* __restrict__
      for (int h = 0; h < G; ++h) part_acc[((size_t) slot * G + h) * HD + t] = acc[h];
  }
  
--template <int KV_MODE, int NC_ = 2, bool DPP_ = false>
-+template <int KV_MODE, int NC_ = 2, bool DPP_ = false, bool DP4A = false>
- __global__ void __launch_bounds__(THREADS) attn_chunk_kernel_pre75(const float* __restrict__ q, QsaAttnPools p,
+-template <int KV_MODE, int NC_ = 2, bool DPP_ = false, bool SWAP_XZ = false>
++template <int KV_MODE, int NC_ = 2, bool DPP_ = false, bool SWAP_XZ = false, bool DP4A = false>
+ __global__ void __launch_bounds__(THREADS, 4) attn_chunk_kernel_pre75(const float* __restrict__ q, QsaAttnPools p,
                                                                     const int32_t* __restrict__ ids,
                                                                     const int32_t* __restrict__ step, int n_kv_heads,
-@@ -805,7 +889,7 @@ __global__ void __launch_bounds__(THREADS) attn_chunk_kernel_pre75(const float*
+@@ -1106,7 +1190,7 @@ __global__ void __launch_bounds__(THREADS, 4) attn_chunk_kernel_pre75(const floa
                                                                     float* __restrict__ part_m,
                                                                     float* __restrict__ part_l, int n_chunks,
                                                                     int cap = 0, long long scratch_stride = 0) {
--    attn_chunk_pre75_body<KV_MODE, NC_, DPP_>(q, p, ids, step, n_kv_heads, page_size, scale, part_acc, part_m, part_l,
-+    attn_chunk_pre75_body<KV_MODE, NC_, DPP_, DP4A>(q, p, ids, step, n_kv_heads, page_size, scale, part_acc, part_m, part_l,
-                                               n_chunks, cap, scratch_stride);
+-    attn_chunk_pre75_body<KV_MODE, NC_, DPP_, SWAP_XZ>(q, p, ids, step, n_kv_heads, page_size, scale, part_acc, part_m, part_l,
++    attn_chunk_pre75_body<KV_MODE, NC_, DPP_, SWAP_XZ, DP4A>(q, p, ids, step, n_kv_heads, page_size, scale, part_acc, part_m, part_l,
+                                                        n_chunks, cap, scratch_stride);
  }
  
-@@ -1133,6 +1217,16 @@ void launch_chunks_batch(const float* q, const QsaAttnPools& pools, const int32_
+@@ -2331,6 +2415,16 @@ void launch_chunks_batch(const float* q, const QsaAttnPools& pools, const int32_
      const float scale = 1.0f / sqrtf((float) HD);
      const dim3 grid((unsigned) n_chunks, (unsigned) s.n_head_kv, (unsigned) n_q);
  #if defined(STRATA_ATTN_PRE75_BUILT)
 +#if !defined(__HIPCC__) && defined(STRATA_EXPERIMENTAL_SM60)
 +    if (kernel == 2) {
-+        const auto run = kv_mode == 2 ? attn_chunk_kernel_pre75<2, 2, false, true>
-+                       : kv_mode == 3 ? attn_chunk_kernel_pre75<3, 2, false, true>
-+                                      : attn_chunk_kernel_pre75<1, 2, false, true>;
++        const auto run = kv_mode == 2 ? attn_chunk_kernel_pre75<2, 2, false, false, true>
++                       : kv_mode == 3 ? attn_chunk_kernel_pre75<3, 2, false, false, true>
++                                      : attn_chunk_kernel_pre75<1, 2, false, false, true>;
 +        run<<<grid, THREADS, 0, st>>>(q, pools, ids, steps, (int)s.n_head_kv, (int)s.page_size, scale,
 +                                     part_acc, part_m, part_l, n_chunks, (int)cap, stride);
 +        return;
@@ -276,9 +282,9 @@ index e76c17a2c..9220ea39c 100644
      const bool pre = kernel < 0 ? pre75_attn() : kernel == 1;
  #endif
      // S25: STRATA_ATTN_LANECELL=1 - the score phase one cell per thread (bit-identical scores, no shuffle reductions)
-@@ -1240,6 +1334,36 @@ void qsa_decode_attn_batch(const float* q, const QsaAttnPools& pools, const int3
-     }
- }
+@@ -2453,6 +2547,36 @@ void launch_merge_batch(const int32_t* steps, int64_t cap, const QsaShapes& s, c
+ 
+ }  // namespace
  
 +bool qsa_prefill_attn_dp4a(const float* q, const QsaAttnPools& pools, const int32_t* ids, const int32_t* steps,
 +                          int64_t cap, const QsaShapes& s, float* scratch, float* attn, int64_t n_q, void* stream) {
@@ -310,9 +316,9 @@ index e76c17a2c..9220ea39c 100644
 +#endif
 +}
 +
- bool qsa_decode_attn_slots(const float* q, const QsaAttnSlotPools& pools, const int32_t* ids, const int32_t* steps,
+ void qsa_decode_attn_batch(const float* q, const QsaAttnPools& pools, const int32_t* ids, const int32_t* steps,
                             int64_t cap, const QsaShapes& s, float* scratch, float* attn, int64_t n_q, void* stream) {
-     if (n_q <= 0) return true;
+     if (n_q <= 0) return;
 diff --git a/engine/src/kernels/qsa_merge_daily_parity.cpp b/engine/src/kernels/qsa_merge_daily_parity.cpp
 index be473d578..f833680d4 100644
 --- a/engine/src/kernels/qsa_merge_daily_parity.cpp
@@ -392,10 +398,10 @@ index be473d578..f833680d4 100644
      // 1023 / 1024 / 1025 and 16383 / 16385: the v2 merge's U = 16 chunks x 64 cells block edges
      const int32_t widths[] = {-1, 0, 1, 63, 64, 65, 1023, 1024, 1025, 2051, 4096, 16383, 16384, 16385, 32768, std::numeric_limits<int32_t>::max()};
 diff --git a/engine/src/prefill/prefill.cpp b/engine/src/prefill/prefill.cpp
-index 73fca5eee..ad499af80 100644
+index 2e10a30a9..2c44e2207 100644
 --- a/engine/src/prefill/prefill.cpp
 +++ b/engine/src/prefill/prefill.cpp
-@@ -6143,6 +6143,11 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
+@@ -6654,6 +6654,11 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
  #endif
                          for (int64_t t0 = 0; t0 < T; t0 += m.attn_batch) {
                              const int64_t nb = std::min(m.attn_batch, T - t0);
@@ -407,7 +413,7 @@ index 73fca5eee..ad499af80 100644
                              strata::kernels::qsa_decode_attn_batch(m.q + t0 * kQW, pools, m.sel_ids + t0 * m.cap,
                                                                     m.steps_dev + t0 * strata::kernels::kStepCount, m.cap,
                                                                     s, m.attn_scratch, m.attn + t0 * kQW, nb, m.cs);
-@@ -10570,6 +10575,11 @@ bool Prefill::lm_run(const std::vector<Seg>& segs, int depth, const std::vector<
+@@ -11409,6 +11414,11 @@ bool Prefill::lm_run(const std::vector<Seg>& segs, int depth, const std::vector<
                                                                                              m.attn, T, cs)))
                              for (int64_t q0 = 0; q0 < T; q0 += m.attn_batch) {
                                  const int64_t nb = std::min(m.attn_batch, T - q0);

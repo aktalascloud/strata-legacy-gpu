@@ -1,0 +1,2176 @@
+diff --git a/app/host/tests/agent-compaction.test.mjs b/app/host/tests/agent-compaction.test.mjs
+index 9842362a9..0d1cc3861 100644
+--- a/app/host/tests/agent-compaction.test.mjs
++++ b/app/host/tests/agent-compaction.test.mjs
+@@ -1,7 +1,7 @@
+ // Automatic compaction for a LOCAL model: it starts before the window is full, the chat goes on after it, and helpers get it too.
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+-import { mkdtempSync, mkdirSync, rmSync } from 'node:fs';
++import { mkdtempSync, mkdirSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
+ import { tmpdir } from 'node:os';
+ import { join } from 'node:path';
+ import { startScriptedWorker } from './helpers/scripted-worker.mjs';
+@@ -49,3 +49,80 @@ test('a long chat on a small window compacts before it overflows, and the conver
+   const lastRoundPrompt = answers.at(-1).promptChars;
+   assert.ok(lastRoundPrompt < answers[Math.min(4, answers.length - 1)].promptChars + 1, 'the prompt stopped growing');
+ });
++
++test('configured recent messages survive an automatic compaction in the actual Harness', { skip, timeout: 120000 }, async t => {
++  const worker = await startScriptedWorker({ window: 16384, charsPerToken: 4 });
++  const dir = mkdtempSync(join(tmpdir(), 'strata-compact-policy-'));
++  const ws = join(dir, 'ws'); mkdirSync(ws, { recursive: true });
++  const bridge = createAgentBridge({ dataDir: dir, localInstances: () => [{ id: 'i', label: 'S', baseUrl: worker.url, modelId: 'scripted-model', context: 16384, slots: 2 }], connections: () => [], compactSettings: () => ({ thresholdTokens: 8500, keepMessages: 2 }), env: process.env, startTimeoutMs: 90000 });
++  t.after(async () => { await bridge.close(); await worker.close(); try { rmSync(dir, { recursive: true, force: true, maxRetries: 3 }); } catch { /* best effort */ } });
++  for (let i = 0; i < 7; i++) {
++    const frames = [];
++    try { await bridge.runTurn({ chatId: 'long', message: `SCRIPT:echo round${i} ${'alpha '.repeat(1100)}`, workspacePath: ws, mode: 'bypass', onFrame: f => frames.push(f) }); }
++    catch (error) { await bridge.close(); let log = ''; try { log = readFileSync(join(dir, 'agent', 'harness.log'), 'utf8'); } catch {} throw new Error(`${error.message}\n${log}`, { cause: error }); }
++    assert.equal(frames.at(-1).type, 'done', `round ${i}: ${JSON.stringify(frames.at(-1))}`);
++  }
++  assert.ok(worker.requests.some(r => r.summary), 'the real compaction engine summarized history');
++  const last = worker.requests.filter(r => !r.summary && r.directive === 'echo').at(-1);
++  const sent = JSON.parse(last.raw).messages;
++  assert.ok(sent.some(m => m.role === 'user' && JSON.stringify(m.content).includes('SCRIPT:echo round6')), 'the current user message survives');
++  assert.ok(sent.some(m => m.role === 'assistant' && JSON.stringify(m.content).includes('round5')), 'the previous assistant message survives verbatim');
++});
++
++test('a provider overflow retries the same step while protecting recent messages', { skip, timeout: 120000 }, async t => {
++  const worker = await startScriptedWorker({ window: 16384, charsPerToken: 3, noCount: true });
++  const dir = mkdtempSync(join(tmpdir(), 'strata-compact-overflow-'));
++  const ws = join(dir, 'ws'); mkdirSync(ws, { recursive: true });
++  const bridge = createAgentBridge({ dataDir: dir, localInstances: () => [{ id: 'i', label: 'S', baseUrl: worker.url, modelId: 'scripted-model', context: 32768, slots: 2 }], connections: () => [], compactSettings: () => ({ thresholdTokens: 30000, keepMessages: 2 }), env: process.env, startTimeoutMs: 90000 });
++  t.after(async () => { await bridge.close(); await worker.close(); try { rmSync(dir, { recursive: true, force: true, maxRetries: 3 }); } catch {} });
++  for (let i = 0; i < 6; i++) {
++    const frames = [];
++    await bridge.runTurn({ chatId: 'long', message: `SCRIPT:echo round${i} ${'q=0x1f ok;'.repeat(700)}`, workspacePath: ws, mode: 'bypass', onFrame: f => frames.push(f) });
++    assert.equal(frames.at(-1).type, 'done', `round ${i}: ${JSON.stringify(frames.at(-1))}`);
++  }
++  const refused = worker.requests.findIndex(r => r.refused && r.directive === 'echo');
++  assert.ok(refused >= 0, 'the provider really refused an answer request');
++  const refusedMessage = [...worker.requests[refused].raw.matchAll(/SCRIPT:echo round\d+/g)].at(-1)?.[0];
++  assert.ok(refusedMessage && worker.requests.slice(refused + 1).some(r => !r.refused && !r.summary && r.raw.includes(refusedMessage)), 'the same step was retried');
++  assert.ok(worker.requests.some(r => r.summary), 'the older history was summarized');
++  const last = worker.requests.filter(r => !r.summary && r.directive === 'echo').at(-1);
++  const sent = JSON.parse(last.raw).messages;
++  assert.ok(sent.some(m => m.role === 'user' && JSON.stringify(m.content).includes('SCRIPT:echo round5')) &&
++    sent.some(m => m.role === 'assistant' && JSON.stringify(m.content).includes('round4')), 'the last two visible messages remain verbatim');
++});
++
++test('overflow does not discard a protected tail that cannot fit', { skip, timeout: 120000 }, async t => {
++  const worker = await startScriptedWorker({ window: 8192, charsPerToken: 3, noCount: true });
++  const dir = mkdtempSync(join(tmpdir(), 'strata-compact-protected-'));
++  const ws = join(dir, 'ws'); mkdirSync(ws, { recursive: true });
++  const bridge = createAgentBridge({ dataDir: dir, localInstances: () => [{ id: 'i', label: 'S', baseUrl: worker.url, modelId: 'scripted-model', context: 32768, slots: 2 }], connections: () => [], compactSettings: () => ({ thresholdTokens: 30000, keepMessages: 2 }), env: process.env, startTimeoutMs: 90000 });
++  t.after(async () => { await bridge.close(); await worker.close(); try { rmSync(dir, { recursive: true, force: true, maxRetries: 3 }); } catch {} });
++  const frames = [];
++  await bridge.runTurn({ chatId: 'long', message: `SCRIPT:echo protected ${'q=0x1f ok;'.repeat(3000)}`, workspacePath: ws, mode: 'bypass', onFrame: f => frames.push(f) });
++  assert.ok(worker.requests.some(r => r.refused), 'the provider rejected the oversized protected message');
++  assert.ok(!worker.requests.some(r => r.summary), 'the protected message was not summarized away');
++  assert.ok(frames.some(f => f.type === 'error'), 'the user sees the overflow');
++});
++
++test('overflow retry keeps a long protected tool result unpruned', { skip, timeout: 120000 }, async t => {
++  const worker = await startScriptedWorker({ noCount: true, overflowLongToolOnce: true });
++  const dir = mkdtempSync(join(tmpdir(), 'strata-compact-tool-'));
++  const ws = join(dir, 'ws'); mkdirSync(ws, { recursive: true });
++  const file = join(ws, 'long.txt');
++  writeFileSync(file, `START_PROTECTED\n${('protected '.repeat(10) + '\n').repeat(110)}END_PROTECTED\n`);
++  const bridge = createAgentBridge({ dataDir: dir, localInstances: () => [{ id: 'i', label: 'S', baseUrl: worker.url, modelId: 'scripted-model', context: 32768, slots: 2 }], connections: () => [], compactSettings: () => ({ thresholdTokens: 30000, keepMessages: 2 }), env: process.env, startTimeoutMs: 90000 });
++  t.after(async () => { await bridge.close(); await worker.close(); try { rmSync(dir, { recursive: true, force: true, maxRetries: 3 }); } catch {} });
++  const send = async message => { const frames = []; await bridge.runTurn({ chatId: 'long', message, workspacePath: ws, mode: 'bypass', onFrame: f => frames.push(f) }); return frames; };
++  assert.equal((await send('SCRIPT:echo old conversation')).at(-1).type, 'done');
++  assert.equal((await send('SCRIPT:echo another old message')).at(-1).type, 'done');
++  const result = await send(`SCRIPT:read ${file}`);
++  assert.equal(result.at(-1).type, 'done', JSON.stringify(result.at(-1)));
++  const refused = worker.requests.findIndex(r => r.refused === 'long-tool');
++  assert.ok(refused >= 0, 'the provider rejected the step with the actual long tool result: ' + JSON.stringify(worker.requests.map(r => ({ directive: r.directive, roles: JSON.parse(r.raw).messages.map(m => [m.role, JSON.stringify(m.content).length]) }))));
++  const toolContents = r => JSON.parse(r.raw).messages.filter(m => m.role === 'tool').map(m => JSON.stringify(m.content)).find(s => s.includes('START_PROTECTED'));
++  const original = toolContents(worker.requests[refused]);
++  assert.ok(original?.includes('END_PROTECTED') && original.length > 8192, 'the original result was long and complete');
++  const retried = worker.requests.slice(refused + 1).find(r => !r.refused && !r.summary && toolContents(r));
++  assert.ok(retried, 'the same step was retried with its tool result');
++  assert.equal(toolContents(retried), original, 'the protected tool result was not pruned');
++});
+diff --git a/app/host/tests/agent-skills.test.mjs b/app/host/tests/agent-skills.test.mjs
+index a66fa0fae..76a986ab5 100644
+--- a/app/host/tests/agent-skills.test.mjs
++++ b/app/host/tests/agent-skills.test.mjs
+@@ -28,6 +28,19 @@ test('a skill name becomes the kebab-case name the agent requires, and its file
+   assert.deepEqual(parseSkillFile('just text'), { name: null, title: null, description: null, body: 'just text' });
+ });
+ 
++test('folded YAML descriptions are read without changing the skill instructions', () => {
++  for (const marker of ['>', '>-', '>+', '>2-', '>+2', '> # comment']) {
++    const source = `\uFEFF---\r\nname: ponytail\r\ndescription: ${marker}\r\n  Lazy senior dev mode: use this\r\n  for programming, fixes and tests.\r\n\r\n  Keep it small.\r\nlicense: MIT\r\n---\r\n# Ponytail\r\n\r\nOriginal instructions.\r\n`;
++    const parsed = parseSkillFile(source);
++    assert.equal(parsed.name, 'ponytail');
++    assert.equal(parsed.description, 'Lazy senior dev mode: use this for programming, fixes and tests. Keep it small.');
++    assert.equal(parsed.body, '# Ponytail\n\nOriginal instructions.');
++    assert.match(source, /license: MIT/);
++  }
++  assert.equal(parseSkillFile('---\nname: x\ndescription: >\nlicense: MIT\n---\nbody').description, null);
++  assert.equal(parseSkillFile('---\nname: x\ndescription: plain text\n---\nbody').description, 'plain text');
++});
++
+ test('writing a skill refuses a duplicate and an empty name, and materializing makes the agent folder match the list exactly', () => {
+   const dir = mkdtempSync(join(tmpdir(), 'strata-skill-files-'));
+   try {
+diff --git a/app/host/tests/agent-subagent-models.test.mjs b/app/host/tests/agent-subagent-models.test.mjs
+index 64f73ec39..76402ee03 100644
+--- a/app/host/tests/agent-subagent-models.test.mjs
++++ b/app/host/tests/agent-subagent-models.test.mjs
+@@ -77,7 +77,7 @@ async function rig(t) {
+   return { local, remote, bridge, call, ws };
+ }
+ 
+-test('the real Harness: the model sees guidance and the discovery list, and a name starts the helper on that model', { skip }, async (t) => {
++test('the real Harness: remote providers are not offered to local helpers', { skip }, async (t) => {
+   const r = await rig(t);
+   const first = await r.call('m1', { description: 'Weather', prompt: 'SCRIPT:echo grey', model: 'DeepSeek V3.2' });
+   const tools = JSON.parse([...r.local.requests].reverse().find(q => q.toolNames.length).raw).tools;
+@@ -85,19 +85,20 @@ test('the real Harness: the model sees guidance and the discovery list, and a na
+   assert.match(sub.description, /ask a subagent/); assert.match(sub.description, /do not look for the model yourself/);
+   assert.match(sub.parameters.properties.model.description, /"local"/);
+   assert.ok(tools.some(x => x.function.name === 'list_subagent_models'));
+-  // the helper ran on the remote route, not on the chat's model
+-  for (let i = 0; i < 60 && !r.remote.requests.length; i++) await new Promise(res => setTimeout(res, 250));
+-  assert.ok(r.remote.requests.length >= 1, `the helper reached the OpenRouter mock (${first.text})`);
++  assert.match(first.text, /No model is called/);
++  assert.equal(r.remote.requests.length, 0, 'remote helper was not started');
+ });
+ 
+ test('the real Harness: a close guess and an unknown model are answered in plain words and start nothing', { skip }, async (t) => {
+   const r = await rig(t);
+   const guess = await r.call('m2', { description: 'Weather', prompt: 'x', model: 'deepseek v3' });
+-  assert.match(guess.text, /Did you mean DeepSeek V3\.2/);
++  assert.match(guess.text, /No model is called/);
+   const none = await r.call('m3', { description: 'Weather', prompt: 'x', model: 'llama banana' });
+   assert.match(none.text, /No model is called "llama banana"/);
+-  const seen = [...r.local.requests].reverse().find(q => q.lastRole === 'tool').raw;
+-  assert.match(seen, /DeepSeek V3.2/, 'the list the assistant read names the models');
++  const seen = JSON.parse([...r.local.requests].reverse().find(q => q.lastRole === 'tool').raw);
++  const toolReply = seen.messages.filter(message => message.role === 'tool').at(-1).content;
++  assert.match(toolReply, /Local Scripted/);
++  assert.doesNotMatch(toolReply, /DeepSeek V3.2/, 'the helper list excludes cloud models');
+   await new Promise(res => setTimeout(res, 1500));
+   assert.equal(r.remote.requests.length, 0, 'nothing was started');
+ });
+@@ -118,11 +119,11 @@ test('the real Harness: a helper that finishes while the chat model is still ans
+   const fast = await startScriptedWorker({ model: 'deepseek/deepseek-v3.2', chunkDelayMs: 5 });
+   const dir = mkdtempSync(join(tmpdir(), 'strata-race-')); const ws = join(dir, 'ws'); mkdirSync(ws, { recursive: true });
+   const bridge = createAgentBridge({ dataDir: dir, env: process.env, startTimeoutMs: 90_000,
+-    localInstances: () => [{ id: 'inst-1', label: 'Slow chat model', baseUrl: slow.url, modelId: 'scripted-model', context: 32768, slots: 2 }],
+-    connections: () => [{ id: 'conn-1', name: 'OpenRouter', baseUrl: fast.url, protocol: 'openai-chat', apiKey: 'k', models: [{ id: 'deepseek/deepseek-v3.2', name: 'DeepSeek V3.2', contextMax: 32768 }] }] });
++    localInstances: () => [{ id: 'inst-1', label: 'Slow chat model', baseUrl: slow.url, modelId: 'scripted-model', context: 32768, slots: 2 }, { id: 'inst-2', label: 'Fast local model', baseUrl: fast.url, modelId: 'deepseek/deepseek-v3.2', context: 32768, slots: 2 }],
++    connections: () => [] });
+   t.after(async () => { await bridge.close(); await slow.close(); await fast.close(); try { rmSync(dir, { recursive: true, force: true, maxRetries: 3 }); } catch { /* best effort */ } });
+   const frames = [];
+-  await bridge.runTurn({ chatId: 'race', message: `SCRIPT:call subagent ${JSON.stringify({ description: 'Quick', prompt: 'SCRIPT:echo hi', model: 'DeepSeek V3.2' })}`, workspacePath: ws, mode: 'bypass', onFrame: f => frames.push(f) });
++  await bridge.runTurn({ chatId: 'race', message: `SCRIPT:call subagent ${JSON.stringify({ description: 'Quick', prompt: 'SCRIPT:echo hi', model: 'Fast local model' })}`, workspacePath: ws, mode: 'bypass', onFrame: f => frames.push(f) });
+   assert.ok(!frames.some(f => f.type === 'error'), `no error: ${JSON.stringify(frames.filter(f => f.type === 'error'))}`);
+   assert.equal(frames.at(-1).type, 'done');
+   assert.match(frames.filter(f => f.type === 'delta').map(f => f.text).join(''), /Tool finished/, 'the chat model got to answer');
+diff --git a/app/host/tests/announced-context.test.mjs b/app/host/tests/announced-context.test.mjs
+index 30db82f87..e465a93a8 100644
+--- a/app/host/tests/announced-context.test.mjs
++++ b/app/host/tests/announced-context.test.mjs
+@@ -4,7 +4,7 @@
+ // request is a 400.
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+-import { announcedContext, effectiveContext, announcedContextNote } from '../server/announced-context.mjs';
++import { announcedContext, effectiveContext, announcedContextNote, modelContextMax } from '../server/announced-context.mjs';
+ import { nativeFixture, finishJob } from './helpers/native-fixture.mjs';
+ import { compactionThreshold, localOutputBudget } from '../server/agent/profile.mjs';
+ 
+@@ -34,6 +34,20 @@ test('the note says both numbers only when the server serves less', () => {
+   assert.equal(announcedContextNote(32768, 0), '');
+ });
+ 
++test('a provider row context is read from the fields servers actually send', () => {
++  assert.equal(modelContextMax({ id: 'qwen4-35b-a3b', meta: { n_ctx: 1048576 } }), 1048576);
++  assert.equal(modelContextMax({ context_length: 32768, meta: { n_ctx: 1048576 } }), 32768, 'an explicit context_length wins over meta');
++  assert.equal(modelContextMax({ limit: { context: 8192 } }), 8192);
++  assert.equal(modelContextMax({}), null);
++  assert.equal(modelContextMax(null), null);
++  assert.equal(modelContextMax({ max_model_len: 111, max_context_length: 222 }), 111, 'max_model_len wins over max_context_length (announcedContext order)');
++  assert.equal(modelContextMax({ contextMax: 333, context_length: 444 }), 333, 'an explicitly saved contextMax wins');
++  assert.equal(modelContextMax({ context_length: 0, meta: { n_ctx: 555 } }), 555, 'zero falls through to the next field');
++  assert.equal(modelContextMax({ context_length: true, meta: { n_ctx: 2048 } }), 2048, 'booleans are not numbers');
++  assert.equal(modelContextMax({ context_length: '4096' }), 4096, 'numeric strings are accepted');
++  assert.equal(modelContextMax({ context_length: [4096] }), null, 'arrays are not numbers');
++});
++
+ test('a Load whose engine announces less keeps the smaller window, the asked-for one and the note', async () => {
+   const f = nativeFixture();
+   try {
+diff --git a/app/host/tests/archived-chat-expiry.test.mjs b/app/host/tests/archived-chat-expiry.test.mjs
+index bbb7af123..2a8d1477c 100644
+--- a/app/host/tests/archived-chat-expiry.test.mjs
++++ b/app/host/tests/archived-chat-expiry.test.mjs
+@@ -1,5 +1,3 @@
+-// 0.2.24 release blocker (REL-0224): archived chats expire seven days after they were archived, but a chat archived by 0.2.23 has no archivedAt
+-// and was judged by its last update, so the first start deleted every chat archived more than a week ago. Such a chat is stamped first.
+ import './helpers/isolate-profile.mjs';
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+@@ -12,7 +10,7 @@ import { build } from 'esbuild';
+ const root = join(import.meta.dirname, '..');
+ const built = await build({
+   stdin: {
+-    contents: `export { splitExpiredArchivedSessions, stampLegacyArchivedSessions, pruneExpiredArchivedSessions, toggleArchive, newSession, getState, ARCHIVED_CHAT_RETENTION_MS } from './src/lib/store';`,
++    contents: `export { toggleArchive, newSession, getState, loadChatsFromHost, deleteSession } from './src/lib/store';`,
+     resolveDir: root, loader: 'ts',
+   },
+   bundle: true, write: false, format: 'esm', platform: 'node', jsx: 'automatic', logLevel: 'silent',
+@@ -21,81 +19,25 @@ const built = await build({
+ });
+ const tmp = mkdtempSync(join(tmpdir(), 'strata-archive-expiry-'));
+ writeFileSync(join(tmp, 'mod.mjs'), built.outputFiles[0].text);
+-const { splitExpiredArchivedSessions, stampLegacyArchivedSessions, pruneExpiredArchivedSessions, toggleArchive, newSession, getState, ARCHIVED_CHAT_RETENTION_MS } =
++const { toggleArchive, newSession, getState, loadChatsFromHost, deleteSession } =
+   await import(pathToFileURL(join(tmp, 'mod.mjs')).href);
+ rmSync(tmp, { recursive: true, force: true });
+ 
+-const DAY = 24 * 60 * 60 * 1000;
+-const NOW = Date.parse('2026-12-10T12:00:00Z');
+-const base = { title: 't', createdAt: '2026-10-01T00:00:00Z', updatedAt: '2026-10-02T00:00:00Z', messages: [], workspace: 'w', tokensIn: 0, tokensOut: 0 };
+-
+-test('a chat archived before archivedAt existed is never judged by its last update', () => {
+-  const legacy = { ...base, id: 'legacy', archived: true };                  // updated 69 days ago, no archivedAt
+-  const { kept, expired } = splitExpiredArchivedSessions([legacy], NOW);
+-  assert.deepEqual(kept.map(s => s.id), ['legacy']);
+-  assert.deepEqual(expired, []);
+-});
+-
+-test('stamping gives a legacy archived chat archivedAt = now and leaves every other chat as it is', () => {
+-  const nowIso = new Date(NOW).toISOString();
+-  const sessions = [
+-    { ...base, id: 'legacy', archived: true },
+-    { ...base, id: 'dated', archived: true, archivedAt: '2026-12-01T00:00:00.000Z' },
+-    { ...base, id: 'active', archived: false },
+-  ];
+-  const out = stampLegacyArchivedSessions(sessions, nowIso);
+-  assert.equal(out.stamped, 1);
+-  assert.equal(out.sessions[0].archivedAt, nowIso);
+-  assert.equal(out.sessions[1], sessions[1]);
+-  assert.equal(out.sessions[2], sessions[2]);
+-  assert.equal(sessions[0].archivedAt, undefined, 'the input is not changed');
+-  assert.equal(stampLegacyArchivedSessions(out.sessions, nowIso).stamped, 0, 'a second stamp has nothing to do');
+-  const dated = sessions.slice(1);
+-  assert.equal(stampLegacyArchivedSessions(dated, nowIso).sessions, dated, 'nothing to stamp: the same list comes back');
+-});
+-
+-test('a legacy chat survives the first load and the next hourly pass, is stamped, and expires seven days after the stamp', () => {
+-  const state0 = getState();
+-  const chat = newSession();
+-  const id = chat.id;
+-  // archived by 0.2.23: archived true, no archivedAt, last updated long ago
+-  toggleArchive(id, '2026-10-02T00:00:00.000Z');
+-  const mine = () => getState().sessions.find(s => s.id === id);
+-  assert.ok(mine(), 'the chat exists');
+-  Object.assign(mine(), { archived: true, updatedAt: '2026-10-02T00:00:00.000Z', createdAt: '2026-10-01T00:00:00.000Z' });
+-  delete mine().archivedAt;
+-  assert.equal(mine().archivedAt, undefined);
+-
+-  assert.equal(pruneExpiredArchivedSessions(NOW), 0, 'first load: nothing is deleted');
+-  assert.ok(mine(), 'the legacy chat is still there');
+-  assert.equal(mine().archivedAt, new Date(NOW).toISOString(), 'and it is stamped with now');
+-
+-  assert.equal(pruneExpiredArchivedSessions(NOW + 60 * 60 * 1000), 0, 'the next hourly pass keeps it');
+-  assert.ok(mine());
+-  assert.equal(pruneExpiredArchivedSessions(NOW + 7 * DAY - 1000), 0, 'just before seven days it is still kept');
+-  assert.ok(mine());
+-  assert.equal(pruneExpiredArchivedSessions(NOW + 7 * DAY), 1, 'seven days after the stamp it expires');
+-  assert.equal(mine(), undefined, 'and is deleted');
+-  assert.ok(state0.sessions.length >= 0);
+-});
+-
+-test('a chat archived with archivedAt keeps the seven-day rule, and a pass that stamps deletes nothing', () => {
+-  const dated = newSession(), legacy = newSession();
+-  toggleArchive(dated.id, new Date(NOW - 8 * DAY).toISOString());            // archived 8 days ago, with its date
+-  toggleArchive(legacy.id, '2026-10-02T00:00:00.000Z');
+-  delete getState().sessions.find(s => s.id === legacy.id).archivedAt;       // the other one is a legacy chat
+-  assert.equal(pruneExpiredArchivedSessions(NOW), 0, 'this pass stamps the legacy chat, so it deletes nothing, not even the dated one');
+-  assert.ok(getState().sessions.find(s => s.id === dated.id));
+-  assert.ok(getState().sessions.find(s => s.id === legacy.id)?.archivedAt);
+-  assert.equal(pruneExpiredArchivedSessions(NOW + 1000), 1, 'the next pass deletes the chat archived with a date 8 days ago');
+-  assert.equal(getState().sessions.find(s => s.id === dated.id), undefined);
+-  assert.ok(getState().sessions.find(s => s.id === legacy.id), 'the legacy chat has a week from its stamp');
+-  assert.equal(ARCHIVED_CHAT_RETENTION_MS, 7 * DAY);
+-});
+-
+-test('the load and the hourly pass both go through the one function that stamps first', () => {
+-  const src = readFileSync(join(root, 'src/lib/store.ts'), 'utf8');
+-  assert.match(src, /const stamp = stampLegacyArchivedSessions\(state\.sessions/);
+-  assert.doesNotMatch(src, /s\.archivedAt \?\? s\.updatedAt \?\? s\.createdAt/, 'no fallback to the last update or the creation date');
+-  assert.equal((src.match(/pruneExpiredArchivedSessions\(\)/g) ?? []).length >= 3, true, 'start (online and offline) and the hourly sweep');
++test('offline startup preserves dated and legacy archived chats, and manual deletion still works', async () => {
++  const dated = newSession();
++  const legacy = newSession();
++  toggleArchive(dated.id, '2026-10-02T00:00:00.000Z');
++  toggleArchive(legacy.id);
++  const fromStore = id => getState().sessions.find(s => s.id === id);
++  delete fromStore(legacy.id).archivedAt;
++
++  await loadChatsFromHost();
++
++  assert.equal(fromStore(dated.id)?.archivedAt, '2026-10-02T00:00:00.000Z');
++  assert.equal(fromStore(legacy.id)?.archived, true);
++  assert.equal(fromStore(legacy.id)?.archivedAt, undefined);
++  toggleArchive(dated.id);
++  assert.equal(fromStore(dated.id)?.archived, false);
++  deleteSession(legacy.id);
++  assert.equal(fromStore(legacy.id), undefined);
+ });
+diff --git a/app/host/tests/cloudflared-find.test.mjs b/app/host/tests/cloudflared-find.test.mjs
+index 6c34f9ad0..1f17074fd 100644
+--- a/app/host/tests/cloudflared-find.test.mjs
++++ b/app/host/tests/cloudflared-find.test.mjs
+@@ -95,6 +95,31 @@ test('running detection lists every cloudflared with its pid; our own child is i
+   assert.deepEqual([w.running, w.kind, w.pids], [true, 'service', [8864]]);
+ });
+ 
++test('a complete Windows process list can skip CIM when no connector is visible', async () => {
++  const run = async (cmd, args) => {
++    assert.equal(cmd, 'tasklist');
++    assert.deepEqual(args, ['/NH', '/FO', 'CSV']);
++    return '"node.exe","123","Console","1","24,000 K"\r\n"System","4","Services","0","1 000 КБ"\r\n';
++  };
++  assert.deepEqual(await findRunningConnector({ platform: 'win32', run }), { running: false, kind: null, pids: [], procs: [] });
++});
++
++test('ambiguous Windows listings and visible connectors still use CIM', async () => {
++  for (const listing of ['', 'ИНФОРМАЦИЯ: Нет задач.', '"node.exe","123","Console","1","24,000 K"\r\ntruncated',
++    '"CLOUDFLARED.EXE","8864","Services","0","24,000 K"']) {
++    const calls = [];
++    const run = async cmd => {
++      calls.push(cmd);
++      if (cmd === 'tasklist') return listing;
++      if (cmd === 'powershell.exe') return '8864\tcloudflared tunnel --url http://127.0.0.1:9000\r\n';
++      return 'STATE : 4 RUNNING';
++    };
++    const state = await findRunningConnector({ platform: 'win32', run });
++    assert.deepEqual([state.running, state.kind, state.pids], [true, 'service', [8864]]);
++    assert.deepEqual(calls, ['tasklist', 'powershell.exe', 'sc.exe']);
++  }
++});
++
+ test('only a tunnel that is clearly Strata’s own (same port, or same token) counts as Strata’s; the rest are other people’s', () => {
+   const running = { running: true, procs: [
+     { pid: 1, command: 'cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8793' },
+diff --git a/app/host/tests/cognitive-memory-conventions.test.mjs b/app/host/tests/cognitive-memory-conventions.test.mjs
+new file mode 100644
+index 000000000..0d1403274
+--- /dev/null
++++ b/app/host/tests/cognitive-memory-conventions.test.mjs
+@@ -0,0 +1,33 @@
++import assert from 'node:assert/strict';
++import { mkdtempSync, rmSync } from 'node:fs';
++import { tmpdir } from 'node:os';
++import { join } from 'node:path';
++import test from 'node:test';
++import { createCognitiveMemoryStore } from '../server/cognitive-memory.mjs';
++
++test('Russian conventions persist across restarts and credentials are not learned from chat', t => {
++  const dataDir = mkdtempSync(join(tmpdir(), 'strata-memory-conventions-'));
++  t.after(() => rmSync(dataDir, { recursive: true, force: true }));
++  const initial = createCognitiveMemoryStore({ dataDir });
++  try {
++    assert.equal(initial.consolidateTurn({
++      userMessage: 'Запомни правило: отчёт о сборке содержит точный хеш движка.',
++      workspacePath: dataDir,
++    }).length, 1);
++    assert.deepEqual(initial.consolidateTurn({
++      userMessage: 'Запомни правило: ключ API: sk-sample-for-test-only',
++      workspacePath: dataDir,
++    }), []);
++  } finally {
++    initial.close();
++  }
++  const restarted = createCognitiveMemoryStore({ dataDir });
++  try {
++    const notes = restarted.list({ workspacePath: dataDir });
++    assert.equal(notes.length, 1);
++    assert.match(notes[0].content, /отчёт о сборке/u);
++    assert.equal(restarted.list({ workspacePath: tmpdir() }).length, 0);
++  } finally {
++    restarted.close();
++  }
++});
+diff --git a/app/host/tests/compaction-http.test.mjs b/app/host/tests/compaction-http.test.mjs
+new file mode 100644
+index 000000000..1f31ae06a
+--- /dev/null
++++ b/app/host/tests/compaction-http.test.mjs
+@@ -0,0 +1,32 @@
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import { spawn } from 'node:child_process';
++import { mkdtemp, rm } from 'node:fs/promises';
++import { tmpdir } from 'node:os';
++import { join, resolve } from 'node:path';
++import { createServer } from 'node:net';
++import { ROOMY_HOST } from './helpers/hardware.mjs';
++
++test('compaction settings validate, persist across host restart, and preserve other state', { timeout: 30000 }, async t => {
++  const home = await mkdtemp(join(tmpdir(), 'strata-compact-settings-'));
++  const socket = createServer(); await new Promise(r => socket.listen(0, '127.0.0.1', r));
++  const port = socket.address().port; await new Promise(r => socket.close(r));
++  let host;
++  const start = async () => {
++    host = spawn(process.execPath, ['server/index.mjs'], { cwd: resolve(import.meta.dirname, '..'),
++      env: { ...process.env, STRATA_HOME: home, STRATA_INSTALL_DIR: join(home, 'install'), STRATA_MODELS_DIR: join(home, 'models'), STRATA_PORT: String(port), STRATA_FORCE_DEMO: '1', STRATA_TEST_HARDWARE: ROOMY_HOST }, stdio: 'ignore' });
++    for (let i = 0; i < 120; i++) { try { const r = await fetch(`http://127.0.0.1:${port}/api/agent/compaction`); if (r.ok) return; } catch {} await new Promise(r => setTimeout(r, 100)); }
++    throw new Error('test host did not start');
++  };
++  const stop = async () => { if (host?.exitCode === null) { const done = new Promise(r => host.once('exit', r)); host.kill(); await done; } };
++  t.after(async () => { await stop(); try { await rm(home, { recursive: true, force: true, maxRetries: 3 }); } catch {} });
++  const request = (method, body) => fetch(`http://127.0.0.1:${port}/api/agent/compaction`, { method, ...(body ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}) });
++  await start();
++  assert.deepEqual(await (await request('GET')).json(), { thresholdTokens: 0, keepMessages: 0 });
++  assert.equal((await fetch(`http://127.0.0.1:${port}/api/setup/step`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ step: 2, dismissed: true }) })).status, 200);
++  assert.equal((await request('POST', { thresholdTokens: 50000, keepMessages: 5 })).status, 200);
++  assert.equal((await request('POST', { thresholdTokens: -1, keepMessages: 5 })).status, 400);
++  await stop(); await start();
++  assert.deepEqual(await (await request('GET')).json(), { thresholdTokens: 50000, keepMessages: 5 });
++  assert.equal((await (await fetch(`http://127.0.0.1:${port}/api/setup`)).json()).dismissed, true);
++});
+diff --git a/app/host/tests/compaction-settings.test.mjs b/app/host/tests/compaction-settings.test.mjs
+new file mode 100644
+index 000000000..ad5490c52
+--- /dev/null
++++ b/app/host/tests/compaction-settings.test.mjs
+@@ -0,0 +1,55 @@
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import { compactPolicy, compactionSettings, protectedCompactionRange } from '../server/agent/compaction-settings.mjs';
++import { buildProfile } from '../server/agent/profile.mjs';
++
++test('settings are bounded whole numbers and default to existing automatic behavior', () => {
++  assert.deepEqual(compactionSettings(), { thresholdTokens: 0, keepMessages: 0 });
++  for (const input of [{ thresholdTokens: -1 }, { thresholdTokens: 1.2 }, { keepMessages: 1001 }, { keepMessages: '2' }])
++    assert.throws(() => compactionSettings(input));
++  assert.deepEqual(compactPolicy('p', 'm', 8192, 4096, 512, { thresholdTokens: 7000, keepMessages: 3 }),
++    { provider: 'p', model: 'm', headroomTokens: 512, thresholdRatio: 7000 / 8192, retainTokens: 0 });
++  assert.equal(compactPolicy('p', 'm', 8192, 4096, 512, { thresholdTokens: 90000 }).thresholdRatio, 1);
++});
++
++function session(events) {
++  return { surface: { nodes: events.map((_, i) => i + 1) }, eventAt: seq => events[seq - 1] };
++}
++const user = text => ({ type: 'user/message', data: { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text }] } });
++const assistant = text => ({ type: 'assistant/message', data: { message: { content: [{ type: 'text', text }] } } });
++const toolCall = { type: 'assistant/message', data: { message: { content: [{ type: 'tool-call' }] } } };
++const toolResult = { type: 'tool/result' };
++test('recent visible messages survive and a tool call is not separated from its result', () => {
++  const s = session([user('old'), assistant('old'), user('new'), toolCall, toolResult, assistant('new')]);
++  assert.deepEqual(protectedCompactionRange(s, 1, 6, 2, () => true), { start: 1, end: 2 });
++  const t = session([user('old'), toolCall, toolResult, assistant('new')]);
++  assert.deepEqual(protectedCompactionRange(t, 1, 4, 1, (_, seq) => seq !== 4 && seq !== 3), { start: 1, end: 1 });
++  assert.throws(() => protectedCompactionRange(s, 1, 6, 10, () => true), /no safe history/);
++  assert.deepEqual(protectedCompactionRange(s, 1, 6, 0, () => true), { start: 1, end: 6 });
++});
++
++test('runtime snapshots and compact checkpoints do not consume the visible-message count', () => {
++  const injected = kind => ({ type: 'user/message', data: { role: 'user', source: { kind }, content: [{ type: 'text', text: 'internal' }] } });
++  const s = session([user('old'), assistant('old'), user('new'), injected('runtime-context'), injected('compact-checkpoint'), assistant('new'), injected('runtime-context')]);
++  assert.deepEqual(protectedCompactionRange(s, 1, 7, 2, () => true), { start: 1, end: 2 });
++  const bad = session([user('old'), { type: 'user/message', data: { role: 'user' } }]);
++  assert.throws(() => protectedCompactionRange(bad, 1, 2, 1, () => true), /no valid source/);
++});
++
++test('each model gets its own window-aware policy and settings changes restart the agent at idle', () => {
++  const local = [{ id: 'one', modelId: 'swift', baseUrl: 'http://127.0.0.1:1/v1', context: 262144 }];
++  const baseline = buildProfile({ local });
++  const next = buildProfile({ local, compact: { thresholdTokens: 60000, keepMessages: 6 } });
++  const rows = JSON.parse(next.patch.split('\n').slice(1).join('\n').replace(/!!js process\.env\.[A-Za-z0-9_]+/g, '"masked"'));
++  const preset = rows.find(row => row.id === 'preset-standard');
++  const group = preset.config.plugins.find(row => row.id === 'compaction');
++  const basic = group.config.find(row => row.id === 'compaction-basic');
++  assert.equal(group.config.some(row => row.id === 'tool-result-pruner'), false, 'protected tool results are never pruned');
++  const baseRows = JSON.parse(baseline.patch.split('\n').slice(1).join('\n').replace(/!!js process\.env\.[A-Za-z0-9_]+/g, '"masked"'));
++  assert.equal(baseRows.find(row => row.id === 'preset-standard').config.plugins.find(row => row.id === 'compaction').config.some(row => row.id === 'tool-result-pruner'), true, 'default profile keeps upstream pruning');
++  assert.match(basic.name, /strata-compaction-retention\.mjs$/);
++  assert.equal(basic.config.modelPolicies[0].thresholdRatio, 60000 / 262144);
++  assert.equal(basic.config.modelPolicies[0].retainTokens, 0);
++  assert.equal(next.env.STRATA_COMPACTION_KEEP_MESSAGES, '6');
++  assert.notEqual(next.toolsSignature, baseline.toolsSignature);
++});
+diff --git a/app/host/tests/component-updates.test.mjs b/app/host/tests/component-updates.test.mjs
+index d911b8e9e..a462e687c 100644
+--- a/app/host/tests/component-updates.test.mjs
++++ b/app/host/tests/component-updates.test.mjs
+@@ -8,6 +8,14 @@ import { tmpdir } from 'node:os';
+ import { bundledPython, controlEnvironment, createControl, findControl, runCli, updatedControlDirectory } from '../server/control-runtime.mjs';
+ import { checkComponentUpdates, engineFirstRun } from '../server/updates.mjs';
+ import { createAppUpdater } from '../server/app-updater.mjs';
++
++test('a protected custom desktop cannot install an upstream app over the fork', async () => {
++  let requests = 0;
++  const updater = createAppUpdater({ env: { STRATA_SHELL_BRIDGE: 'http://127.0.0.1:4000', STRATA_SHELL_TOKEN: 'tok', STRATA_DESKTOP_AUTOSTART_MODEL: 'swift' },
++    fetcher: async () => { requests++; return Response.json({ state: 'done' }); } });
++  await assert.rejects(updater.install(), /Update it from your fork/);
++  assert.equal(requests, 0);
++});
+ import { createNativeControl } from '../server/native-control.mjs';
+ 
+ const isWin = process.platform === 'win32';
+diff --git a/app/host/tests/custom-models.test.mjs b/app/host/tests/custom-models.test.mjs
+index 1beb9854d..4697a5727 100644
+--- a/app/host/tests/custom-models.test.mjs
++++ b/app/host/tests/custom-models.test.mjs
+@@ -191,7 +191,7 @@ test('a Hy4-Flash GGUF (terminal-only in 0.2.24) shows the checker\'s `strata la
+   const screen = await src('src/components/NativeLocalModel.tsx');
+   assert.match(screen, /launch_only\?: boolean/, 'the checker\'s flag is part of the preview type');
+   assert.match(screen, /const launchOnly = selection\?\.launch_only === true/);
+-  assert.match(screen, /if \(!usable \|\| !selection \|\| !checked \|\| launchOnly\)\s*return;/, 'prepare() refuses it as well as the button being gone');
++  assert.match(screen, /if \((?:blocked \|\| )?!usable \|\| !selection \|\| !checked \|\| launchOnly\)\s*return;/, 'prepare() refuses it as well as the button being gone');
+   assert.match(screen, /launchOnly \? null : <div className="native-model-actions">/, 'no Prepare and load button');
+   assert.match(screen, /checked\.preview\.messages\?\.map\(m => <p className="small muted" key=\{m\}>\{tr\(m\)\}<\/p>\)/, 'the checker\'s messages (the strata launch line) are shown');
+ });
+diff --git a/app/host/tests/desktop-autostart-profile.test.mjs b/app/host/tests/desktop-autostart-profile.test.mjs
+new file mode 100644
+index 000000000..d735940bc
+--- /dev/null
++++ b/app/host/tests/desktop-autostart-profile.test.mjs
+@@ -0,0 +1,249 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { spawn } from 'node:child_process';
++import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
++import { createServer } from 'node:net';
++import { tmpdir } from 'node:os';
++import { join } from 'node:path';
++import { fileURLToPath } from 'node:url';
++import { acquireLegacyOwner, autostartPortAvailable, desktopAutostartConfig, legacyLocalConfig, relocateAutostartModel, shutdownLegacy, verifyLegacyComponent, verifyLegacyDependencies, watchAutostartJob } from '../server/desktop-autostart-profile.mjs';
++import { createHash } from 'node:crypto';
++
++const enabled = { STRATA_DESKTOP_AUTOSTART_MODEL: 'swift-1.5-iq3-s', STRATA_DESKTOP_AUTOSTART_PORT: '8093' };
++const profile = { model: 'swift-1.5-iq3-s', port: 8093 };
++
++test('shutdown keeps the owner lock until the engine stops and the port is free', async () => {
++  let stop, released = false, cleaned = false;
++  const native = { close: () => new Promise(resolve => { stop = resolve; }) };
++  const lock = { stdin: { end: () => { released = true; } } };
++  const pending = shutdownLegacy(native, async () => { cleaned = true; }, lock, async () => true);
++  assert.equal(released, false); assert.equal(cleaned, false); stop(); await pending;
++  assert.equal(cleaned, true); assert.equal(released, true);
++  released = false;
++  await assert.rejects(shutdownLegacy({ close: async () => { throw new Error('stop failed'); } }, async () => {}, lock, async () => true));
++  assert.equal(released, false);
++  await assert.rejects(shutdownLegacy({ close: async () => {} }, async () => {}, lock, async () => false), /still in use/);
++  assert.equal(released, false);
++});
++
++test('ordinary saved settings survive a new start while verified library paths stay fixed', () => {
++  const dirs = ['C:\\verified\\cuda', 'C:\\verified\\vision'];
++  const before = { host: '127.0.0.1', exe: 'component:strata-engine', lib_dirs: dirs, sampling: { top_k: 20 } };
++  const saved = { ...before, sampling: { top_k: 25 } };
++  assert.equal(legacyLocalConfig(saved, profile, profile, dirs).sampling.top_k, 25);
++  assert.throws(() => legacyLocalConfig({ ...saved, lib_dirs: ['C:\\other', dirs[1]] }, profile, profile, dirs), /verified engine/);
++  assert.throws(() => legacyLocalConfig({ ...saved, exe: 'C:\\other.exe' }, profile, profile, dirs), /verified engine/);
++});
++
++test('failed and cancelled asynchronous model starts are reported; a successful start is not a failure', async () => {
++  for (const state of ['error', 'cancelled']) {
++    const failure = await new Promise(resolve => watchAutostartJob({ state: () => ({ jobs: [{ id: '1', state, error: 'start failed' }] }) }, '1', resolve));
++    assert.equal(failure, 'start failed');
++  }
++  let failed = false;
++  watchAutostartJob({ state: () => ({ jobs: [{ id: '1', state: 'done' }] }) }, '1', () => { failed = true; });
++  assert.equal(failed, false);
++});
++
++test('autostart can repair a flattened GGUF library only when all model and projector files exist', async t => {
++  const dir = await mkdtemp(join(tmpdir(), 'strata-relocated-model-'));
++  t.after(() => rm(dir, {recursive: true, force: true}));
++  const part = n => `swift-0000${n}-of-00002.gguf`;
++  const old = join(dir, 'previous', part(1));
++  const projector = join(dir, 'previous', 'projector.gguf');
++  const configPath = join(dir, 'config.json');
++  const config = { args: ['--native', old, '--kv', 'q4_0'], user_args: ['--ple-gguf', old],
++    args_written: ['--native', old], vision: { model: old, mmproj: projector, threads: 16 } };
++  const serialized = JSON.stringify(config);
++  await writeFile(configPath, serialized);
++  await writeFile(join(dir, part(1)), 'GGUF');
++  await writeFile(join(dir, 'projector.gguf'), 'GGUF');
++  assert.equal(relocateAutostartModel(configPath, dir), false);
++  assert.equal(await readFile(configPath, 'utf8'), serialized);
++  await writeFile(join(dir, part(2)), 'GGUF');
++  assert.equal(relocateAutostartModel(configPath, dir), true);
++  const saved = JSON.parse(await readFile(configPath, 'utf8'));
++  const current = join(dir, part(1));
++  assert.deepEqual(saved, { args: ['--native', current, '--kv', 'q4_0'], user_args: ['--ple-gguf', current],
++    args_written: ['--native', current], vision: { model: current, mmproj: join(dir, 'projector.gguf'), threads: 16 } });
++  assert.equal(relocateAutostartModel(configPath, dir), false);
++});
++
++test('the autostart watcher reports state changes before its failure callback', async () => {
++  const events = []; let state = 'running';
++  const failed = new Promise(resolve => {
++    watchAutostartJob({ state: () => ({ jobs: [{ id: 'job-1', state }] }) }, 'job-1', reason => { events.push('failure'); resolve(reason); }, 5, next => events.push(next));
++  });
++  await new Promise(resolve => setTimeout(resolve, 10));
++  state = 'cancelled';
++  assert.equal(await failed, 'The model start did not complete.');
++  assert.deepEqual(events, ['running', 'cancelled', 'failure']);
++});
++
++test('a live owner file blocks startup and releases the acquired lock', { skip: process.platform !== 'win32' || !process.env.TEST_PYTHON }, async t => {
++  const dir = await mkdtemp(join(tmpdir(), 'strata-owner-check-'));
++  t.after(() => rm(dir, { recursive: true, force: true }));
++  const lock = join(dir, 'server.lock');
++  await writeFile(lock, '0');
++  await writeFile(join(dir, 'ready.json'), JSON.stringify({ pid: process.pid, created_at: Date.now() / 1000, instance_id: 'test', bound_host: '127.0.0.1', bound_port: 8093 }));
++  await assert.rejects(acquireLegacyOwner(process.env.TEST_PYTHON, lock, 8093), /legacy owner lock/);
++});
++
++test('dependency receipt is pinned and detects a changed or missing external DLL', async t => {
++  const dir = await mkdtemp(join(tmpdir(), 'strata-dll-receipt-'));
++  t.after(() => rm(dir, { recursive: true, force: true }));
++  const names = ['cudart64_12.dll','cublas64_12.dll','cublasLt64_12.dll','libomp.dll','MSVCP140_ATOMIC_WAIT.dll','MSVCP140.dll','VCOMP140.DLL','VCRUNTIME140_1.dll','VCRUNTIME140.dll'];
++  const hash = data => createHash('sha256').update(data).digest('hex');
++  const files = [];
++  for (const name of names) { const path = join(dir, name); await writeFile(path, name); files.push({ path, sha256: hash(name) }); }
++  const raw = JSON.stringify({ external_files: files, files: ['strata.exe','strata_kq.dll','strata-vision.exe'].map(name => ({ path: join(dir, name), sha256: 'a'.repeat(64) })) });
++  const receipt = join(dir, 'receipt.json'); await writeFile(receipt, raw);
++  const proof = await verifyLegacyDependencies(receipt, hash(raw));
++  const manifest = join(dir, 'engine-component.json');
++  await writeFile(manifest, JSON.stringify({ entrypoint: 'strata.exe', files: [...proof.components].map(([path, sha256]) => ({ path, sha256 })) }));
++  assert.doesNotThrow(() => verifyLegacyComponent(dir, proof));
++  const monolithic = JSON.parse(raw);
++  monolithic.files = monolithic.files.filter(file => !file.path.endsWith('strata_kq.dll'));
++  const rawMonolithic = JSON.stringify(monolithic);
++  await writeFile(receipt, rawMonolithic);
++  const monolithicProof = await verifyLegacyDependencies(receipt, hash(rawMonolithic));
++  await writeFile(manifest, JSON.stringify({ entrypoint: 'strata.exe', files: [...monolithicProof.components].map(([path, sha256]) => ({ path, sha256 })) }));
++  assert.doesNotThrow(() => verifyLegacyComponent(dir, monolithicProof));
++  assert.throws(() => verifyLegacyComponent(dir, proof), /benchmark-verified/);
++  await writeFile(receipt, raw);
++  await writeFile(manifest, JSON.stringify({ files: [{ path: 'strata.exe', sha256: 'b'.repeat(64) }] }));
++  assert.throws(() => verifyLegacyComponent(dir, proof), /benchmark-verified/);
++  await assert.rejects(verifyLegacyDependencies(receipt, '0'.repeat(64)), /receipt SHA-256 mismatch/);
++  await writeFile(files[0].path, 'changed');
++  await assert.rejects(verifyLegacyDependencies(receipt, hash(raw)), /Dependency SHA-256 mismatch/);
++  await rm(files[0].path);
++  await assert.rejects(verifyLegacyDependencies(receipt, hash(raw)));
++});
++
++test('desktop autostart is opt-in and requires an exact model and port', () => {
++  assert.equal(desktopAutostartConfig({}), null);
++  assert.deepEqual(desktopAutostartConfig(enabled), profile);
++  for (const env of [
++    { STRATA_DESKTOP_AUTOSTART_MODEL: enabled.STRATA_DESKTOP_AUTOSTART_MODEL },
++    { STRATA_DESKTOP_AUTOSTART_PORT: '8093' },
++    { ...enabled, STRATA_DESKTOP_AUTOSTART_PORT: '8094' },
++    { ...enabled, STRATA_DESKTOP_AUTOSTART_PORT: '8093x' },
++    { ...enabled, STRATA_DESKTOP_AUTOSTART_MODEL: '../other' },
++    { ...enabled, STRATA_DESKTOP_AUTOSTART_MODEL: 'model\nother' },
++  ]) assert.throws(() => desktopAutostartConfig(env));
++});
++
++test('only the explicitly selected loopback profile keeps the no-key API', () => {
++  const config = { host: '127.0.0.1', port: 8093, args: ['--vram-reserve-mib', '210'], mtp: true };
++  const original = structuredClone(config);
++  const actual = legacyLocalConfig(config, profile, { model: profile.model, port: profile.port });
++  assert.deepEqual(actual, { ...config, api_key: 'none' });
++  assert.deepEqual(config, original, 'the source config is not changed');
++  assert.notEqual(actual, config, 'the selected launch receives its own config');
++  assert.deepEqual(legacyLocalConfig({ ...config, api_key: 'none' }, profile, profile), { ...config, api_key: 'none' });
++});
++
++test('other launches keep their existing config and security settings', () => {
++  const config = { host: '127.0.0.1', port: 18500, api_key: 'existing-secret', args: ['--prefill', '1536'] };
++  const original = structuredClone(config);
++  for (const [selected, args] of [
++    [null, profile],
++    [profile, { ...profile, model: 'another-model' }],
++    [profile, { ...profile, port: 18500 }],
++  ]) {
++    assert.deepEqual(legacyLocalConfig(config, selected, args), original);
++    assert.deepEqual(config, original);
++  }
++});
++
++test('the opted-in launch refuses a non-loopback host or a configured key', () => {
++  for (const config of [
++    { host: '0.0.0.0' },
++    { host: '192.0.2.1' },
++    { host: '127.0.0.1', api_key: 'existing-secret' },
++  ]) assert.throws(() => legacyLocalConfig(config, profile, profile));
++});
++
++test('an occupied loopback port is rejected without contacting the listener', async t => {
++  const listener = createServer(socket => socket.destroy());
++  await new Promise((resolve, reject) => {
++    listener.once('error', reject);
++    listener.listen(0, '127.0.0.1', resolve);
++  });
++  t.after(() => new Promise(resolve => listener.close(resolve)));
++  const port = listener.address().port;
++  let connections = 0;
++  listener.on('connection', () => { connections++; });
++  assert.equal(await autostartPortAvailable(port), false);
++  assert.equal(connections, 0);
++});
++
++test('a released loopback port can be reserved for startup', async () => {
++  const listener = createServer();
++  await new Promise((resolve, reject) => {
++    listener.once('error', reject);
++    listener.listen(0, '127.0.0.1', resolve);
++  });
++  const port = listener.address().port;
++  await new Promise(resolve => listener.close(resolve));
++  assert.equal(await autostartPortAvailable(port), true);
++});
++
++test('the Windows launcher lock excludes another owner until its holder ends', {
++  skip: process.platform !== 'win32' || !process.env.TEST_PYTHON
++    ? 'requires Windows and TEST_PYTHON' : false,
++  timeout: 30000,
++}, async t => {
++  const directory = await mkdtemp(join(tmpdir(), 'strata-desktop-lock-test-'));
++  const lock = join(directory, 'launcher.lock');
++  const helper = fileURLToPath(new URL('../server/desktop-legacy-lock.py', import.meta.url));
++  const children = new Set();
++  t.after(async () => {
++    for (const child of children) child.kill();
++    await Promise.all([...children].map(child => child.closed));
++    await rm(directory, { recursive: true, force: true });
++  });
++  await writeFile(lock, '0');
++
++  function launch() {
++    const child = spawn(process.env.TEST_PYTHON, [helper, lock], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
++    children.add(child);
++    child.closed = new Promise((resolve, reject) => {
++      child.once('error', reject);
++      child.once('close', (code, signal) => { children.delete(child); resolve({ code, signal }); });
++    });
++    return child;
++  }
++  function locked(child) {
++    return new Promise((resolve, reject) => {
++      let output = '';
++      child.stdout.on('data', chunk => {
++        output += chunk.toString();
++        if (output.includes('\n')) {
++          try { assert.equal(output.trim(), 'locked'); resolve(); } catch (error) { reject(error); }
++        }
++      });
++      child.once('error', reject);
++      child.once('close', code => reject(new Error(`lock helper exited before locking: ${code}`)));
++    });
++  }
++
++  const first = launch();
++  await locked(first);
++  const second = launch();
++  second.stdin.end();
++  assert.equal((await second.closed).code, 1, 'a second owner cannot lock the same byte');
++  first.stdin.end();
++  assert.equal((await first.closed).code, 0);
++  const third = launch();
++  await locked(third);
++  third.stdin.end();
++  assert.equal((await third.closed).code, 0, 'a new owner can lock after release');
++  const ready = join(directory, 'ready.json');
++  await writeFile(ready, JSON.stringify({ pid: process.pid, created_at: 1, instance_id: 'stale', bound_host: '127.0.0.1', bound_port: 8093 }));
++  const reused = launch(); await locked(reused); reused.stdin.end();
++  assert.equal((await reused.closed).code, 0, 'a reused PID newer than the ready file is not the old owner');
++  await writeFile(ready, JSON.stringify({ pid: process.pid, created_at: Date.now() / 1000, instance_id: 'live', bound_host: '127.0.0.1', bound_port: 8093 }));
++  const alive = launch(); alive.stdin.end();
++  assert.equal((await alive.closed).code, 1, 'a matching live owner blocks startup');
++});
+diff --git a/app/host/tests/df2ux-0213.test.mjs b/app/host/tests/df2ux-0213.test.mjs
+index 767bf122e..2caf81844 100644
+--- a/app/host/tests/df2ux-0213.test.mjs
++++ b/app/host/tests/df2ux-0213.test.mjs
+@@ -10,6 +10,7 @@ import { EventEmitter } from 'node:events';
+ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+ import { join, dirname } from 'node:path';
+ import { tmpdir } from 'node:os';
++import { createServer } from 'node:net';
+ import { createNativeControl } from '../server/native-control.mjs';
+ import { createControl } from '../server/control-runtime.mjs';
+ import { resolveDrafter as hostResolve } from '../server/native-settings.mjs';
+@@ -82,8 +83,8 @@ function fixture({ fetchResult = { ok: true, event: 'result', pack: 'C:/d/dflash
+     return child;
+   };
+   const fetcher = async url => String(url).endsWith('/metrics') ? Response.json({ engine: metrics }) : Response.json({ status: 'ok' });
+-  const native = createNativeControl({ control, directory: data, spawnProcess, fetcher, requests: () => [], modelsDirectory: () => modelsDir, hardwareProbe: () => [0, 1].map(index => ({ index, vram_gb: 48 })) });
+-  return { native, state, root, gguf, modelFolder, mtp, configPath, args,
++  const makeNative = () => createNativeControl({ control, directory: data, spawnProcess, fetcher, requests: () => [], modelsDirectory: () => modelsDir, hardwareProbe: () => [0, 1].map(index => ({ index, vram_gb: 48 })) });
++  return { native: makeNative(), makeNative, state, root, gguf, modelFolder, mtp, configPath, args,
+     cleanup: () => { if (earlier === undefined) delete process.env.STRATA_INSTALL_DIR; else process.env.STRATA_INSTALL_DIR = earlier; rmSync(root, { recursive: true, force: true }); } };
+ }
+ const finish = async (native, id) => { for (let i = 0; i < 1500; i++) { const job = native.state().jobs.find(j => j.id === id); if (job.state !== 'running') return job; await new Promise(r => setTimeout(r, 10)); } throw new Error('job did not finish'); };
+@@ -104,6 +105,42 @@ const TUNED_PLAN = { ok: true, split: false, choice: 'dflash2', drafter: 'dflash
+ const READY_PLAN = { ...TUNED_PLAN, needed: false, tuned_needed: false, gb: 0 };
+ const planAfterFetch = (_o, state) => (state.fetchCalls.length ? READY_PLAN : TUNED_PLAN);
+ 
++test('a native API keeps its port and key across restart and a busy port', async () => {
++  const f = fixture({ plan: READY_PLAN });
++  const holder = createServer();
++  let restarted;
++  const listen = port => new Promise(resolve => holder.listen(port, '127.0.0.1', resolve));
++  const release = () => new Promise(resolve => holder.close(resolve));
++  try {
++    await listen(0);
++    const { port } = holder.address();
++    await release();
++    await f.native.refresh(true);
++    const first = await finish(f.native, load(f, { port }).id);
++    assert.equal(first.state, 'done', first.error);
++    const original = f.state.saved.at(-1);
++    assert.match(original.api_key, /^[a-f0-9]{64}$/);
++    await f.native.close();
++    restarted = { ...f, native: f.makeNative() };
++    await restarted.native.refresh(true);
++    await listen(port);
++    const blocked = await finish(restarted.native, load(restarted).id);
++    assert.equal(blocked.state, 'error');
++    assert.match(blocked.error, /port is already in use/);
++    assert.equal(f.state.saved.length, 1);
++    await release();
++    const resumed = await finish(restarted.native, load(restarted).id);
++    assert.equal(resumed.state, 'done', resumed.error);
++    assert.equal(f.state.saved.at(-1).port, port);
++    assert.equal(f.state.saved.at(-1).api_key, original.api_key);
++    assert.equal(JSON.stringify(restarted.native.state()).includes(original.api_key), false);
++  } finally {
++    if (holder.listening) await release();
++    await (restarted?.native ?? f.native).close();
++    f.cleanup();
++  }
++});
++
+ test('a plain load fetches the tuned drafter with the 12 hour rule, then plans again', async () => {
+   const f = fixture({ plan: planAfterFetch });
+   try {
+diff --git a/app/host/tests/free-llm-helpers.test.mjs b/app/host/tests/free-llm-helpers.test.mjs
+new file mode 100644
+index 000000000..2624264e2
+--- /dev/null
++++ b/app/host/tests/free-llm-helpers.test.mjs
+@@ -0,0 +1,39 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { build } from 'esbuild';
++
++const bundled = await build({ entryPoints: ['src/lib/free-llm-helpers.ts'], bundle: true, write: false, format: 'esm' });
++const { availableFreeLlmHelpers, canSendToFreeLlm, isSwarmOrchestrator, selectedFreeLlmHelpers } = await import(`data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].text).toString('base64')}`);
++
++test('consent stays off by default and refers to exact saved anonymous models', () => {
++  const modelId = 'meta/muse-ember-1.1:free';
++  const connection = { id: 'allowed', kind: 'provider', provider: 'freellm', baseUrl: 'https://ai-gateway.kilo.ai/api/v1', protocol: 'openai-chat', apiKeySet: false, models: [{ id: modelId, name: 'Nemotron' }, { id: 'paid', name: 'Other' }] };
++  const providers = { connections: [{ ...connection, id: 'loopback', baseUrl: 'http://127.0.0.1' }, { ...connection, id: 'authenticated', apiKeySet: true }, connection] };
++  const allowed = { connectionId: 'allowed', modelId };
++  assert.deepEqual(availableFreeLlmHelpers(providers), [{ ...allowed, name: 'Muse Ember 1.1 · #1 AA', route: 'cloud' }]);
++  assert.deepEqual(selectedFreeLlmHelpers(providers), []);
++  assert.deepEqual(selectedFreeLlmHelpers(providers, [allowed, allowed, { connectionId: 'loopback', modelId }, { connectionId: 'allowed', modelId: 'paid' }]), [allowed]);
++  assert.deepEqual(selectedFreeLlmHelpers(null, [allowed]), []);
++});
++
++test('the local Qwen4 profile can orchestrate the same swarm as Swift', () => {
++  assert.equal(isSwarmOrchestrator('qwen4-35b-a3b-custom-qwen4-35b-uncensored-loop-t2-mtp-cyrillic'), true);
++  assert.equal(isSwarmOrchestrator('qwen4-35b-a3b-custom-qwen4-35b-uncensored-loop-t2-mtp-cyrilli'), true);
++  assert.equal(isSwarmOrchestrator('swift-1.5-iq3-s'), true);
++  assert.equal(isSwarmOrchestrator('meta/muse-ember-1.1:free'), false);
++});
++
++test('registered LAN models can join the same selection up to its four-model limit', () => {
++  const models = Array.from({ length: 6 }, (_, n) => ({ id: `lan-${n}`, name: `Model ${n}` }));
++  const providers = { connections: [{ id: 'lan', kind: 'provider', provider: 'koboldcpp-lan', protocol: 'openai-chat', models }] };
++  assert.deepEqual(selectedFreeLlmHelpers(providers, models.map(m => ({ connectionId: 'lan', modelId: m.id }))), models.slice(0, 4).map(m => ({ connectionId: 'lan', modelId: m.id })));
++});
++
++test('only an explicit composer text message can use cloud helpers', () => {
++  assert.equal(canSendToFreeLlm('Investigate the two design choices', { direct: true }), true);
++  assert.equal(canSendToFreeLlm('queued or automatic turn', { direct: false }), false);
++  assert.equal(canSendToFreeLlm('/plan review', { direct: true }), false);
++  assert.equal(canSendToFreeLlm('Read the quote', { direct: true, hasQuotes: true }), false);
++  assert.equal(canSendToFreeLlm('Read this image', { direct: true, hasImages: true }), false);
++  assert.equal(canSendToFreeLlm('Review this\n\nAttached budget.csv\n\ncontents', { direct: true }), false);
++});
+diff --git a/app/host/tests/freellm-consent.test.mjs b/app/host/tests/freellm-consent.test.mjs
+new file mode 100644
+index 000000000..ba7ca3af8
+--- /dev/null
++++ b/app/host/tests/freellm-consent.test.mjs
+@@ -0,0 +1,88 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import http from 'node:http';
++import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
++import { tmpdir } from 'node:os';
++import { join } from 'node:path';
++import { createAgentBridge } from '../server/agent/agent-bridge.mjs';
++import { createLlmProxy } from '../server/agent/llm-shape.mjs';
++import { FREELLM_MODELS, FREELLM_URL } from '../server/freellm.mjs';
++import { resolveHarness } from '../server/agent/harness-runtime.mjs';
++import { startScriptedWorker } from './helpers/scripted-worker.mjs';
++
++test('delayed request bodies cannot outlive or cross the selected turn', async t => {
++  let upstreamCalls = 0, permit = 'turn-1', received;
++  const upstream = http.createServer((req, res) => { upstreamCalls++; req.resume(); req.on('end', () => { res.writeHead(200); res.end('ok'); }); });
++  await new Promise(resolve => upstream.listen(0, '127.0.0.1', resolve));
++  const base = `http://127.0.0.1:${upstream.address().port}/v1`;
++  const target = () => permit ? { base, ownerRoute: 'api-free', anonymousFree: true, allowedModels: [FREELLM_MODELS[0]], allowedPermits: [{ id: permit, model: FREELLM_MODELS[0] }] } : null;
++  const forward = createLlmProxy({ targetOf: target, samplingNow: () => null });
++  const proxy = http.createServer((req, res) => { received?.(); forward(req, res, 'route', '/v1/chat/completions'); });
++  await new Promise(resolve => proxy.listen(0, '127.0.0.1', resolve));
++  t.after(async () => { await new Promise(resolve => proxy.close(resolve)); await new Promise(resolve => upstream.close(resolve)); });
++  async function delayed(nextPermit) {
++    let observed;
++    const accepted = new Promise(resolve => { received = resolve; });
++    const response = new Promise((resolve, reject) => {
++      const request = http.request({ host: '127.0.0.1', port: proxy.address().port, method: 'POST', path: '/', headers: { 'content-type': 'application/json' } }, reply => { reply.resume(); reply.on('end', () => resolve(reply.statusCode)); });
++      request.on('error', reject);
++      request.write('{"model":');
++      observed = request;
++    });
++    await accepted;
++    permit = nextPermit;
++    observed.end(JSON.stringify(FREELLM_MODELS[0]) + ',"messages":[]}');
++    return response;
++  }
++  assert.equal(await delayed(null), 403, 'cancelled turn');
++  permit = 'turn-1';
++  assert.equal(await delayed('turn-2'), 403, 'another turn cannot inherit an old request');
++  permit = 'turn-3';
++  assert.equal(await delayed('turn-3'), 200, 'the original selected turn is still active');
++  assert.equal(upstreamCalls, 1);
++});
++
++test('the FreeLLM proxy is closed unless a user-selected turn is active', { skip: !resolveHarness({ env: process.env }).ok }, async t => {
++  const directory = mkdtempSync(join(tmpdir(), 'strata-free-consent-'));
++  const workspace = join(directory, 'workspace'); mkdirSync(workspace);
++  const local = await startScriptedWorker();
++  const cloud = await startScriptedWorker({ model: FREELLM_MODELS[0], chunkDelayMs: 40 });
++  let bridge, acceptedHeld;
++  const proxy = createLlmProxy({ targetOf: key => { const target = bridge.llmTarget(key); return target?.anonymousFree ? { ...target, base: cloud.url } : target; }, samplingNow: () => null });
++  const front = http.createServer((req, res) => { const match = /^\/api\/internal\/agent-llm\/([^/]+)(\/.*)$/.exec(req.url); if (!match) { res.writeHead(404); return res.end(); } if (acceptedHeld) { const notify = acceptedHeld; acceptedHeld = null; notify(); } proxy(req, res, match[1], match[2]); });
++  await new Promise(resolve => front.listen(0, '127.0.0.1', resolve));
++  const base = `http://127.0.0.1:${front.address().port}/api/internal/agent-llm`;
++  const connection = { id: 'free', provider: 'freellm', name: 'FreeLLM', baseUrl: FREELLM_URL, protocol: 'openai-chat', apiKey: '', models: FREELLM_MODELS.map(id => ({ id, contextMax: 32768, maxOutput: 4096, vision: false, reasoning: true })) };
++  bridge = createAgentBridge({ dataDir: directory, localInstances: () => [{ id: 'swift', label: 'Swift', baseUrl: local.url, modelId: 'scripted-model', context: 32768 }], connections: () => [connection], env: process.env, startTimeoutMs: 90_000, proxyBase: base });
++  t.after(async () => { await bridge.close(); await local.close(); await cloud.close(); await new Promise(resolve => front.close(resolve)); try { rmSync(directory, { recursive: true, force: true, maxRetries: 3 }); } catch { /* Harness may retain temporary ACLs */ } });
++  const send = (key, model) => fetch(`${base}/${key}/v1/chat/completions`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model, messages: [{ role: 'user', content: 'test' }] }) });
++  const localTurn = bridge.runTurn({ chatId: 'local', choice: { instanceId: 'swift' }, message: 'SCRIPT:slow 120', workspacePath: workspace, mode: 'bypass', onFrame() {} });
++  for (let i = 0; i < 150 && !local.requests.length; i++) await new Promise(resolve => setTimeout(resolve, 100));
++  assert.ok(local.requests.length, 'local turn is active');
++  const key = Object.keys(bridge._debug().rt.profile.shapeTargets).find(value => value.startsWith('api-free~free-'));
++  assert.ok(key && key.length > 'api-free~free-'.length + 20, 'cloud route has an unguessable capability');
++  assert.equal((await send('api-free~free', FREELLM_MODELS[0])).status, 404);
++  assert.equal((await send(key, FREELLM_MODELS[0])).status, 404, 'even the capability is closed during local use');
++  assert.equal(cloud.requests.length, 0);
++  await localTurn;
++  assert.equal((await send(key, FREELLM_MODELS[0])).status, 404, 'closed while idle');
++  const cloudTurn = bridge.runTurn({ chatId: 'cloud', choice: { connectionId: 'free', modelId: FREELLM_MODELS[0] }, message: 'SCRIPT:slow 120', workspacePath: workspace, mode: 'bypass', onFrame() {} });
++  for (let i = 0; i < 150 && !cloud.requests.length; i++) await new Promise(resolve => setTimeout(resolve, 100));
++  assert.ok(cloud.requests.length, 'explicitly selected FreeLLM is served');
++  const before = cloud.requests.length;
++  assert.equal((await send(key, FREELLM_MODELS[1])).status, 400, 'a different unselected free model is forbidden');
++  assert.equal(cloud.requests.length, before);
++  let held;
++  const accepted = new Promise(resolve => { acceptedHeld = resolve; });
++  const heldResponse = new Promise((resolve, reject) => {
++    held = http.request({ host: '127.0.0.1', port: front.address().port, method: 'POST', path: `/api/internal/agent-llm/${key}/v1/chat/completions`, headers: { 'content-type': 'application/json' } }, reply => { reply.resume(); reply.on('end', () => resolve(reply.statusCode)); });
++    held.on('error', reject); held.write('{"model":');
++  });
++  await accepted;
++  await bridge.stop('cloud');
++  await cloudTurn;
++  held.end(JSON.stringify(FREELLM_MODELS[0]) + ',"messages":[]}');
++  assert.equal(await heldResponse, 403, 'a delayed body cannot be forwarded after Stop');
++  assert.equal(cloud.requests.length, before);
++  assert.equal((await send(key, FREELLM_MODELS[0])).status, 404, 'closed as soon as the selected turn ends');
++});
+diff --git a/app/host/tests/freellm-subagent.test.mjs b/app/host/tests/freellm-subagent.test.mjs
+new file mode 100644
+index 000000000..ff0183860
+--- /dev/null
++++ b/app/host/tests/freellm-subagent.test.mjs
+@@ -0,0 +1,152 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { buildProfile } from '../server/agent/profile.mjs';
++import { apply } from '../server/agent/plugins/strata-models.mjs';
++import { FREELLM_MODELS, FREELLM_URL } from '../server/freellm.mjs';
++import { createAgentBridge } from '../server/agent/agent-bridge.mjs';
++import { createLlmProxy } from '../server/agent/llm-shape.mjs';
++import { resolveHarness } from '../server/agent/harness-runtime.mjs';
++import { startScriptedWorker } from './helpers/scripted-worker.mjs';
++import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
++import { tmpdir } from 'node:os';
++import { join } from 'node:path';
++import http from 'node:http';
++
++const cloud = { id: 'free', provider: 'freellm', name: 'FreeLLM', baseUrl: FREELLM_URL, protocol: 'openai-chat', apiKey: '', models: [{ id: FREELLM_MODELS[0], contextMax: 1000000, maxOutput: 65536 }] };
++const local = { id: 'swift', label: 'Swift', baseUrl: 'http://127.0.0.1:8093/v1', modelId: 'swift-1.5-iq3-s', context: 262144 };
++const otherCloud = { id: 'openai', provider: 'openai', name: 'OpenAI', baseUrl: 'https://api.openai.com/v1', protocol: 'openai-chat', apiKey: 'test-key', models: [{ id: 'other-cloud-model', contextMax: 64000 }] };
++const entries = profile => JSON.parse(profile.patch.slice(profile.patch.indexOf('[')));
++function setup(includeLocal = true) {
++  const profile = buildProfile({ local: includeLocal ? [local] : [], connections: [cloud, otherCloud], proxyBase: 'http://127.0.0.1:9999/proxy', proxyNonce: 'testnonce' });
++  const items = entries(profile);
++  const settings = items.find(item => item.id === 'subagent-model-selection-settings');
++  const plugin = items.flatMap(item => item.insert ?? []).find(item => item.id === 'strata-models');
++  const calls = [];
++  const tool = { description: '', parameters: { properties: { model: {}, provider: {} } }, execute(args) { calls.push(args); return 'ok'; } };
++  apply({ get: () => ({ list: () => [{}] }), tools: { get: name => name === 'subagent' ? tool : null }, on() {} }, plugin.config);
++  return { profile, settings, plugin, calls, tool };
++}
++const execute = (tool, args, provider, optionsProvider = provider) => tool.execute(args, { agent: { options: { provider: optionsProvider }, session: { requestHeader: () => ({ config: { provider } }) } } });
++
++test('saved FreeLLM is never offered to helpers when Swift is active', () => {
++  const { profile, settings, plugin, tool, calls } = setup();
++  const free = profile.routes.find(route => route.connectionId === 'free');
++  assert.ok(free, 'the selected main agent still has a FreeLLM route');
++  assert.deepEqual(settings.config.allowedModels, [{ provider: 'strata-local', model: local.modelId }]);
++  const paid = profile.routes.find(route => route.connectionId === 'openai');
++  assert.ok(paid, 'the explicitly selected main OpenAI route remains available');
++  assert.deepEqual(plugin.config.blockedInheritedProviders, [free.route, paid.route]);
++  assert.equal(plugin.config.routes.length, 1);
++  assert.throws(() => execute(tool, { model: FREELLM_MODELS[0] }, 'strata-local'), /No model is called/);
++  assert.throws(() => execute(tool, { model: 'other-cloud-model' }, 'strata-local'), /No model is called/);
++  assert.throws(() => execute(tool, {}, free.route, 'strata-local'), /cannot be inherited/);
++  assert.throws(() => execute(tool, {}, paid.route, 'strata-local'), /cannot be inherited/);
++  assert.throws(() => execute(tool, { reasoning_effort: 'high' }, free.route), /cannot be inherited/);
++  assert.throws(() => execute(tool, {}, undefined), /cannot be inherited/);
++  assert.equal(execute(tool, {}, 'strata-local'), 'ok');
++  assert.equal(execute(tool, { model: 'local' }, free.route), 'ok');
++  assert.deepEqual(calls.at(-1), { provider: 'strata-local', model: local.modelId });
++});
++
++test('a remote main agent stays usable when there is no local helper route', () => {
++  const { profile, settings, plugin, tool } = setup(false);
++  const free = profile.routes.find(route => route.connectionId === 'free');
++  const paid = profile.routes.find(route => route.connectionId === 'openai');
++  assert.ok(free);
++  assert.equal(settings, undefined, 'Harness requires a nonempty selectable allowlist');
++  assert.deepEqual(plugin.config.routes, []);
++  assert.throws(() => execute(tool, {}, free.route), /cannot be inherited/);
++  assert.throws(() => execute(tool, {}, paid.route), /cannot be inherited/);
++  assert.throws(() => execute(tool, { provider: free.route, model: FREELLM_MODELS[0] }, free.route), /No other model/);
++});
++
++test('workflow fails closed when the delegation service cannot be guarded', () => {
++  const workflow = { execute() { throw new Error('must not run'); } };
++  apply({ get: name => name === 'agents' ? { list: () => [{}] } : undefined, tools: { get: name => name === 'workflow' ? workflow : null }, on() {} }, { blockedInheritedProviders: ['api-cloud'], routes: [] });
++  assert.throws(() => workflow.execute(), /unavailable while cloud models are connected/);
++});
++
++test('the shared delegation guard accepts local routes and is removed on plugin disposal', () => {
++  const calls = [];
++  const service = { startActivation(spec) { calls.push(spec); return 'started'; }, sendMessage() {}, [Symbol.for('dsh.subagent.deliverPrompt')]() {} };
++  const agents = { get() {}, resume() {} };
++  const disposers = [];
++  apply({ subagents: service, agents, get: () => ({ list: () => [] }), tools: { get: () => null }, on() {}, effect(register) { disposers.push(register()); } }, { blockedInheritedProviders: ['api-cloud'], localDelegationRoutes: [{ provider: 'strata-local', model: 'swift' }], routes: [] });
++  const spec = (parent, override) => ({ request: { parent: { options: parent }, ...(override ? { agentOptions: override } : {}) } });
++  assert.equal(service.startActivation(spec({ provider: 'strata-local', model: 'swift' })), 'started');
++  assert.throws(() => service.startActivation(spec({ provider: 'strata-local', model: 'swift' }, { provider: 'api-cloud', model: 'remote' })), /local models only/);
++  assert.throws(() => service.startActivation(spec({ provider: 'api-cloud', model: 'remote' })), /local models only/);
++  assert.equal(calls.length, 1);
++  for (const dispose of disposers.reverse()) dispose();
++  assert.equal(service.startActivation(spec({ provider: 'api-cloud', model: 'remote' })), 'started');
++});
++
++test('existing child delivery and cold resume require a proven local route', () => {
++  const delivery = Symbol.for('dsh.subagent.deliverPrompt');
++  const calls = [];
++  const service = { startActivation() {}, sendMessage(...args) { calls.push(args); }, [delivery](...args) { calls.push(args); } };
++  const live = new Map([['local', { options: { provider: 'strata-local', model: 'swift' } }], ['cloud', { options: { provider: 'api-cloud', model: 'remote' } }]]);
++  const agents = { get(id) { return live.get(id); }, resume(options) { calls.push(options); } };
++  apply({ subagents: service, agents, get: () => ({ list: () => [] }), tools: { get: () => null }, on() {}, effect(register) { register(); } }, { blockedInheritedProviders: ['api-cloud'], localDelegationRoutes: [{ provider: 'strata-local', model: 'swift' }], routes: [] });
++  const sender = { session: { header: { parentSession: 'parent' } } };
++  service.sendMessage(sender, 'parent', []);
++  service.sendMessage(sender, 'local', []);
++  assert.throws(() => service.sendMessage(sender, 'cloud', []), /verified local/);
++  service[delivery](sender, 'local', []);
++  assert.throws(() => service[delivery](sender, 'cloud', []), /verified local/);
++  agents.resume({ parentAgent: sender, agentOptions: { provider: 'strata-local', model: 'swift' } });
++  assert.throws(() => agents.resume({ parentAgent: sender, agentOptions: { provider: 'api-cloud', model: 'remote' } }), /verified local/);
++  assert.throws(() => agents.resume({ parentAgent: sender, agentOptions: {} }), /verified local/);
++  agents.resume({ agentOptions: { provider: 'api-cloud', model: 'remote' } });
++  assert.equal(calls.length, 5, 'main chat and local deliveries still work');
++});
++
++test('real Harness keeps helpers local and blocks inheritance of cloud models', { skip: !resolveHarness({ env: process.env }).ok }, async t => {
++  const localWorker = await startScriptedWorker();
++  const remoteWorker = await startScriptedWorker({ model: FREELLM_MODELS[0] });
++  const otherWorker = await startScriptedWorker({ model: 'other-cloud-model' });
++  const directory = mkdtempSync(join(tmpdir(), 'strata-free-private-'));
++  const workspace = join(directory, 'workspace'); mkdirSync(workspace);
++  let bridge;
++  const proxy = createLlmProxy({ targetOf: key => { const target = bridge.llmTarget(key); return target?.anonymousFree ? { ...target, base: remoteWorker.url } : target; }, samplingNow: () => null });
++  const front = http.createServer((req, res) => { const match = /^\/api\/internal\/agent-llm\/([^/]+)(\/.*)$/.exec(req.url); if (!match) { res.writeHead(404); return res.end(); } proxy(req, res, match[1], match[2]); });
++  await new Promise(resolve => front.listen(0, '127.0.0.1', resolve));
++  bridge = createAgentBridge({ dataDir: directory, env: process.env, startTimeoutMs: 90_000, localInstances: () => [{ ...local, id: 'swift', baseUrl: localWorker.url, modelId: 'scripted-model', slots: 2 }], connections: () => [cloud, { ...otherCloud, baseUrl: otherWorker.url }], proxyBase: `http://127.0.0.1:${front.address().port}/api/internal/agent-llm` });
++  t.after(async () => { await bridge.close(); await localWorker.close(); await remoteWorker.close(); await otherWorker.close(); await new Promise(resolve => front.close(resolve)); try { rmSync(directory, { recursive: true, force: true, maxRetries: 3 }); } catch { /* Harness may retain temporary ACLs */ } });
++  const ask = async (id, choice, args, tool = 'subagent', extra = {}) => { const frames = []; await bridge.runTurn({ chatId: id, choice, message: `SCRIPT:call ${tool} ${JSON.stringify(args)}`, workspacePath: workspace, mode: 'bypass', ...extra, onFrame: frame => frames.push(frame) }); return frames.filter(f => f.type === 'delta').map(f => f.text).join(''); };
++  const denied = await ask('local-private', { instanceId: 'swift' }, { description: 'Cloud', prompt: 'SCRIPT:echo private', model: FREELLM_MODELS[0] });
++  assert.match(denied, /No model is called/);
++  assert.equal(remoteWorker.requests.length, 0, 'the local chat did not send a helper to FreeLLM');
++  const deniedOther = await ask('local-private-other', { instanceId: 'swift' }, { description: 'Cloud', prompt: 'SCRIPT:echo private', model: 'other-cloud-model' });
++  assert.match(deniedOther, /No model is called/);
++  assert.equal(otherWorker.requests.length, 0, 'the local chat did not send a helper to another provider');
++  const inherited = await ask('cloud-private', { connectionId: 'free', modelId: FREELLM_MODELS[0] }, { description: 'Helper', prompt: 'SCRIPT:echo private' });
++  assert.match(inherited, /cannot be inherited/);
++  assert.equal(remoteWorker.requests.some(request => request.directive === 'echo'), false, 'the FreeLLM main agent did not start an implicit cloud helper');
++  const inheritedOther = await ask('other-private', { connectionId: 'openai', modelId: 'other-cloud-model' }, { description: 'Helper', prompt: 'SCRIPT:echo private' });
++  assert.match(inheritedOther, /cannot be inherited/);
++  assert.equal(otherWorker.requests.some(request => request.directive === 'echo'), false, 'another remote main agent did not start an implicit cloud helper');
++  const fork = await ask('cloud-fork', { connectionId: 'free', modelId: FREELLM_MODELS[0] }, { description: 'Fork', prompt: 'SCRIPT:echo private' }, 'subagent_fork');
++  assert.match(fork, /cannot be inherited/);
++  const localForkBefore = localWorker.requests.filter(request => request.directive === 'echo').length;
++  await ask('local-fork', { instanceId: 'swift' }, { description: 'Fork', prompt: 'SCRIPT:echo local fork' }, 'subagent_fork');
++  for (let i = 0; i < 80 && localWorker.requests.filter(request => request.directive === 'echo').length === localForkBefore; i++) await new Promise(resolve => setTimeout(resolve, 100));
++  assert.ok(localWorker.requests.filter(request => request.directive === 'echo').length > localForkBefore, 'local fork remains usable');
++  const meta = { name: 'privacy-check', description: 'Check local and remote workflow routes.' };
++  const localBefore = localWorker.requests.filter(request => request.directive === 'echo').length;
++  const localFlow = await ask('workflow-local', { instanceId: 'swift' }, { meta, script: 'return await agent("SCRIPT:echo local")' }, 'workflow');
++  assert.doesNotMatch(localFlow, /Error/);
++  assert.ok(localWorker.requests.filter(request => request.directive === 'echo').length > localBefore, 'local workflow really ran its helper');
++  const shapedBefore = localWorker.requests.filter(request => request.directive === 'echo').length;
++  const shapedFlow = await ask('workflow-local-shaped', { instanceId: 'swift' }, { meta, script: 'return await agent("SCRIPT:echo local")' }, 'workflow', { thinking: 'high', thinkingBudget: 8192 });
++  assert.doesNotMatch(shapedFlow, /Error/);
++  assert.ok(localWorker.requests.filter(request => request.directive === 'echo').length > shapedBefore, 'local workflow works with a shaped route');
++  const remoteBefore = otherWorker.requests.length;
++  await ask('workflow-deny', { instanceId: 'swift' }, { meta, script: 'return await agent("SCRIPT:echo private", { provider: "api-openai", model: "other-cloud-model" })' }, 'workflow');
++  assert.equal(otherWorker.requests.length, remoteBefore, 'workflow did not reach the remote model');
++  await ask('workflow-deny-shaped', { instanceId: 'swift' }, { meta, script: 'return await agent("SCRIPT:echo private", { provider: "api-openai~s0", model: "other-cloud-model" })' }, 'workflow');
++  assert.equal(otherWorker.requests.length, remoteBefore, 'workflow did not reach a shaped remote alias');
++  const cloudBefore = remoteWorker.requests.filter(request => request.directive === 'echo').length;
++  await ask('workflow-inherit', { connectionId: 'free', modelId: FREELLM_MODELS[0] }, { meta, script: 'return await agent("SCRIPT:echo private")' }, 'workflow');
++  assert.equal(remoteWorker.requests.filter(request => request.directive === 'echo').length, cloudBefore, 'workflow did not inherit the remote main model');
++});
+diff --git a/app/host/tests/freellm-swarm.test.mjs b/app/host/tests/freellm-swarm.test.mjs
+new file mode 100644
+index 000000000..41ee9af48
+--- /dev/null
++++ b/app/host/tests/freellm-swarm.test.mjs
+@@ -0,0 +1,171 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
++import { tmpdir } from 'node:os';
++import { join } from 'node:path';
++import { FREELLM_MODELS, FREELLM_URL } from '../server/freellm.mjs';
++import { consultSwarm, selectSwarmHelpers } from '../server/freellm-swarm.mjs';
++import { isLanKobold } from '../server/lan-kobold.mjs';
++import { createModelProviders } from '../server/model-providers.mjs';
++
++const selection = FREELLM_MODELS.map(modelId => ({ connectionId: 'kilo', modelId }));
++const resolve = row => ({
++  connection: { kind: 'provider', provider: 'freellm', protocol: 'openai-chat', baseUrl: FREELLM_URL },
++  model: { id: row.modelId, name: row.modelId },
++});
++
++test('an existing FreeLLM connection can use the replacement for an unavailable model', t => {
++  const directory = mkdtempSync(join(tmpdir(), 'strata-swarm-replacement-'));
++  t.after(() => rmSync(directory, { recursive: true, force: true }));
++  const old = { id: 'nvidia/nemotron-3.5-lightning:free', name: 'Old entry', vision: true, contextMax: 123 };
++  const free = { id: 'saved-free', kind: 'provider', provider: 'freellm', protocol: 'openai-chat', baseUrl: FREELLM_URL, apiKey: '', models: [old, {id:'reflection/beam-contributor', name:'Beam'}] };
++  const other = { id: 'custom', kind: 'custom', models: [old] };
++  writeFileSync(join(directory, 'model-providers.json'), JSON.stringify([free, other]));
++  const providers = createModelProviders({ directory });
++  const [saved, custom] = providers.list().connections;
++  assert.equal(saved.id, free.id);
++  assert.equal(saved.models[0].id, 'nvidia/nemotron-3.5-super-vl:free');
++  assert.equal(saved.models[1].id, 'upstage/solar-mini-4-5-free');
++  assert.equal(saved.models[0].vision, null);
++  assert.equal(saved.models[0].contextMax, null);
++  assert.deepEqual(custom.models, [old]);
++  const helpers = saved.models.map(model => ({connectionId:saved.id, modelId:model.id}));
++  assert.equal(selectSwarmHelpers(helpers, providers).length, 2);
++});
++
++test('the swarm targets saved KoboldCpp LAN models without requiring Kilo', async () => {
++  const lan = { connectionId: 'lan', modelId: 'koboldcpp/local' };
++  const connection = { provider: 'koboldcpp-lan', baseUrl: 'http://192.168.0.9:5001/v1', protocol: 'openai-chat' };
++  assert.equal(isLanKobold(connection), true);
++  for (const baseUrl of ['https://example.com/v1', 'http://8.8.8.8/v1', 'http://192.168.0.9/admin',
++    'http://192.168.0.9/v1?forward=https://example.com']) {
++    assert.equal(isLanKobold({ ...connection, baseUrl }), false);
++  }
++  const helpers = selectSwarmHelpers([selection[0], lan], {
++    resolve: row => row.connectionId === 'lan' ? { connection, model: { id: row.modelId } } : resolve(row),
++  });
++  assert.deepEqual(helpers.map(row => row.selection), [selection[0], lan]);
++});
++
++test('a LAN connection can wait for its real model before appearing in the picker', async t => {
++  const directory = mkdtempSync(join(tmpdir(), 'strata-lan-model-'));
++  t.after(() => rmSync(directory, { recursive: true, force: true }));
++  let discovered;
++  const done = new Promise(resolve => { discovered = resolve; });
++  const manager = createModelProviders({
++    directory,
++    changed: value => { const model = value.connections[0]?.models?.[0]; if (model) discovered(model); },
++    fetchImpl: async (url, options) => {
++      assert.equal(url, 'http://192.168.0.9:5001/v1/models');
++      assert.equal(options.redirect, 'error');
++      return Response.json({ data: [{ id: 'inactive' }, { id: 'koboldcpp/the-real-model' }] });
++    },
++  });
++  const saved = manager.save({ provider: 'koboldcpp-lan', baseUrl: 'http://192.168.0.9:5001/v1/', models: [] });
++  assert.deepEqual(saved.connections[0].models, []);
++  manager.discoverPendingLan();
++  assert.equal((await done).id, 'koboldcpp/the-real-model');
++  assert.equal(manager.list().connections[0].models.length, 1);
++});
++
++test('an edited connection cannot redirect a subtask while Swift is planning', async t => {
++  const directory = mkdtempSync(join(tmpdir(), 'strata-swarm-target-'));
++  t.after(() => rmSync(directory, { recursive: true, force: true }));
++  let fetches = 0;
++  const manager = createModelProviders({ directory, fetchImpl: async () => { fetches++; throw new Error('unexpected request'); } });
++  const models = [{ id: 'koboldcpp/local' }];
++  const { connections: [saved] } = manager.save({ provider: 'koboldcpp-lan', baseUrl: 'http://192.168.0.9:5001/v1', models });
++  const helpers = selectSwarmHelpers([{ connectionId: saved.id, modelId: models[0].id }], manager);
++  const notes = await consultSwarm({
++    message: 'question', helpers, providers: manager, signal: AbortSignal.timeout(1000),
++    plan: async () => {
++      manager.save({ id: saved.id, kind: 'custom', name: saved.name, protocol: 'openai-chat', baseUrl: 'https://example.test/v1', models });
++      return '["private subtask"]';
++    },
++  });
++  assert.deepEqual(notes, []);
++  assert.equal(fetches, 0);
++});
++
++test('a KoboldCpp swarm helper can turn thinking off without advertised reasoning metadata', async t => {
++  const directory = mkdtempSync(join(tmpdir(), 'strata-swarm-reasoning-'));
++  t.after(() => rmSync(directory, { recursive: true, force: true }));
++  const requests = [];
++  const manager = createModelProviders({ directory, fetchImpl: async (_url, options) => {
++    requests.push(JSON.parse(options.body));
++    return new Response('data: {"choices":[{"delta":{"content":"Ready"},"finish_reason":"stop"}]}\n\n');
++  } });
++  for (const reasoning of [null, false]) {
++    const modelId = `koboldcpp/model-${reasoning}`;
++    const saved = manager.save({ provider: 'koboldcpp-lan', baseUrl: 'http://192.168.0.9:5001/v1', models: [{ id: modelId, reasoning }] }).connections.at(-1);
++    const helpers = selectSwarmHelpers([{ connectionId: saved.id, modelId }], manager);
++    const notes = await consultSwarm({
++      message: 'question', helpers, providers: manager, signal: AbortSignal.timeout(1000),
++      plan: async () => '["Give a short answer"]',
++    });
++    assert.equal(requests.at(-1).reasoning_effort, reasoning === null ? 'none' : undefined);
++    assert.deepEqual(notes, [{ model: modelId, answer: 'Ready' }]);
++  }
++});
++
++test('swarm accepts distinct saved FreeLLM models at the official endpoint only', () => {
++  assert.equal(selectSwarmHelpers(selection, { resolve }).length, 3);
++  assert.throws(() => selectSwarmHelpers([selection[0], selection[0]], { resolve }), /distinct/);
++  assert.throws(() => selectSwarmHelpers([{ connectionId: 'kilo', modelId: 'paid' }], { resolve }), /distinct/);
++  for (const fields of [{ provider: 'custom' }, { baseUrl: 'http://example.test' }, { apiKey: 'key' }]) {
++    assert.throws(() => selectSwarmHelpers(selection, {
++      resolve: row => ({ ...resolve(row), connection: { ...resolve(row).connection, ...fields } }),
++    }), /distinct/);
++  }
++});
++
++test('the local planner makes separate text subtasks and all three helpers run concurrently', async () => {
++  const helpers = selectSwarmHelpers(selection, { resolve });
++  const calls = [];
++  let schedule;
++  const scheduled = new Promise(resolve => { schedule = resolve; });
++  const providers = { stream: async ({ message, selection, onFrame, ...extra }) => {
++    assert.equal(extra.history, undefined);
++    assert.equal(extra.images, undefined);
++    assert.equal(extra.maxTokens, 1024);
++    calls.push(message);
++    if (calls.length === 3) schedule();
++    await scheduled;
++    onFrame({ type: 'delta', text: 'answer from ' + selection.modelId });
++  } };
++  const notes = await consultSwarm({
++    message: 'Current user message', helpers, providers, signal: AbortSignal.timeout(1000),
++    plan: async (message, count) => {
++      assert.equal(message, 'Current user message');
++      assert.equal(count, 3);
++      return '["Check cost","Check lifespan","Check compatibility"]';
++    },
++  });
++  assert.deepEqual(calls, ['Check cost', 'Check lifespan', 'Check compatibility']);
++  assert.equal(notes.length, 3);
++});
++
++test('an invalid or cancelled local plan makes no cloud call', async () => {
++  const helpers = selectSwarmHelpers(selection, { resolve });
++  const providers = { stream: async () => assert.fail('unapproved helper request') };
++  const controller = new AbortController();
++  const args = { message: 'question', helpers, providers, signal: controller.signal };
++  assert.deepEqual(await consultSwarm({ ...args, plan: async () => 'not JSON' }), []);
++  await assert.rejects(consultSwarm({ ...args, plan: async () => {
++    controller.abort();
++    return '["first","second"]';
++  } }), { name: 'AbortError' });
++});
++
++test('Qwen4 planner formatting does not suppress a valid set of tasks', async () => {
++  const helpers = selectSwarmHelpers(selection, { resolve });
++  const providers = { stream: async ({ message, onFrame }) => onFrame({ type: 'delta', text: message }) };
++  const tasks = ['Check cost', 'Check lifespan', 'Check compatibility'];
++  const json = JSON.stringify(tasks);
++  for (const response of [`${json}.`, `\`\`\`json\n${json}\n\`\`\`\n\nPlan ready.`]) {
++    const notes = await consultSwarm({
++      message: 'question', helpers, providers, signal: AbortSignal.timeout(1000), plan: async () => response,
++    });
++    assert.deepEqual(notes.map(row => row.answer), tasks);
++  }
++});
+diff --git a/app/host/tests/freellm.test.mjs b/app/host/tests/freellm.test.mjs
+new file mode 100644
+index 000000000..0c4fa44c4
+--- /dev/null
++++ b/app/host/tests/freellm.test.mjs
+@@ -0,0 +1,100 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import http from 'node:http';
++import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
++import { tmpdir } from 'node:os';
++import { join } from 'node:path';
++import { createModelProviders } from '../server/model-providers.mjs';
++import { FREELLM_MODELS, FREELLM_URL } from '../server/freellm.mjs';
++import { buildProfile } from '../server/agent/profile.mjs';
++import { createLlmProxy } from '../server/agent/llm-shape.mjs';
++import { createAgentBridge } from '../server/agent/agent-bridge.mjs';
++import { resolveHarness } from '../server/agent/harness-runtime.mjs';
++import { startScriptedWorker } from './helpers/scripted-worker.mjs';
++
++const draft = { kind: 'provider', provider: 'freellm', models: [] };
++const row = (id, context = 1000) => ({ id, name: id, isFree: true, pricing: { prompt: '0', completion: '0' }, context_length: context, top_provider: { max_completion_tokens: 120 }, architecture: { input_modalities: ['text'] }, supported_parameters: ['reasoning'] });
++const listen = server => new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(`http://127.0.0.1:${server.address().port}`)));
++const close = server => new Promise(resolve => server.close(resolve));
++
++test('FreeLLM discovers only eligible free models and refreshes live limits without a key', async t => {
++  const directory = mkdtempSync(join(tmpdir(), 'strata-freellm-'));
++  t.after(() => rmSync(directory, { recursive: true, force: true }));
++  let context = 1000, available = true, status = 200;
++  const calls = [];
++  const service = createModelProviders({ directory, fetchImpl: async (url, options) => {
++    calls.push({ url, options });
++    if (url.endsWith('/models')) return new Response(JSON.stringify({ data: available ? [row(FREELLM_MODELS[0], context), { ...row(FREELLM_MODELS[1]), pricing: { prompt: '1', completion: '0' } }, row('paid/model')] : [] }), { status });
++    return new Response('data: {"choices":[{"index":0,"delta":{"content":"OK"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n', { status: 200 });
++  } });
++  const discovered = await service.discover(draft);
++  assert.deepEqual(discovered.models.map(m => m.id), [FREELLM_MODELS[0]]);
++  assert.equal(discovered.models[0].contextMax, 1000);
++  assert.equal(discovered.models[0].maxOutput, 120);
++  assert.equal(calls[0].url, `${FREELLM_URL}/models`);
++  assert.equal(calls[0].options.headers.authorization, undefined);
++  const connection = service.save({ ...draft, models: [{ ...discovered.models[0], name: 'My model', vision: true }] }).connections[0];
++  assert.equal(connection.apiKeySet, false);
++  context = 2048;
++  const frames = [];
++  await service.stream({ selection: { connectionId: connection.id, modelId: FREELLM_MODELS[0] }, message: 'test', thinking: 'high', onFrame: f => frames.push(f) });
++  assert.equal(calls.at(-1).url, `${FREELLM_URL}/chat/completions`);
++  assert.equal(calls.at(-1).options.headers.authorization, undefined);
++  assert.deepEqual(JSON.parse(calls.at(-1).options.body).reasoning, { effort: 'high' });
++  assert.equal(frames.at(-1).type, 'done');
++  assert.equal(service.list().connections[0].models[0].contextMax, 2048);
++  assert.equal(service.list().connections[0].models[0].vision, true, 'keep the explicitly selected picture setting');
++  assert.equal(service.list().connections[0].models[0].name, 'My model');
++  await service.stream({ selection: { connectionId: connection.id, modelId: FREELLM_MODELS[0] }, message: 'test', thinking: 'max', onFrame() {} });
++  assert.deepEqual(JSON.parse(calls.at(-1).options.body).reasoning, { effort: 'high' });
++  available = false;
++  const before = calls.length;
++  await assert.rejects(service.stream({ selection: { connectionId: connection.id, modelId: FREELLM_MODELS[0] }, message: 'test', onFrame() {} }), /unavailable/);
++  assert.equal(calls.length, before + 1, 'no completion sent for a missing model');
++  status = 429;
++  await assert.rejects(service.refresh({ connectionId: connection.id, modelId: FREELLM_MODELS[0] }), /rate limited/);
++  assert.throws(() => service.save({ ...draft, models: [{ id: 'paid/model' }] }), /supported free/);
++  assert.throws(() => service.save({ ...draft, apiKey: 'personal-key', models: [{ id: FREELLM_MODELS[0] }] }), /without an API key/);
++  assert.throws(() => service.save({ ...draft, baseUrl: 'https://other.example/v1', models: [{ id: FREELLM_MODELS[0] }] }), /official anonymous gateway/);
++});
++
++test('agent route removes its placeholder authorization and forwards only allowed free models', async t => {
++  const seen = [];
++  const upstream = http.createServer((req, res) => { const chunks = []; req.on('data', c => chunks.push(c)); req.on('end', () => { seen.push({ headers: req.headers, body: JSON.parse(Buffer.concat(chunks)) }); res.writeHead(200, { 'content-type': 'application/json' }); res.end('{}'); }); });
++  const upstreamBase = await listen(upstream);
++  const proxy = http.createServer((req, res) => createLlmProxy({ targetOf: () => ({ base: `${upstreamBase}/v1`, anonymousFree: true, allowedModels: [FREELLM_MODELS[0]], allowedPermits: [{ id: 'turn-1', model: FREELLM_MODELS[0] }] }), samplingNow: () => ({ temperature: 0.1 }) })(req, res, 'route', '/v1/chat/completions'));
++  const proxyBase = await listen(proxy);
++  t.after(async () => { await close(proxy); await close(upstream); });
++  const profile = buildProfile({ connections: [{ id: 'free', provider: 'freellm', name: 'FreeLLM', baseUrl: FREELLM_URL, protocol: 'openai-chat', apiKey: '', models: [{ id: FREELLM_MODELS[0], contextMax: 1000, maxOutput: 120 }] }], proxyBase, proxyNonce: 'testnonce' });
++  const route = profile.routes.find(r => r.connectionId === 'free');
++  assert.ok(route);
++  assert.deepEqual(profile.shapeTargets[`${route.route}~free-testnonce`], { base: FREELLM_URL, anonymousFree: true, ownerRoute: route.route });
++  const body = { model: FREELLM_MODELS[0], messages: [{ role: 'user', content: 'test' }] };
++  const res = await fetch(proxyBase, { method: 'POST', headers: { authorization: 'Bearer not-needed', cookie: 'local-secret', 'content-type': 'application/json' }, body: JSON.stringify(body) });
++  assert.equal(res.status, 200);
++  assert.equal(seen[0].headers.authorization, undefined);
++  assert.equal(seen[0].headers.cookie, undefined);
++  assert.deepEqual(seen[0].body, body, 'cloud requests are not shaped by local sampling');
++  const denied = await fetch(proxyBase, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, model: 'paid/model' }) });
++  assert.equal(denied.status, 400);
++  assert.equal(seen.length, 1);
++});
++
++test('a Harness agent turn reaches an anonymous model without the placeholder token', { skip: !resolveHarness({ env: process.env }).ok }, async t => {
++  const worker = await startScriptedWorker({ model: FREELLM_MODELS[0] });
++  const dir = mkdtempSync(join(tmpdir(), 'strata-free-agent-'));
++  const workspace = join(dir, 'workspace'); mkdirSync(workspace);
++  let bridge;
++  const proxy = createLlmProxy({ targetOf: key => { const target = bridge.llmTarget(key); return target?.anonymousFree ? { ...target, base: worker.url } : target; }, samplingNow: () => null });
++  const front = http.createServer((req, res) => { const match = /^\/api\/internal\/agent-llm\/([^/]+)(\/.*)$/.exec(req.url); if (!match) { res.writeHead(404); return res.end(); } proxy(req, res, match[1], match[2]); });
++  const local = await listen(front);
++  const connection = { id: 'free', provider: 'freellm', name: 'FreeLLM', baseUrl: FREELLM_URL, protocol: 'openai-chat', apiKey: '', models: [{ id: FREELLM_MODELS[0], contextMax: 32768, maxOutput: 4096, vision: false, reasoning: true }] };
++  bridge = createAgentBridge({ dataDir: dir, localInstances: () => [], connections: () => [connection], env: process.env, startTimeoutMs: 90_000, proxyBase: `${local}/api/internal/agent-llm` });
++  t.after(async () => { await bridge.close(); await worker.close(); await close(front); try { rmSync(dir, { recursive: true, force: true, maxRetries: 3 }); } catch { /* Harness may retain temporary ACLs */ } });
++  const frames = [];
++  await bridge.runTurn({ chatId: 'free-agent', choice: { connectionId: 'free', modelId: FREELLM_MODELS[0] }, message: 'SCRIPT:echo hello', workspacePath: workspace, mode: 'bypass', thinking: 'High', onFrame: f => frames.push(f) });
++  assert.equal(worker.requests.at(-1)?.authorization, 'absent');
++  assert.equal(worker.requests.at(-1)?.model, FREELLM_MODELS[0]);
++  assert.equal(worker.requests.at(-1)?.params.reasoning?.effort, 'high');
++  assert.ok(frames.some(f => f.type === 'delta' && f.text.includes('hello')));
++});
+diff --git a/app/host/tests/helpers/scripted-worker.mjs b/app/host/tests/helpers/scripted-worker.mjs
+index eaa799674..9fec2be33 100644
+--- a/app/host/tests/helpers/scripted-worker.mjs
++++ b/app/host/tests/helpers/scripted-worker.mjs
+@@ -40,7 +40,7 @@ import { createHash } from 'node:crypto';
+ 
+ const delay = ms => new Promise(r => setTimeout(r, ms));
+ 
+-export async function startScriptedWorker({ port = 0, chunkDelayMs = 40, model = 'scripted-model', serial = false, window = 0, charsPerToken = 0, noCount = false, echoChars = 120 } = {}) {
++export async function startScriptedWorker({ port = 0, chunkDelayMs = 40, model = 'scripted-model', serial = false, window = 0, charsPerToken = 0, noCount = false, echoChars = 120, overflowLongToolOnce = false } = {}) {
+   // `echoChars`: how much of a tool result the answer "Tool finished. Result: ..." repeats (whitespace collapsed). The read tool's result starts with the file's
+   // absolute path, so a test that needs something from further in the result must raise this above the longest temp path it may run under.
+   // `window` + `charsPerToken` make it behave like the engine: every request's prompt is counted (its size over charsPerToken), the usage it
+@@ -51,6 +51,7 @@ export async function startScriptedWorker({ port = 0, chunkDelayMs = 40, model =
+   const requests = [];
+   const counts = [];
+   let aborted = 0;
++  let refusedLongTool = false;
+   const server = createServer(async (req, res) => {
+     const url = new URL(req.url, 'http://x');
+     const json = (code, body) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); };
+@@ -90,6 +91,11 @@ export async function startScriptedWorker({ port = 0, chunkDelayMs = 40, model =
+       authSha: req.headers.authorization ? createHash('sha256').update(req.headers.authorization).digest('hex') : null,
+       promptChars: raw.length, raw,
+     });
++    if (overflowLongToolOnce && !refusedLongTool && directive?.[1] === 'read' && messages.some(m => m.role === 'tool' && text(m).length > 8192)) {
++      refusedLongTool = true;
++      requests.at(-1).refused = 'long-tool';
++      return json(400, { error: { type: 'invalid_request_error', message: 'request exceeds the context window: too many tokens' } });
++    }
+     const counted = charsPerToken > 0 ? Math.ceil(raw.length / charsPerToken) : 0;
+     if (window > 0 && counted > 0 && counted > window - 64) {
+       requests.at(-1).refused = counted;
+diff --git a/app/host/tests/languages-and-catalog.test.mjs b/app/host/tests/languages-and-catalog.test.mjs
+index 7dc3cc2aa..3113e6943 100644
+--- a/app/host/tests/languages-and-catalog.test.mjs
++++ b/app/host/tests/languages-and-catalog.test.mjs
+@@ -7,13 +7,15 @@ const catalogs=Object.fromEntries(await Promise.all(languages.map(async language
+ const english=catalogs.en;
+ const slots=text=>[...text.matchAll(/\{\d+\}/g)].map(match=>match[0]).sort();
+ const compiled=await build({stdin:{contents:"export * from './src/lib/i18n'; export * from './src/lib/native-catalog'; export * from './src/lib/session-title';",resolveDir:process.cwd()},bundle:true,write:false,platform:'node',format:'esm'});
+-const {tr,setTranslationLanguage,currentLanguage,localeTag,nativeCatalogModels,catalogVersionLabel,sessionTitle,loadCatalog }=await import(`data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].text).toString('base64')}`);
+-for (const l of ['zh', 'ja', 'de', 'es', 'ru', 'pt', 'ko', 'fr', 'he']) await loadCatalog(l);  // the non-English catalogs load on first use (src/lib/i18n.ts loadCatalog); load them before the first tr()
++const {tr,setTranslationLanguage,currentLanguage,localeTag,nativeCatalogModels,catalogVersionLabel,localProfileLoadRequest,localProfileUsesFullPerformance,sessionTitle,loadCatalog }=await import(`data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].text).toString('base64')}`);
++for (const language of languages) await loadCatalog(language);  // the non-English catalogs load on first use (src/lib/i18n.ts loadCatalog); load them before the first tr()
+ test('every language covers every interface key and preserves interpolation slots',()=>{
+  for(const language of languages){
+-  assert.deepEqual(Object.keys(catalogs[language]),Object.keys(english),language);
++  // The Hebrew base catalog predates the fork-only FreeLLM and media copy; the runtime uses English for those keys.
++  const fallback = id => language === 'he' && (['s8501', 's8502'].includes(id) || /^s90(?:5[2-9]|[6-8]\d|9[0-6])$/.test(id));
++  assert.deepEqual(Object.keys(catalogs[language]),Object.keys(english).filter(id=>!fallback(id)||id in catalogs[language]),language);
+   for(const [id,source] of Object.entries(english)){
+-   const translated=catalogs[language][id];assert.equal(typeof translated,'string',`${language}:${id}`);
++   const translated=catalogs[language][id] ?? (fallback(id) ? source : undefined);assert.equal(typeof translated,'string',`${language}:${id}`);
+    assert(translated.trim()||language==='zh'&&['s2376','s2440'].includes(id),`${language}:${id} is empty`);
+    const expected=slots(source).filter(slot=>!(language!=='en'&&id==='s2463'&&slot==='{1}'));
+    assert.deepEqual(slots(translated),expected,`${language}:${id}`);
+@@ -35,6 +37,19 @@ test('language switching translates static and formatted UI without changing sup
+ });
+ const size=(id,model)=>({id,model,download_gb:4,ram_needed_gb:8,about:'',installed:false});
+ const family=(id,title,images,sizes)=>({family:id,title,images,sizes,about:'',experimental:false});
++test('an explicitly mapped local Swift profile keeps its real model ID in the picker',()=>{
++ const raw=[family('swift','Swift 1.5',true,[size('swift-iq3_s','IQ3_S')])];
++ const groups=nativeCatalogModels(raw,[{model:'swift-1.5-iq3-s',catalogId:'swift-iq3_s',ready:true}]);
++ const local=groups[0].sizes.find(row=>row.id==='swift-1.5-iq3-s');
++ assert.equal(local?.localProfile,true);assert.equal(local?.sourceFamily,'swift');assert.equal(local?.model,'IQ3_S');
++ assert.deepEqual(localProfileLoadRequest(local),{kind:'load',args:{model:'swift-1.5-iq3-s',retrySafer:false}});
++ assert.equal(localProfileLoadRequest(groups[0].sizes[0]),null);
++ assert.equal(localProfileUsesFullPerformance({resourceProfile:'performance'},{resourceProfile:'work'}),true);
++ assert.equal(localProfileUsesFullPerformance({resourceProfile:null},{resourceProfile:'performance'}),false);
++ assert.equal(localProfileUsesFullPerformance(undefined,{resourceProfile:'performance'}),true);
++ assert.equal(raw[0].sizes.length,1,'the upstream catalog is not mutated');
++ assert.equal(nativeCatalogModels(raw,[{model:'unknown',catalogId:'missing',ready:true}])[0].sizes.length,1);
++});
+ test('only the two requested display families exist; engine IDs and per-version capabilities survive grouping',()=>{
+  setTranslationLanguage('en');
+  const raw=[family('qwen','Qwen3.8-Flash-Next',true,[size('q2_0','Q2_0')]),family('swift','Swift 1.5',false,[size('swift-iq2_xs','IQ2_XS')]),family('coder','Coder',false,[size('coder-iq1_m','IQ1_M')]),family('unsloth','Unsloth',true,[size('unsloth-ud-q4_k_xl','UD-Q4_K_XL')])];
+diff --git a/app/host/tests/ling32-family.test.mjs b/app/host/tests/ling32-family.test.mjs
+index 40ae0b10d..b12281af6 100644
+--- a/app/host/tests/ling32-family.test.mjs
++++ b/app/host/tests/ling32-family.test.mjs
+@@ -123,7 +123,7 @@ test('the fit verdict follows the memory tier: C reads part of the experts from
+ test('the host installs and loads Ling like the other native programs, with a 30 minute start window and the MTP sidecar switch', () => {
+   const control = src('server/native-control.mjs');
+   assert.match(control, /&&!isLing32Family\(args\.family\)&&(!isQwen4Family\(args\.family\)&&)?packaged/, 'the install job runs no Qwen engine step: setup fetches the shape engine itself');
+-  assert.match(control, /packaged&&!isNativeStrata\(config\)\)\{const engine=await control\.engine\(\)/, 'a Load never asks for the Qwen engine');
++  assert.match(control, /packaged&&\(!isNativeStrata\(config\)\|\|legacyProfile\?\.model===args\.model\)\)\{const engine=await control\.engine\(\)/, 'Loading Ling skips the Qwen engine unless it is the configured legacy profile');
+   assert.match(control, /isLing32\(config\)\?LING32_READY_S:(isQwen4\(config\)\?QWEN4_READY_S:)?300/, 'a tiered start waits up to the serve window');
+   assert.equal(LING32_READY_S, 1800);
+   assert.ok(LING32_DRAIN_S >= 60, 'stopping gives back about 77 GB of pinned memory: more than the 23 s the other models get');
+diff --git a/app/host/tests/live-ux-evaluation-fixes.test.mjs b/app/host/tests/live-ux-evaluation-fixes.test.mjs
+index f2622ae68..072bc473a 100644
+--- a/app/host/tests/live-ux-evaluation-fixes.test.mjs
++++ b/app/host/tests/live-ux-evaluation-fixes.test.mjs
+@@ -17,7 +17,6 @@ const entry = `
+   export { polishEnglishActivity } from './src/components/Deliverables';
+   export { activeStatusWords } from './src/lib/live-status';
+   export { lastReasoningLine } from './src/lib/reasoning';
+-  export { splitExpiredArchivedSessions, ARCHIVED_CHAT_RETENTION_MS } from './src/lib/store';
+   export { setTranslationLanguage } from './src/lib/i18n';
+ `;
+ const built = await build({
+@@ -33,7 +32,7 @@ const built = await build({
+ });
+ const tmp = mkdtempSync(join(tmpdir(), 'strata-live-ux-test-'));
+ writeFileSync(join(tmp, 'mod.mjs'), built.outputFiles[0].text);
+-const { compactDirLabel, polishEnglishActivity, activeStatusWords, lastReasoningLine, splitExpiredArchivedSessions, ARCHIVED_CHAT_RETENTION_MS, setTranslationLanguage } =
++const { compactDirLabel, polishEnglishActivity, activeStatusWords, lastReasoningLine, setTranslationLanguage } =
+   await import(pathToFileURL(join(tmp, 'mod.mjs')).href);
+ rmSync(tmp, { recursive: true, force: true });
+ 
+@@ -142,7 +141,7 @@ test('UI source contracts: deduplicated deliverables, sticky mode, protected mod
+   assert.match(liquidCss, /\.st-toasts \{\s*top: 72px;/);
+ });
+ 
+-test('Tasks Board and Schedule use info hover popovers without model banner, search includes archived chats, archived chats expire after 7 days, and Chat modes use unboxed duotone icons', () => {
++test('Tasks Board and Schedule use info hover popovers without model banner, search includes archived chats, and Chat modes use unboxed duotone icons', () => {
+   const tasksSrc = readFileSync(join(root, 'src/screens/Tasks.tsx'), 'utf8');
+   assert.doesNotMatch(tasksSrc, /Tasks run on a model loaded on this computer\. Load one in Models\./);
+   assert.match(tasksSrc, /function TasksInfoPopover\(/);
+@@ -156,17 +155,6 @@ test('Tasks Board and Schedule use info hover popovers without model banner, sea
+   assert.doesNotMatch(sidebarSrc, /Include archived chats/, 'Search modal includes archived chats by default without checkbox');
+   assert.match(sidebarSrc, /allMatching\.map\(/);
+ 
+-  const now = Date.parse('2026-12-10T12:00:00Z');
+-  const base = { title: 't', createdAt: '2026-11-01T00:00:00Z', updatedAt: '2026-11-01T00:00:00Z', messages: [], workspace: 'w', tokensIn: 0, tokensOut: 0 };
+-  const { kept, expired } = splitExpiredArchivedSessions([
+-    { ...base, id: 'active-old', archived: false },
+-    { ...base, id: 'archived-recent', archived: true, archivedAt: new Date(now - ARCHIVED_CHAT_RETENTION_MS + 60_000).toISOString() },
+-    { ...base, id: 'archived-expired', archived: true, archivedAt: new Date(now - ARCHIVED_CHAT_RETENTION_MS - 1_000).toISOString() },
+-    { ...base, id: 'archived-live', archived: true, archivedAt: new Date(now - ARCHIVED_CHAT_RETENTION_MS - 50_000).toISOString() },
+-  ], now, new Set(['archived-live']));
+-  assert.deepEqual(kept.map(s => s.id), ['active-old', 'archived-recent', 'archived-live']);
+-  assert.deepEqual(expired.map(s => s.id), ['archived-expired']);
+-
+   const duoSrc = readFileSync(join(root, 'src/components/ModeDuotoneIcon.tsx'), 'utf8');
+   assert.match(duoSrc, /mode-duo--chat/);
+   assert.match(duoSrc, /mode-duo--manual/);
+diff --git a/app/host/tests/markdown-fences.test.mjs b/app/host/tests/markdown-fences.test.mjs
+new file mode 100644
+index 000000000..832e75ec9
+--- /dev/null
++++ b/app/host/tests/markdown-fences.test.mjs
+@@ -0,0 +1,64 @@
++import assert from 'node:assert/strict';
++import test from 'node:test';
++import { resolve } from 'node:path';
++import { createRequire } from 'node:module';
++import { build } from 'esbuild';
++
++const root = resolve(import.meta.dirname, '..');
++const source = `
++  import React from 'react';
++  import { renderToStaticMarkup } from 'react-dom/server';
++  import { Markdown, splitMarkdownSegments } from './src/components/Markdown.tsx';
++  export { splitMarkdownSegments };
++  export { splitPreview } from './src/lib/preview-render.ts';
++  export const render = text => renderToStaticMarkup(React.createElement(Markdown, { text }));
++`;
++const bundle = await build({
++  stdin: { contents: source, resolveDir: root, loader: 'ts' },
++  bundle: true, write: false, platform: 'node', format: 'cjs', jsx: 'automatic', loader: { '.css': 'empty' },
++});
++const mod = { exports: {} };
++new Function('require', 'module', 'exports', bundle.outputFiles[0].text)(createRequire(import.meta.url), mod, mod.exports);
++const { render, splitMarkdownSegments, splitPreview } = mod.exports;
++
++const backticks = length => '`'.repeat(length);
++const triple = backticks(3);
++const four = backticks(4);
++
++test('a same-line triple-backtick span leaves the following answer as prose', () => {
++  const html = render(['Before.', '', triple + 'text' + triple, '', 'AFTER-1234'].join('\n'));
++  assert.doesNotMatch(html, /class="st-code"/);
++  assert.match(html, /<p><code class="md-code">text<\/code><\/p><p>AFTER-1234<\/p>/);
++});
++
++test('a shorter or annotated delimiter does not close a longer block', () => {
++  const html = render([four, triple, 'inside', triple, four + ' still inside', four, 'AFTER-1234'].join('\n'));
++  assert.equal((html.match(/class="st-code"/g) ?? []).length, 1);
++  assert.match(html, /<pre[\s\S]*inside[\s\S]*still inside[\s\S]*<\/pre><\/div><p>AFTER-1234<\/p>/);
++});
++
++test('a longer tilde fence closes a tilde block while a backtick fence stays in its body', () => {
++  const html = render(['~~~text', triple, 'inside', '~~~~  ', 'AFTER-1234'].join('\r\n'));
++  assert.equal((html.match(/class="st-code"/g) ?? []).length, 1);
++  assert.match(html, /<pre[\s\S]*inside[\s\S]*<\/pre><\/div><p>AFTER-1234<\/p>/);
++});
++
++const splitters = {
++  streaming: splitMarkdownSegments,
++  preview: text => splitPreview(text, 100).map(s => s.text),
++};
++for (const [name, split] of Object.entries(splitters)) {
++  test(`the ${name} split keeps the whole fence together`, () => {
++    const padding = Array.from({ length: 10 }, (_, i) => 'lead ' + i).join('\n');
++    const inside = [
++      four + 'text', 'begin specimen', triple, 'long body ' + 'x'.repeat(650),
++      '', 'middle specimen', triple, 'end specimen', four,
++    ].join('\n');
++    const input = [padding, inside, '', 'outside specimen'].join('\n');
++    const pieces = split(input);
++    assert.ok(pieces.length >= 2);
++    const piece = pieces.find(part => part.includes('begin specimen'));
++    assert.ok(piece?.includes(inside));
++    assert.ok(!piece.includes('outside specimen'));
++  });
++}
+diff --git a/app/host/tests/media-gateway.test.mjs b/app/host/tests/media-gateway.test.mjs
+new file mode 100644
+index 000000000..2067d716b
+--- /dev/null
++++ b/app/host/tests/media-gateway.test.mjs
+@@ -0,0 +1,37 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { generateGatewaySound, mediaGatewayOrigin, readMediaCapabilities } from '../server/media-gateway.mjs';
++
++const local = 'http://10.1.2.3:5003';
++
++test('media detection only reads capabilities from the selected private origin', async () => {
++  for (const url of ['http://example.test', 'http://127.0.0.1', 'http://10.1.2.3:5003/?r=x', 'http://x:y@10.1.2.3:5003', `${local}/v1/media/generations`]) assert.throws(() => mediaGatewayOrigin(url));
++  const seen = [];
++  const result = await readMediaCapabilities(`${local}/media`, async (url, options) => {
++    seen.push(url);
++    assert.ok(url.startsWith(`${local}/v1/`));
++    assert.equal(options.redirect, 'error');
++    assert.equal(options.method, undefined);
++    assert.equal(options.body, undefined);
++    if (url.includes('/media/')) return Response.json({ gui: '/media' });
++    if (url.includes('/audio/')) return Response.json({ tts: true, stt: true, sfx: true, sfx_endpoint: '/v1/audio/sfx' });
++    return new Response(null, { status: 503 });
++  });
++  assert.equal(seen.length, 5);
++  assert.equal(result.studio, `${local}/media`);
++  assert.deepEqual(result.capabilities, { images: null, redraw: null, upscale: null, videos: null, music: null, speech: true, transcription: true, soundEffects: true });
++});
++
++test('sound generation requires explicit valid input and accepts only audio', async () => {
++  const unexpected = () => { throw new Error('network must not be called'); };
++  await assert.rejects(generateGatewaySound(local, { prompt: ' x ', duration: 100 }, { fetcher: unexpected }), /duration/);
++  await assert.rejects(generateGatewaySound(local, { prompt: 'wind', duration: 5 }, { fetcher: async () => Response.json({ irrelevant: 1 }) }), /audio/);
++  const result = await generateGatewaySound(local, { prompt: 'wind', duration: 5, secret: 'not forwarded' }, { fetcher: async (url, options) => {
++    assert.equal(url, `${local}/v1/audio/sfx`);
++    assert.equal(options.redirect, 'error');
++    assert.deepEqual(JSON.parse(options.body), { prompt: 'wind', duration: 5, response_format: 'wav' });
++    return new Response(Buffer.from('audio'), { headers: { 'Content-Type': 'audio/wav' } });
++  } });
++  assert.equal(result.type, 'audio/wav');
++  assert.equal(result.audio.toString(), 'audio');
++});
+diff --git a/app/host/tests/model-providers.test.mjs b/app/host/tests/model-providers.test.mjs
+index eee2bc303..0f2c04047 100644
+--- a/app/host/tests/model-providers.test.mjs
++++ b/app/host/tests/model-providers.test.mjs
+@@ -83,6 +83,7 @@ test('every API key preset discovers and streams with its configured protocol',
+   assert.equal(new Set(PROVIDER_CATALOG.map(p => p.id)).size, PROVIDER_CATALOG.length);
+   for (const preset of PROVIDER_CATALOG) {
+     if (preset.baseUrl) assert.equal(normalizeBaseUrl(preset.baseUrl), preset.baseUrl);
++    if (preset.keyOptional) continue; // Anonymous providers are tested separately.
+     const draft = { kind: 'provider', provider: preset.id, baseUrl: mock.baseUrl, apiKey: 'test-key', models: [{ id: 'mock-chat' }] };
+     assert.ok((await service.discover(draft)).models.length > 0, preset.name);
+     const connection = service.save(draft).connections.at(-1);
+diff --git a/app/host/tests/native-gateway.test.mjs b/app/host/tests/native-gateway.test.mjs
+index 9fdae6381..b555cc0b5 100644
+--- a/app/host/tests/native-gateway.test.mjs
++++ b/app/host/tests/native-gateway.test.mjs
+@@ -1,7 +1,23 @@
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+ import http from 'node:http';
+-import {nativeGateway} from '../server/native-gateway.mjs';
++import {documentPrefix, nativeGateway} from '../server/native-gateway.mjs';
++test('document checkpoints follow Unicode character boundaries and explicit cache choices', () => {
++  const document = '📌'.repeat(8200) + '\n';
++  const message = {role:'user', content:document + 'Какой итог?\n'};
++  const body = {messages:[message]};
++  assert.deepEqual(documentPrefix(body), {message:0, chars:8201});
++  const pair = {messages:[{role:'system',content:'Ответь числом'}, message]};
++  assert.deepEqual(documentPrefix(pair), {message:1, chars:8201});
++  assert.equal(documentPrefix({...pair, strata_checkpoint:false}), undefined);
++  assert.equal(documentPrefix({...pair, tools:[]}), undefined);
++  assert.equal(documentPrefix({messages:[...pair.messages, message]}), undefined);
++  for (const override of [{strata_checkpoint:false}, {strata_prefix:{tokens:42}}, {tools:[]},
++    {messages:[message,message]}, {messages:[{...message,content:'short\nquestion'}]},
++    {messages:[{...message,content:[{type:'image_url'}]}]}]) {
++    assert.equal(documentPrefix({...body, ...override}), undefined);
++  }
++});
+ const listen=server=>new Promise(r=>server.listen(0,'127.0.0.1',()=>r(server.address().port)));
+ const close=server=>new Promise(r=>{server.closeAllConnections();server.close(r);});
+ test('native gateway preserves all three protocols and routes exact IDs, usage, errors and cancellation',{timeout:10000},async()=>{
+diff --git a/app/host/tests/native-run-settings.test.mjs b/app/host/tests/native-run-settings.test.mjs
+new file mode 100644
+index 000000000..87e436118
+--- /dev/null
++++ b/app/host/tests/native-run-settings.test.mjs
+@@ -0,0 +1,17 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { catalogIdForLocal, nativeRunSettings } from '../server/native-run-settings.mjs';
++
++test('reports only the reviewed run settings and honors user argument overrides', () => {
++  const cfg = { args: ['--max-context','131072','--kv','int8'], user_args: ['--max-context','262144','--kv','q4_0'], vision: { gpu: false, threads: 16 }, api_key: 'secret' };
++  const actual = nativeRunSettings(cfg);
++  assert.deepEqual(actual, { context: 262144, kv: 'q4_0', vision: 'cpu', visionThreads: 16 });
++  assert.doesNotMatch(JSON.stringify(actual), /secret/);
++  assert.deepEqual(nativeRunSettings({ args: [] }), { context: null, kv: null, vision: 'off', visionThreads: null });
++});
++
++test('the local Swift profile maps to the catalog template without changing its model identity', () => {
++  assert.equal(catalogIdForLocal('swift-1.5-iq3-s', { model: 'swift-1.5-iq3-s' }), 'swift-iq3_s');
++  assert.equal(catalogIdForLocal('swift-1.5-iq3-s', null), undefined);
++  assert.equal(catalogIdForLocal('another', { model: 'swift-1.5-iq3-s' }), undefined);
++});
+diff --git a/app/host/tests/packaged-control.test.mjs b/app/host/tests/packaged-control.test.mjs
+index 55aec48f9..bf8f3cc15 100644
+--- a/app/host/tests/packaged-control.test.mjs
++++ b/app/host/tests/packaged-control.test.mjs
+@@ -90,10 +90,12 @@ test('runCli passes the arguments untouched (no shell) and reads JSON', async ()
+ 
+ // ---------------------------------------------------------------------------------- native-control in packaged mode
+ 
+-function packagedFixture({ engineUsable = true, updater = null, repair = false, ids = ['iq2_xs', 'iq3_s'], controlVersion = '0.1.45', extraSizes = [], cliStartWait = 'old', installPoll = null, rpcHook = null } = {}) {
++function packagedFixture({ engineUsable = true, updater = null, repair = false, ids = ['iq2_xs', 'iq3_s'], controlVersion = '0.1.45', extraSizes = [], cliStartWait = 'old', installPoll = null, rpcHook = null, createPortServer } = {}) {
+   const root = mkdtempSync(join(tmpdir(), 'strata-packaged-test-'));
+   const install = join(root, 'install'), data = join(root, 'data');
+   mkdirSync(install, { recursive: true });
++  mkdirSync(join(root, 'engine'));
++  writeFileSync(join(root, 'engine', 'engine-component.json'), JSON.stringify({ entrypoint: 'strata.exe', files: ['strata.exe','strata_kq.dll','strata-vision.exe'].map(path => ({ path, sha256: 'a'.repeat(64) })) }));
+   /* The Control this app found, as it is on disk. The app reads the start-wait ceiling out of these files instead of trusting
+      the version, because a start wait is checked three times before the engine is reached and a released Control has those
+      three ceilings disagreeing:
+@@ -122,6 +124,8 @@ function packagedFixture({ engineUsable = true, updater = null, repair = false,
+   const spawned = [];
+   const rpc = [];
+   let startFailure = null, startFailureLeft = Infinity;
++  let gate = null;
++  const hold = async step => { if (gate?.step === step) { gate.reached(); await gate.wait; } };
+   let statusAnswer = { state: 'ready' }, metricsDown = false, healthDown = false;
+   const control = {
+     control: { dir: join(root, 'control'), python: join(root, 'control', 'python', 'python.exe') }, version: controlVersion,
+@@ -129,13 +133,13 @@ function packagedFixture({ engineUsable = true, updater = null, repair = false,
+     async engine() {
+       calls.push(['engine']);
+       return engineUsable
+-        ? { usable: true, backend: 'cuda', components_dir: 'E:\\c', engine: { version: '0.1.45', platform: 'windows-x86_64', backend: 'cuda', exe: 'E:\\engine\\strata.exe', root: 'E:\\engine' } }
++        ? { usable: true, backend: 'cuda', components_dir: 'E:\\c', engine: { version: '0.1.45', platform: 'windows-x86_64', backend: 'cuda', exe: join(root, 'engine', 'strata.exe'), root: join(root, 'engine') } }
+         : { usable: false, notice: 'No engine for this PC was found in E:\\c: the component folder holds no engine package. The app never downloads an engine while it starts or serves.', backend: 'cuda', engine: null, components_dir: 'E:\\c' };
+     },
+     async importPlan(path) { calls.push(['importPlan', path]); return { file_set_status: 'plausible', candidate_selection: { family: 'qwen', model: 'IQ3_S' }, file_count: 2, total_bytes: 1e9, issues: [] }; },
+-    async saveProfile(name, path) { calls.push(['saveProfile', name, basename(path)]); saved.push(JSON.parse(readFileSync(path, 'utf8'))); return {}; },
+-    async start(name, options) { calls.push(['start', name, options?.waitSeconds]); if (startFailure && startFailureLeft-- > 0) { const e = new Error(startFailure.message); e.output = startFailure.output; throw e; } return { ok: true, state: 'ready' }; },
+-    async stop(name) { calls.push(['stop', name]); return { ok: true, state: 'stopped' }; },
++    async saveProfile(name, path) { calls.push(['saveProfile', name, basename(path)]); saved.push(JSON.parse(readFileSync(path, 'utf8'))); await hold('save'); return {}; },
++    async start(name, options) { calls.push(['start', name, options?.waitSeconds, ...(options?.drainSeconds ? [options] : [])]); await hold('start'); if (startFailure && startFailureLeft-- > 0) { const e = new Error(startFailure.message); e.output = startFailure.output; throw e; } return { ok: true, state: 'ready' }; },
++    async stop(name, options) { calls.push(['stop', name, ...(options ? [options] : [])]); return { ok: true, state: 'stopped' }; },
+     async killChildren() { calls.push(['killChildren']); return 0; },
+     async status(name) { calls.push(['status', name]); return typeof statusAnswer === 'function' ? statusAnswer(name) : statusAnswer; },
+     ...(repair ? { async repairAccess() { calls.push(['repairAccess']); return { ok: true }; } } : {}),
+@@ -184,12 +188,167 @@ function packagedFixture({ engineUsable = true, updater = null, repair = false,
+     } };
+     return child;
+   };
+-  const native = createNativeControl({ control, directory: data, spawnProcess, fetcher, requests: () => requests });
++  const makeNative = () => createNativeControl({ control, directory: data, spawnProcess, fetcher, ...(createPortServer ? { createPortServer } : {}), requests: () => requests });
++  const native = makeNative();
+   const others = () => spawned.filter(s => !String(s.args[0]).endsWith('strata_mcp.py'));
+-  return { native, calls, saved, tunedConfigs, spawned, others, rpc, setStatus: v => { statusAnswer = v; }, setMetricsDown: v => { metricsDown = v; }, setHealthDown: v => { healthDown = v; }, failStart: (v, times = Infinity) => { startFailure = v; startFailureLeft = times; }, catalog, hardware, install, root, cleanup: () => { if (earlierInstallEnv === undefined) delete process.env.STRATA_INSTALL_DIR; else process.env.STRATA_INSTALL_DIR = earlierInstallEnv; rmSync(root, { recursive: true, force: true }); } };
++  return { native, makeNative, calls, saved, tunedConfigs, spawned, others, rpc, block(step) { let reached, release; const waiting = new Promise(resolve => { reached=resolve; }); const wait = new Promise(resolve => { release=resolve; }); gate={ step, reached, wait }; return { waiting, release }; }, setStatus: v => { statusAnswer = v; }, setMetricsDown: v => { metricsDown = v; }, setHealthDown: v => { healthDown = v; }, failStart: (v, times = Infinity) => { startFailure = v; startFailureLeft = times; }, catalog, hardware, install, root, cleanup: () => { if (earlierInstallEnv === undefined) delete process.env.STRATA_INSTALL_DIR; else process.env.STRATA_INSTALL_DIR = earlierInstallEnv; rmSync(root, { recursive: true, force: true }); } };
+ }
+ const finish = async (native, id) => { for (let i = 0; i < 400; i++) { const job = native.state().jobs.find(j => j.id === id); if (job.state !== 'running') return job; await new Promise(r => setTimeout(r, 10)); } throw new Error('job did not finish'); };
+ 
++test('the opted-in profile saves settings and reloads them after a new host without changing its local API', async () => {
++  const prevModel = process.env.STRATA_DESKTOP_AUTOSTART_MODEL, prevPort = process.env.STRATA_DESKTOP_AUTOSTART_PORT;
++  process.env.STRATA_DESKTOP_AUTOSTART_MODEL = 'iq2_xs'; process.env.STRATA_DESKTOP_AUTOSTART_PORT = '8093';
++  const createPortServer = () => { const s = new EventEmitter(); s.listen = (_port, _host, done) => queueMicrotask(done); s.close = done => done(); return s; };
++  const f = packagedFixture({ createPortServer }); let next;
++  try {
++    const dirs = [join(f.root, 'cuda'), join(f.root, 'vision')], path = join(f.install, 'strata-iq2_xs.json');
++    const cfg = JSON.parse(readFileSync(path, 'utf8')); Object.assign(cfg, { host: '127.0.0.1', port: 8093, api_key: 'none', lib_dirs: dirs });
++    writeFileSync(path, JSON.stringify(cfg));
++    const proof = { directories: dirs, components: new Map(['strata.exe','strata_kq.dll','strata-vision.exe'].map(name => [name, 'a'.repeat(64)])) };
++    await f.native.refresh(true); f.native.enableLegacyAutostart(proof);
++    const first = await finish(f.native, f.native.operation('load', { model: 'iq2_xs', port: 8093, retrySafer: false }).id);
++    assert.equal(first.state, 'done', first.error);
++    assert.equal(f.saved.at(-1).port, 8093); assert.equal(f.saved.at(-1).api_key, 'none');
++    assert.equal(f.calls.filter(c => c[0] === 'start').at(-1)[3].drainSeconds, 300);
++    f.native.save('iq2_xs', { values: { sampling: { top_k: 25 } } });
++    await f.native.close();
++    assert.equal(f.calls.filter(c => c[0] === 'stop').at(-1)[2].waitSeconds, 330);
++    next = f.makeNative(); await next.refresh(true); next.enableLegacyAutostart(proof);
++    const restarted = await finish(next, next.operation('load', { model: 'iq2_xs', port: 8093, retrySafer: false }).id);
++    assert.equal(restarted.state, 'done', restarted.error);
++    assert.equal(f.saved.at(-1).sampling.top_k, 25); assert.equal(f.saved.at(-1).port, 8093); assert.equal(f.saved.at(-1).api_key, 'none');
++  } finally {
++    await next?.close(); await f.native.close(); f.cleanup();
++    if (prevModel === undefined) delete process.env.STRATA_DESKTOP_AUTOSTART_MODEL; else process.env.STRATA_DESKTOP_AUTOSTART_MODEL = prevModel;
++    if (prevPort === undefined) delete process.env.STRATA_DESKTOP_AUTOSTART_PORT; else process.env.STRATA_DESKTOP_AUTOSTART_PORT = prevPort;
++  }
++});
++
++test('the running local Swift profile reports its own ID, KV and CPU vision settings', async () => {
++  const prevModel = process.env.STRATA_DESKTOP_AUTOSTART_MODEL, prevPort = process.env.STRATA_DESKTOP_AUTOSTART_PORT;
++  process.env.STRATA_DESKTOP_AUTOSTART_MODEL = 'swift-1.5-iq3-s'; process.env.STRATA_DESKTOP_AUTOSTART_PORT = '8093';
++  const createPortServer = () => { const s = new EventEmitter(); s.listen = (_port, _host, done) => queueMicrotask(done); s.close = done => done(); return s; };
++  const f = packagedFixture({ createPortServer, ids: ['swift-1.5-iq3-s'] });
++  try {
++    const dirs = [join(f.root, 'cuda'), join(f.root, 'vision')], path = join(f.install, 'strata-swift-1.5-iq3-s.json'), vision = join(f.root, 'engine', 'strata-vision.exe');
++    writeFileSync(vision, 'fixture');
++    const args = ['--max-context','262144','--kv','q4_0','--prefill','1536','--pool-workers','14','--vram-reserve-mib','210'];
++    const cfg = JSON.parse(readFileSync(path, 'utf8')); Object.assign(cfg, { host: '127.0.0.1', port: 8093, api_key: 'none', lib_dirs: dirs, args, user_args: args, vision: { gpu: false, threads: 16, max_tokens: 300, exe: vision } });
++    writeFileSync(path, JSON.stringify(cfg)); await f.native.refresh(true);
++    const model = f.native.state().installed.models[0];
++    assert.equal(model.model, 'swift-1.5-iq3-s'); assert.equal(model.catalogId, 'swift-iq3_s'); assert.equal(model.kv, 'q4_0'); assert.equal(model.visionDevice, 'cpu');
++    const values = f.native.settings(model.model).values;
++    assert.deepEqual([values.context_tokens, values.kv_format, values.prefill_chunk, values.pool_workers, values.vram_reserve_mib, values.vision_device, values.vision_threads, values.vision_tokens], [262144, 'q4_0', '1536', 14, 210, 'cpu', 16, 300]);
++    const rawArgs = values.args.map((value, index) => values.args[index - 1] === '--prefill' ? '1024' : value);
++    const saved = f.native.save(model.model, { values: { args: rawArgs, pool_workers: 12, vision_threads: 15 } }).values;
++    assert.deepEqual([saved.prefill_chunk, saved.pool_workers, saved.vision_threads, saved.vram_reserve_mib], ['1024', 12, 15, 210]);
++    f.native.enableLegacyAutostart({ directories: dirs, components: new Map(['strata.exe','strata_kq.dll','strata-vision.exe'].map(name => [name, 'a'.repeat(64)])) });
++    const job = await finish(f.native, f.native.operation('load', { model: model.model, port: 8093 }).id);
++    assert.equal(job.state, 'done', job.error);
++    assert.deepEqual(f.native.resolveInstance(model.model).runSettings, { context: 262144, kv: 'q4_0', vision: 'cpu', visionThreads: 15 });
++    assert.equal(f.saved.at(-1).args[f.saved.at(-1).args.indexOf('--prefill') + 1], '1024');
++    assert.equal(f.saved.at(-1).args[f.saved.at(-1).args.indexOf('--pool-workers') + 1], '12');
++  } finally {
++    await f.native.close(); f.cleanup();
++    if (prevModel === undefined) delete process.env.STRATA_DESKTOP_AUTOSTART_MODEL; else process.env.STRATA_DESKTOP_AUTOSTART_MODEL = prevModel;
++    if (prevPort === undefined) delete process.env.STRATA_DESKTOP_AUTOSTART_PORT; else process.env.STRATA_DESKTOP_AUTOSTART_PORT = prevPort;
++  }
++});
++
++test('the no-repair-access flag preserves ACLs after a failed start', async () => {
++  const prior = process.env.STRATA_NO_REPAIR_ACCESS; process.env.STRATA_NO_REPAIR_ACCESS = '1';
++  const f = packagedFixture({ repair: true });
++  try {
++    await f.native.refresh(true); f.failStart({ message: 'PermissionError' });
++    const job = await finish(f.native, f.native.operation('load', { model: 'iq2_xs' }).id);
++    assert.equal(job.state, 'error'); assert.match(job.error, /PermissionError/);
++    assert.equal(f.calls.filter(c => c[0] === 'repairAccess').length, 0);
++    assert.equal(f.calls.filter(c => c[0] === 'start').length, 1);
++  } finally {
++    await f.native.close(); f.cleanup();
++    if (prior === undefined) delete process.env.STRATA_NO_REPAIR_ACCESS; else process.env.STRATA_NO_REPAIR_ACCESS = prior;
++  }
++});
++
++test('the opted-in exact profile does not retry with smaller memory settings', async () => {
++  const prevModel = process.env.STRATA_DESKTOP_AUTOSTART_MODEL, prevPort = process.env.STRATA_DESKTOP_AUTOSTART_PORT;
++  process.env.STRATA_DESKTOP_AUTOSTART_MODEL = 'iq2_xs'; process.env.STRATA_DESKTOP_AUTOSTART_PORT = '8093';
++  const createPortServer = () => { const s = new EventEmitter(); s.listen = (_port, _host, done) => queueMicrotask(done); s.close = done => done(); return s; };
++  const f = packagedFixture({ createPortServer });
++  try {
++    const dirs = [join(f.root, 'cuda'), join(f.root, 'vision')], path = join(f.install, 'strata-iq2_xs.json');
++    const cfg = JSON.parse(readFileSync(path, 'utf8')); Object.assign(cfg, { host: '127.0.0.1', port: 8093, api_key: 'none', lib_dirs: dirs });
++    writeFileSync(path, JSON.stringify(cfg)); await f.native.refresh(true); f.native.enableLegacyAutostart({ directories: dirs, components: new Map(['strata.exe','strata_kq.dll','strata-vision.exe'].map(name => [name, 'a'.repeat(64)])) });
++    f.failStart({ message: 'server_exited: out of memory' });
++    const job = await finish(f.native, f.native.operation('load', { model: 'iq2_xs', port: 8093, retrySafer: false }).id);
++    assert.equal(job.state, 'error'); assert.equal(f.calls.filter(c => c[0] === 'start').length, 1);
++  } finally {
++    await f.native.close(); f.cleanup();
++    if (prevModel === undefined) delete process.env.STRATA_DESKTOP_AUTOSTART_MODEL; else process.env.STRATA_DESKTOP_AUTOSTART_MODEL = prevModel;
++    if (prevPort === undefined) delete process.env.STRATA_DESKTOP_AUTOSTART_PORT; else process.env.STRATA_DESKTOP_AUTOSTART_PORT = prevPort;
++  }
++});
++
++test('the opted-in desktop refuses replacing its verified engine', async () => {
++  const prevModel = process.env.STRATA_DESKTOP_AUTOSTART_MODEL, prevPort = process.env.STRATA_DESKTOP_AUTOSTART_PORT;
++  process.env.STRATA_DESKTOP_AUTOSTART_MODEL = 'iq2_xs'; process.env.STRATA_DESKTOP_AUTOSTART_PORT = '8093';
++  const f = packagedFixture();
++  try {
++    await f.native.refresh(true);
++    for (const kind of ['update-engine', 'update-strata', 'rollback', 'install-engine-file']) {
++      assert.throws(() => f.native.operation(kind, {}), /benchmark-verified engine/);
++    }
++    assert.equal(f.calls.filter(c => ['update', 'rollback', 'installEngineFile'].includes(c[0])).length, 0);
++  } finally {
++    await f.native.close(); f.cleanup();
++    if (prevModel === undefined) delete process.env.STRATA_DESKTOP_AUTOSTART_MODEL; else process.env.STRATA_DESKTOP_AUTOSTART_MODEL = prevModel;
++    if (prevPort === undefined) delete process.env.STRATA_DESKTOP_AUTOSTART_PORT; else process.env.STRATA_DESKTOP_AUTOSTART_PORT = prevPort;
++  }
++});
++
++test('an absent verified engine is not automatically downloaded during model install', async () => {
++  const prevModel = process.env.STRATA_DESKTOP_AUTOSTART_MODEL, prevPort = process.env.STRATA_DESKTOP_AUTOSTART_PORT;
++  process.env.STRATA_DESKTOP_AUTOSTART_MODEL = 'iq2_xs'; process.env.STRATA_DESKTOP_AUTOSTART_PORT = '8093';
++  const f = packagedFixture({ engineUsable: false, updater: { update: () => { throw new Error('must not acquire'); } } });
++  try {
++    await f.native.refresh(true);
++    const job = await finish(f.native, f.native.operation('install', { family: 'qwen', model: 'Q2_0' }).id);
++    assert.equal(job.state, 'error'); assert.match(job.error, /benchmark-verified engine is missing/);
++    assert.equal(f.calls.filter(c => c[0] === 'update').length, 0);
++  } finally {
++    await f.native.close(); f.cleanup();
++    if (prevModel === undefined) delete process.env.STRATA_DESKTOP_AUTOSTART_MODEL; else process.env.STRATA_DESKTOP_AUTOSTART_MODEL = prevModel;
++    if (prevPort === undefined) delete process.env.STRATA_DESKTOP_AUTOSTART_PORT; else process.env.STRATA_DESKTOP_AUTOSTART_PORT = prevPort;
++  }
++});
++
++test('closing waits for an in-flight profile save or start before returning ownership', async () => {
++  const prevModel = process.env.STRATA_DESKTOP_AUTOSTART_MODEL, prevPort = process.env.STRATA_DESKTOP_AUTOSTART_PORT;
++  process.env.STRATA_DESKTOP_AUTOSTART_MODEL = 'iq2_xs'; process.env.STRATA_DESKTOP_AUTOSTART_PORT = '8093';
++  const createPortServer = () => { const s = new EventEmitter(); s.listen = (_port, _host, done) => queueMicrotask(done); s.close = done => done(); return s; };
++  try {
++    for (const step of ['save','start']) {
++      const f = packagedFixture({ createPortServer });
++      let blocked;
++      try {
++        const dirs = [join(f.root, 'cuda'), join(f.root, 'vision')], path = join(f.install, 'strata-iq2_xs.json');
++        const cfg = JSON.parse(readFileSync(path, 'utf8')); Object.assign(cfg, { host: '127.0.0.1', port: 8093, api_key: 'none', lib_dirs: dirs });
++        writeFileSync(path, JSON.stringify(cfg)); await f.native.refresh(true);
++        f.native.enableLegacyAutostart({ directories: dirs, components: new Map(['strata.exe','strata_kq.dll','strata-vision.exe'].map(name => [name, 'a'.repeat(64)])) });
++        blocked = f.block(step); f.native.operation('load', { model: 'iq2_xs', port: 8093 }); await blocked.waiting;
++        let closed = false; const close = f.native.close().then(() => { closed = true; });
++        await new Promise(resolve => setTimeout(resolve, 20)); assert.equal(closed, false, 'shutdown cannot return ownership while a start step is pending');
++        blocked.release(); await close;
++        assert.equal(f.calls.filter(c => c[0] === 'start').length, step === 'save' ? 0 : 1);
++        assert.equal(f.calls.filter(([call]) => call !== 'killChildren').at(-1)[0], 'stop', 'the owned profile is stopped before close returns');
++      } finally { blocked?.release(); await f.native.close(); f.cleanup(); }
++    }
++  } finally {
++    if (prevModel === undefined) delete process.env.STRATA_DESKTOP_AUTOSTART_MODEL; else process.env.STRATA_DESKTOP_AUTOSTART_MODEL = prevModel;
++    if (prevPort === undefined) delete process.env.STRATA_DESKTOP_AUTOSTART_PORT; else process.env.STRATA_DESKTOP_AUTOSTART_PORT = prevPort;
++  }
++});
++
+ test('packaged: models come from Control, no python, git or engine process is started by the host', async () => {
+   const f = packagedFixture();
+   try {
+diff --git a/app/host/tests/plain-errors.test.mjs b/app/host/tests/plain-errors.test.mjs
+index 7349ef37d..dd5cc8681 100644
+--- a/app/host/tests/plain-errors.test.mjs
++++ b/app/host/tests/plain-errors.test.mjs
+@@ -32,6 +32,7 @@ const cases = [
+   ['Loading took more than five minutes. Check the engine log and free memory.', 'slow-load', /taking too long/],
+   ['No engine for this PC was found in C:/x/components: the component folder holds no engine package. The app never downloads an engine while it starts or serves.', 'engine-missing', /engine for this computer isn’t installed yet/],
+   ['cannot reach huggingface.co (<urlopen error [Errno 11001] getaddrinfo failed>)', 'network', /couldn’t reach the internet/],
++  ['Failed to fetch', 'host-offline', /Engine host unreachable/],
+   ['sha256 mismatch for Qwen3.8-Flash-Next-00001-of-00002.gguf', 'integrity', /safety check/],
+   ['The agent component (DeepSeek Harness) is not installed.', 'assistant-missing', /coding assistant isn’t installed/],
+   ['component-missing', 'assistant-missing', /coding assistant/],
+diff --git a/app/host/tests/remote-child-resume.test.mjs b/app/host/tests/remote-child-resume.test.mjs
+new file mode 100644
+index 000000000..c6c593d28
+--- /dev/null
++++ b/app/host/tests/remote-child-resume.test.mjs
+@@ -0,0 +1,64 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
++import { tmpdir } from 'node:os';
++import { join, resolve } from 'node:path';
++import { pathToFileURL } from 'node:url';
++import { startScriptedWorker } from './helpers/scripted-worker.mjs';
++import { createAgentBridge } from '../server/agent/agent-bridge.mjs';
++import { resolveHarness } from '../server/agent/harness-runtime.mjs';
++
++test('a persisted cloud child cannot resume, but its local sibling can', { skip: !resolveHarness({ env: process.env }).ok }, async t => {
++  const directory = mkdtempSync(join(tmpdir(), 'strata-child-resume-'));
++  const workspace = join(directory, 'workspace'); mkdirSync(workspace);
++  // Make an isolated copy representing an older profile that permitted cloud helpers.
++  const legacy = join(directory, 'legacy');
++  cpSync(resolve('server'), legacy, { recursive: true });
++  const profilePath = join(legacy, 'agent', 'profile.mjs');
++  let profile = readFileSync(profilePath, 'utf8').replace(/\r\n/g, '\n');
++  const add = '    privateSubagentProviders.add(route);\n';
++  const localOnly = "routes.filter(r => r.kind === 'local').map(r => ({ provider: r.route, model: r.modelId, name: r.name, connection: r.connectionName, local: true }))";
++  assert.ok(profile.includes(add) && profile.includes(localOnly));
++  profile = profile.replace(add, '').replace(localOnly, "routes.map(r => ({ provider: r.route, model: r.modelId, name: r.name, connection: r.connectionName, local: r.kind === 'local' }))");
++  writeFileSync(profilePath, profile);
++  const { createAgentBridge: legacyBridge } = await import(pathToFileURL(join(legacy, 'agent', 'agent-bridge.mjs')).href);
++  const local = await startScriptedWorker();
++  const remote = await startScriptedWorker({ model: 'cloud-test' });
++  const options = { dataDir: directory, env: process.env, startTimeoutMs: 90_000, localInstances: () => [{ id: 'local', label: 'Local', baseUrl: local.url, modelId: 'scripted-model', context: 32768, slots: 2 }], connections: () => [{ id: 'cloud', name: 'Cloud', baseUrl: remote.url, protocol: 'openai-chat', apiKey: 'test-key', models: [{ id: 'cloud-test', name: 'Cloud model', contextMax: 32768 }] }] };
++  let first = legacyBridge(options), second;
++  t.after(async () => { await first?.close(); await second?.close(); await local.close(); await remote.close(); try { rmSync(directory, { recursive: true, force: true, maxRetries: 3 }); } catch { /* Harness may retain temporary ACLs */ } });
++  async function spawnChild(model, label) {
++    const frames = [];
++    const args = { description: label, prompt: 'SCRIPT:echo seed', model };
++    await first.runTurn({ chatId: 'persisted', message: `SCRIPT:call subagent ${JSON.stringify(args)}`, workspacePath: workspace, mode: 'bypass', onFrame: f => frames.push(f) });
++    const child = frames.find(frame => frame.type === 'agent' && frame.agent.name === label)?.agent.id;
++    assert.ok(child, `persisted ${label} child must have an id`);
++    return child;
++  }
++  const cloudChild = await spawnChild('Cloud model', 'Cloud child');
++  const localChild = await spawnChild('Local', 'Local child');
++  assert.ok(remote.requests.some(request => request.directive === 'echo'));
++  await first.close(); first = null;
++  const remoteBefore = remote.requests.length;
++  second = createAgentBridge(options);
++  await second.runTurn({ chatId: 'persisted', message: 'SCRIPT:echo resumed parent', workspacePath: workspace, mode: 'bypass', onFrame() {} });
++  await assert.rejects(second.messageHelper({ chatId: 'persisted', helperId: cloudChild, text: 'SCRIPT:echo private' }));
++  assert.equal(remote.requests.length, remoteBefore, 'the cloud child was not resumed');
++  const localBefore = local.requests.length;
++  const receipt = await second.messageHelper({ chatId: 'persisted', helperId: localChild, text: 'SCRIPT:echo local resumed' });
++  assert.equal(receipt.ok, true);
++  for (let i = 0; i < 80 && local.requests.length === localBefore; i++) await new Promise(resolve => setTimeout(resolve, 100));
++  assert.ok(local.requests.length > localBefore, 'the persisted local sibling received the message');
++  assert.equal(remote.requests.length, remoteBefore);
++  const callMessage = async (child, message) => {
++    const args = { agent_id: child, message };
++    await second.runTurn({ chatId: 'persisted', message: `SCRIPT:call send_message ${JSON.stringify(args)}`, workspacePath: workspace, mode: 'bypass', onFrame() {} });
++  };
++  await callMessage(cloudChild, 'SCRIPT:echo private again');
++  assert.equal(remote.requests.length, remoteBefore, 'model-facing send_message did not resume the cloud child');
++  const echoBefore = local.requests.filter(request => request.directive === 'echo').length;
++  await callMessage(localChild, 'SCRIPT:echo local again');
++  for (let i = 0; i < 80 && local.requests.filter(request => request.directive === 'echo').length === echoBefore; i++) await new Promise(resolve => setTimeout(resolve, 100));
++  assert.ok(local.requests.filter(request => request.directive === 'echo').length > echoBefore, 'model-facing send_message reached the local sibling');
++  assert.equal(remote.requests.length, remoteBefore);
++});
+diff --git a/app/host/tests/windows-folder-picker.test.mjs b/app/host/tests/windows-folder-picker.test.mjs
+new file mode 100644
+index 000000000..3794d987a
+--- /dev/null
++++ b/app/host/tests/windows-folder-picker.test.mjs
+@@ -0,0 +1,125 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { readFile } from 'node:fs/promises';
++import { build, transform } from 'esbuild';
++import { fileURLToPath } from 'node:url';
++import { createServer } from 'node:http';
++import { chooseFolder } from '../server/folder-dialog.mjs';
++
++const env = { STRATA_SHELL_BRIDGE: 'http://127.0.0.1:12345', STRATA_SHELL_TOKEN: 'private-token' };
++const noShell = () => { assert.fail('the desktop picker must never start PowerShell'); };
++
++test('Windows desktop uses the authenticated shell bridge and preserves Unicode paths and roots', async () => {
++  for (const path of ['C:\\Users\\Jörg\\模型\\', 'D:\\']) {
++    const picked = await chooseFolder('Choose & import?', { platform: 'win32', env, run: noShell, fetcher: async (url, options) => {
++      assert.equal(new URL(url).pathname, '/shell/folder');
++      assert.equal(new URL(url).searchParams.get('title'), 'Choose & import?');
++      assert.equal(options.method, 'POST');
++      assert.equal(options.headers.authorization, 'Bearer private-token');
++      return { ok: true, json: async () => ({ path }) };
++    } });
++    assert.equal(picked.path, path === 'D:\\' ? path : path.slice(0, -1));
++  }
++});
++
++test('native cancellation is not a failure and never invokes a second picker', async () => {
++  assert.deepEqual(await chooseFolder('Pick', { platform: 'win32', env, run: noShell,
++    fetcher: async () => ({ ok: true, json: async () => ({ cancelled: true }) }) }), { cancelled: true });
++});
++
++test('a stalled bridge times out, but a person may keep a confirmed dialog open', async () => {
++  const stalled = await chooseFolder('Pick', { platform: 'win32', env, run: noShell, bridgeReadyMs: 10,
++    fetcher: (_url, { signal }) => new Promise((_resolve, reject) => signal.addEventListener('abort', () => reject(new Error('timeout')), { once: true })) });
++  assert.equal(stalled.unavailable, true);
++  let signal;
++  const picked = await chooseFolder('Pick', { platform: 'win32', env, run: noShell, bridgeReadyMs: 10,
++    fetcher: async (_url, options) => { signal = options.signal; return { ok: true, json: () => new Promise(resolve => setTimeout(() => resolve({ path: 'D:\\folder' }), 40)) }; } });
++  assert.equal(picked.path, 'D:\\folder'); assert.equal(signal.aborted, false);
++});
++
++test('bridge response headers acknowledge an open dialog without limiting the user', async t => {
++  const server = createServer((_req, res) => { res.writeHead(200, { 'content-type': 'application/json' }); res.flushHeaders(); setTimeout(() => res.end(JSON.stringify({ path: 'C:\\chosen' })), 200); });
++  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
++  t.after(() => new Promise(resolve => server.close(resolve)));
++  const picked = await chooseFolder('Pick', { platform: 'win32', env: { ...env, STRATA_SHELL_BRIDGE: `http://127.0.0.1:${server.address().port}` }, run: noShell, bridgeReadyMs: 100 });
++  assert.equal(picked.path, 'C:\\chosen');
++});
++
++test('an unavailable or malformed native response offers typing, never PowerShell', async () => {
++  for (const fetcher of [async () => { throw new Error('offline'); }, async () => ({ ok: false, status: 503 }),
++    async () => ({ ok: true, json: async () => ({}) })]) {
++    const picked = await chooseFolder('Pick', { platform: 'win32', env, run: noShell, fetcher });
++    assert.equal(picked.unavailable, true);
++    assert.equal(picked.failed, true);
++  }
++});
++
++async function folderUI(post) {
++  const result = await build({ entryPoints: [fileURLToPath(new URL('../src/lib/folder-pick.ts', import.meta.url))],
++    bundle: true, write: false, format: 'esm', plugins: [{ name: 'folder-test', setup(b) {
++      b.onResolve({ filter: /^(react|\.\/client)$/ }, args => ({ path: args.path, namespace: 'stub' }));
++      b.onLoad({ filter: /.*/, namespace: 'stub' }, args => ({ contents: args.path === 'react'
++        ? 'export const useSyncExternalStore = (subscribe, get) => get();'
++        : 'export class ApiError extends Error { constructor(message, status, body) { super(message); this.status = status; this.body = body; } } globalThis.__FolderApiError = ApiError; export const api = { post: (...args) => globalThis.__folderPost(...args) };' }));
++    } }] });
++  globalThis.__folderPost = post;
++  return import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text + `\n// ${Math.random()}`).toString('base64')}`);
++}
++
++test('manual entry is available immediately; dismissing it posts nothing', async () => {
++  const ui = await folderUI(() => assert.fail('cancel must not change host state'));
++  const pending = ui.postWithFolderFallback('/api/skills/add', true);
++  assert.equal(typeof ui.useFolderPrompt().browse, 'function');
++  ui.useFolderPrompt().resolve(null);
++  assert.deepEqual(await pending, { cancelled: true });
++});
++
++test('browsing a skill only picks a path; adding waits for explicit confirmation', async () => {
++  const calls = [];
++  const ui = await folderUI(async (url, body) => {
++    calls.push({ url, body });
++    return url === '/api/workspaces/pick' ? { path: 'C:\\Skills' } : { added: 'skill-id' };
++  });
++  const pending = ui.postWithFolderFallback('/api/skills/add', true);
++  const prompt = ui.useFolderPrompt();
++  assert.equal(await prompt.browse(), 'C:\\Skills');
++  assert.deepEqual(calls, [{ url: '/api/workspaces/pick', body: {} }]);
++  prompt.resolve('C:\\Skills');
++  assert.deepEqual(await pending, { added: 'skill-id' });
++  assert.deepEqual(calls[1], { url: '/api/skills/add', body: { path: 'C:\\Skills' } });
++});
++
++test('canceling native browse leaves the manual prompt open; invalid typing can be corrected', async () => {
++  let ui;
++  ui = await folderUI(async (url, body) => {
++    if (!body.path) return { cancelled: true };
++    if (body.path === 'bad') throw new globalThis.__FolderApiError('That folder does not exist.', 400);
++    return { path: body.path };
++  });
++  const pending = ui.postWithFolderFallback('/api/workspaces/pick', true);
++  const prompt = ui.useFolderPrompt();
++  assert.equal(await prompt.browse(), null);
++  assert.equal(ui.useFolderPrompt(), prompt);
++  prompt.resolve('bad');
++  await new Promise(resolve => setImmediate(resolve));
++  assert.equal(ui.useFolderPrompt().message, 'That folder does not exist.');
++  ui.useFolderPrompt().resolve('C:\\Workspace');
++  assert.deepEqual(await pending, { path: 'C:\\Workspace' });
++});
++
++test('the GGUF preview and typed path are changed only after selection, not on cancel', async () => {
++  const source = await readFile(new URL('../src/components/NativeLocalModel.tsx', import.meta.url), 'utf8');
++  // Exercise the actual component's check function with state setters and an API stub, without rendering a window.
++  const check = source.slice(source.indexOf('    async function check('), source.indexOf('    /* The first-run'));
++  const { code } = await transform(`export default function(api, setPending, setError, setChecked, setTyped, blocked = false, setLabel = () => {}, suggestedDisplayName = (_, path) => path) { ${check}; return check; }`, { loader: 'ts', format: 'esm' });
++  const { default: makeCheck } = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
++  const state = { pending: false, error: 'previous error', checked: { path: 'old' }, typed: 'old' };
++  const setter = key => value => { state[key] = value; };
++  const invoke = response => makeCheck({ post: async () => response }, ...['pending', 'error', 'checked', 'typed'].map(setter))('');
++  await invoke({ cancelled: true });
++  assert.deepEqual(state, { pending: false, error: 'previous error', checked: { path: 'old' }, typed: 'old' });
++  await invoke({ path: 'new', preview: {} });
++  assert.equal(state.typed, 'new');
++  assert.equal(state.checked.path, 'new');
++  assert.equal(state.error, '');
++});

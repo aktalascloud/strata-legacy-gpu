@@ -1,6 +1,6 @@
 # Windows Setup for Tesla P40
 
-The installer bundles Desktop 0.2.29, the Pascal CUDA 12.9 engines, CPU vision, Control and Harness. It uses local model files. A clean installation registers the Windows sign-in entry and restores the saved Qwen4 profile.
+The installer bundles Desktop 0.2.32, the main 0.1.82 Pascal CUDA 12.9 engines, CPU vision, Control and Harness. It uses local model files. A clean installation registers the Windows sign-in entry and restores the saved Qwen4 profile.
 
 - Required: one pair of GSQ-RCO IQ3_XXS shards (Swift Heretic or Tanarchy) and the official Loop T2 adapter. [Model files](../../../README.md#русский)
 - Optional: the Q4_0 DFlash2 pack with Q4_0 selector and the Q8_0 projector or Swift BF16 projector. Setup verifies their SHA-256. With both files present, it starts Loop T2 with DFlash2 window 4 and CPU vision. Without the pack it uses Cyrillic MTP 2.

@@ -111,7 +111,7 @@ test('the GGUF preview and typed path are changed only after selection, not on c
   const source = await readFile(new URL('../src/components/NativeLocalModel.tsx', import.meta.url), 'utf8');
   // Exercise the actual component's check function with state setters and an API stub, without rendering a window.
   const check = source.slice(source.indexOf('    async function check('), source.indexOf('    /* The first-run'));
-  const { code } = await transform(`export default function(api, setPending, setError, setChecked, setTyped) { ${check}; return check; }`, { loader: 'ts', format: 'esm' });
+  const { code } = await transform(`export default function(api, setPending, setError, setChecked, setTyped, blocked = false, setLabel = () => {}, suggestedDisplayName = (_, path) => path) { ${check}; return check; }`, { loader: 'ts', format: 'esm' });
   const { default: makeCheck } = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
   const state = { pending: false, error: 'previous error', checked: { path: 'old' }, typed: 'old' };
   const setter = key => value => { state[key] = value; };

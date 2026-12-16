@@ -1,12 +1,12 @@
 # Strata Desktop · Tesla P40
 
-[Windows x64 Setup + SHA256SUMS](https://github.com/aktalascloud/strata-legacy-gpu/releases/latest) · [Русский](#русский) · [English](#english) · [CUDA patch](legacy-p40/patches/engine/03-p40-hc-wide.patch) · [Build](legacy-p40/desktop/installer/README.md) · [Upstream](https://github.com/Niko1221/Strata/tree/7db50583baa0cb355bcb156cd51651260c771546)
+[Windows x64 Setup + SHA256SUMS](https://github.com/aktalascloud/strata-legacy-gpu/releases/latest) · [Русский](#русский) · [English](#english) · [CUDA patch](legacy-p40/patches/engine/03-p40-hc-wide.patch) · [Build](legacy-p40/desktop/installer/README.md) · [Upstream](https://github.com/Niko1221/Strata/tree/16d6fc8dbcb26c95d048ff3df13a059909858bdb)
 
 **Swift Qwen4 Heretic 35B IQ3_XXS · Loop T2 · DFlash2 · 256K INT8 KV**
 
-Windows x64 · Tesla P40 24 GiB (sm_61) · CUDA 12.9 · Ivy Bridge AVX/F16C · Engine 0.1.78
+Windows x64 · Tesla P40 24 GiB (sm_61) · CUDA 12.9 · Ivy Bridge AVX/F16C · Desktop 0.2.32 · Engine 0.1.82 (main)
 
-**r7 · [40 холодных запросов и тест кэша / 40 cold runs and cache test](legacy-p40/research/swift-qwen4-20261216.json)**
+**Previous r7 · [40 холодных запросов и тест кэша / 40 cold runs and cache test](legacy-p40/research/swift-qwen4-20261216.json)**
 
 DFlash2 Q4_0 · `--spec 4 --draft-conf 0.50` · BF16 mmproj CPU × 16 · 10,240 GPU experts · 200 MiB reserve.
 
