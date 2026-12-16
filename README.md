@@ -16,7 +16,11 @@ DFlash2 Q4_0 · `--spec 4 --draft-conf 0.50` · BF16 mmproj CPU × 16 · 10,240 
 | Decode · tok/s | 58.30 | 58.16 |
 | 4 requests · s | 43.36 | 42.86 |
 
+Холодный запрос на 259 608 токенов завершился без OOM за 654,4 с. Префилл 398,7 ток/с, генерация 49,8 ток/с.
+
 Два повторных вопроса по документу после системного сообщения заняли в среднем 0,421 с вместо 17,985 с. Ускорение в 42,7 раза относится к повторному использованию 10 944 токенов. Вся серия с первым чтением ускорилась в 2,86 раза. Один проход на версию.
+
+A cold 259,608-token prompt completed in 654.4 s without OOM. Prefill 398.7 tok/s, decode 49.8 tok/s.
 
 Two follow-ups on a document after a system message averaged 0.421 s vs 17.985 s. The 42.7× speedup comes from reusing 10,944 tokens. The full three-question sequence including cold input was 2.86× faster. One sequence per version.
 
@@ -44,3 +48,5 @@ Put both GGUF files and Loop T2 in one folder, rename the PLE file for Tanarchy 
 - **Profile / Профиль** · DFlash2 × 4 · confidence 0.50 (Swift), 0.35 (Tanarchy) · VRAM reserve 200 MiB · `STRATA_HC_Q8=1` · `STRATA_HC_Q8_WIDE=1`
 - **OpenAI API** · `http://127.0.0.1:47831/v1`
 - **Desktop** · RU/EN · Ponytail · [Патчи / Patches](legacy-p40/patches/README.md) · [FreeLLM / Kilo](https://github.com/Kilo-Org/kilocode/blob/main/packages/kilo-docs/pages/gateway/authentication.md#anonymous-access)
+
+FreeLLM · Muse Ember 1.1, Solar Mini 4.5, Nemotron 3.5 Super VL. Номера AA показывают порядок внутри тройки. AA labels rank these three only.
