@@ -6,6 +6,14 @@
 
 Windows x64 · Tesla P40 24 GiB (sm_61) · CUDA 12.9 · Ivy Bridge AVX/F16C · Desktop 0.2.32 · Engine 0.1.82 (main)
 
+**[0.2.32 · Swift Qwen4 · результаты / measurements](legacy-p40/research/swift-qwen4-main-0232.json)**
+
+Сборка из main с патчами P40. Два прохода на четырёх русских запросах без кэша дали 58,44 ток/с на генерации и 629,08 ток/с на префилле. Хеши всех восьми ответов и рассуждений совпали с r7. Небольшая разница скоростей может быть шумом.
+
+Built from main with the P40 patch set. Two passes over four uncached Russian prompts averaged 58.44 tok/s decode and 629.08 tok/s prefill. All eight answer and reasoning hashes matched r7. Small timing differences may be noise.
+
+[10 patches](legacy-p40/patches/index.json) · [#5830](https://github.com/Niko1221/Strata/commit/dee9d8357) and [#7775](https://github.com/Niko1221/Strata/commit/b569fd723) are upstream. Desktop 0.2.32 uses the 0.1.82 version reported by the source build at `16d6fc8db`.
+
 **Previous r7 · [40 холодных запросов и тест кэша / 40 cold runs and cache test](legacy-p40/research/swift-qwen4-20261216.json)**
 
 DFlash2 Q4_0 · `--spec 4 --draft-conf 0.50` · BF16 mmproj CPU × 16 · 10,240 GPU experts · 200 MiB reserve.
