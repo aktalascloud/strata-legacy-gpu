@@ -1,18 +1,24 @@
 # Strata Desktop · Tesla P40
 
-[Windows x64 Setup + SHA256SUMS](https://github.com/aktalascloud/strata-legacy-gpu/releases/latest) · [Русский](#русский) · [English](#english) · [CUDA patch](legacy-p40/patches/engine/03-p40-hc-wide.patch) · [Build](legacy-p40/desktop/installer/README.md) · [Upstream](https://github.com/Niko1221/Strata/tree/16d6fc8dbcb26c95d048ff3df13a059909858bdb)
+[Windows x64 Setup + SHA256SUMS](https://github.com/aktalascloud/strata-legacy-gpu/releases/latest) · [Русский](#русский) · [English](#english) · [CUDA patch](legacy-p40/patches/engine/03-p40-hc-wide.patch) · [Build](legacy-p40/desktop/installer/README.md) · [Upstream](https://github.com/Niko1221/Strata/tree/1503ce9f3b2b175c7b1feb74c1f2dd5cf58656e2)
 
 **Swift Qwen4 Heretic 35B IQ3_XXS · Loop T2 · DFlash2 · 256K INT8 KV**
 
-Windows x64 · Tesla P40 24 GiB (sm_61) · CUDA 12.9 · Ivy Bridge AVX/F16C · Desktop 0.2.32 · Engine 0.1.82 (main)
+Windows x64 · Tesla P40 24 GiB (sm_61) · CUDA 12.9 · Ivy Bridge AVX/F16C · Desktop 0.2.35 · Engine 0.1.85 (main)
 
-**[0.2.32 · Swift Qwen4 · результаты / measurements](legacy-p40/research/swift-qwen4-main-0232.json)**
+**[0.2.35 · Замеры / Benchmarks](legacy-p40/research/swift-0235-hybridspec.json)** · [0.2.32](legacy-p40/research/swift-qwen4-main-0232.json)
 
-Сборка из main с патчами P40. Два прохода на четырёх русских запросах без кэша дали 58,44 ток/с на генерации и 629,08 ток/с на префилле. Хеши всех восьми ответов и рассуждений совпали с r7. На 259 608 входных токенах без кэша генерация составила 49,5 ток/с, запрос завершён без OOM. Небольшая разница скоростей может быть шумом.
+| P40 · Swift Qwen4 · ток/с / tok/s | INT8 | INT8 + HybridSpec | Q4_0 KV | Turbo4 prototype |
+|---|---:|---:|---:|---:|
+| Префилл / Prefill · 8 | 627.43 | 628.10 | 625.17 | 562.60 |
+| Генерация / Decode · 8 | 58.30 | 58.68 | 56.93 | 56.50 |
+| Длинные ответы / Long outputs · 6 | 60.37 | 60.55 | — | — |
 
-Built from main with the P40 patch set. Two passes over four uncached Russian prompts averaged 58.44 tok/s decode and 629.08 tok/s prefill. All eight answer and reasoning hashes matched r7. Cold 259,608-token input completed without OOM at 49.5 tok/s decode. Small timing differences may be noise.
+Оставили INT8 и DFlash2 с порогом 0,50. На шести полных ответах по-русски с рассуждениями оба режима выдали по 48 423 токена без кэша. Хеши совпали. Разница HybridSpec в среднем +0,30%, по трём проходам от −8,8% до +8,0%. На одном входе 49 244 токена генерация снизилась с 55,64 до 54,75 ток/с. Обе экспериментальные правки исключены.
 
-[10 patches](legacy-p40/patches/index.json) · [#5830](https://github.com/Niko1221/Strata/commit/dee9d8357) and [#7775](https://github.com/Niko1221/Strata/commit/b569fd723) are upstream. Desktop 0.2.32 uses the 0.1.82 version reported by the source build at `16d6fc8db`.
+Kept INT8 and DFlash2 with confidence 0.50. Six complete Russian generations per mode yielded 48,423 tokens each including reasoning, zero cache hits and identical output hashes. HybridSpec averaged +0.30% with paired changes from −8.8% to +8.0%. One 49,244-token input gave 55.64 vs 54.75 tok/s. Neither experiment ships. Turbo4 used a local adaptation of the [Atomic runtime](https://github.com/AtomicBot-ai/atomic-llama-cpp-turboquant) with Strata's cache layout.
+
+[10 patches](legacy-p40/patches/index.json) · [#5830](https://github.com/Niko1221/Strata/commit/dee9d8357) and [#7775](https://github.com/Niko1221/Strata/commit/b569fd723) are upstream. Desktop 0.2.35 uses the 0.1.85 version reported by the source build at `1503ce9f3`.
 
 **Previous r7 · [40 холодных запросов и тест кэша / 40 cold runs and cache test](legacy-p40/research/swift-qwen4-20261216.json)**
 
@@ -57,4 +63,4 @@ Put both GGUF files and Loop T2 in one folder, rename the PLE file for Tanarchy 
 - **OpenAI API** · `http://127.0.0.1:47831/v1`
 - **Desktop** · RU/EN · Ponytail · [Патчи / Patches](legacy-p40/patches/README.md) · [FreeLLM / Kilo](https://github.com/Kilo-Org/kilocode/blob/main/packages/kilo-docs/pages/gateway/authentication.md#anonymous-access)
 
-FreeLLM · Muse Ember 1.1, Solar Mini 4.5, Nemotron 3.5 Super VL. Номера AA показывают порядок внутри тройки. AA labels rank these three only.
+FreeLLM · INTELLECT-4, Solar Mini 4.5, Nemotron 3.5 Super VL. Для INTELLECT-4 рейтинг AA не подтверждён. INTELLECT-4 has no verified AA rank here.
