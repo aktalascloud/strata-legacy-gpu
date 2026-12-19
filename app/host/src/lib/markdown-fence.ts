@@ -1,4 +1,5 @@
-const FENCE_LINE = /^ {0,3}(\x60{3,}|~{3,})(.*)$/;
+// Any indent, not CommonMark's 0-3 spaces: models put a fence inside a list item with 4 or more spaces, and the earlier rule (/^\s*```/) showed that as code.
+const FENCE_LINE = /^[ \t]*(\x60{3,}|~{3,})(.*)$/;
 
 export interface MarkdownFence {
     marker: string;

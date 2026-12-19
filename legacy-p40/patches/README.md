@@ -1,6 +1,6 @@
 # Strata Desktop · P40
 
-База / Base [16d6fc8db](https://github.com/Niko1221/Strata/tree/16d6fc8dbcb26c95d048ff3df13a059909858bdb). Порядок и SHA-256 в [index.json](index.json). Apply each patch once from the upstream repository root in index order. The desktop branch already includes them.
+База / Base [1503ce9f3](https://github.com/Niko1221/Strata/tree/1503ce9f3b2b175c7b1feb74c1f2dd5cf58656e2). Порядок и SHA-256 в [index.json](index.json). Apply each patch once from the upstream repository root in index order. The desktop branch already includes them.
 
 | Патч / Patch | Назначение / Purpose |
 |---|---|

@@ -1,8 +1,8 @@
 diff --git a/terminal/serve/qwen4_kind.py b/terminal/serve/qwen4_kind.py
-index dace18277..e155e24a8 100644
+index e2010ad50..26ea9c869 100644
 --- a/terminal/serve/qwen4_kind.py
 +++ b/terminal/serve/qwen4_kind.py
-@@ -200,10 +200,19 @@ def has_vision_block(cfg: dict) -> bool:
+@@ -149,10 +149,19 @@ def has_vision_block(cfg: dict) -> bool:
      return isinstance(section, dict) and bool(section.get("exe")) and bool(section.get("mmproj"))
  
  
@@ -22,7 +22,7 @@ index dace18277..e155e24a8 100644
      return inner
  
  
-@@ -363,7 +372,9 @@ def extra_args(cfg: dict, base_args: list, exe: str | None = None, *, announce:
+@@ -395,7 +404,9 @@ def extra_args(cfg: dict, base_args: list, exe: str | None = None, *, announce:
          mtp = None
      loop_file = cfg.get(qwen4_family.LOOP_CONFIG_KEY)
      main_env_override = {qwen4_family.QWEN4_ON_MAIN_ENV: "1"} if main_conv else renv
@@ -34,7 +34,7 @@ index dace18277..e155e24a8 100644
          if df2_active:
              from strata_control import drafting
 diff --git a/terminal/serve/test_qwen4_kind.py b/terminal/serve/test_qwen4_kind.py
-index 908362466..5d743f5f9 100644
+index f5a9161f8..ac960a6b3 100644
 --- a/terminal/serve/test_qwen4_kind.py
 +++ b/terminal/serve/test_qwen4_kind.py
 @@ -148,6 +148,21 @@ class Sidecars(unittest.TestCase):

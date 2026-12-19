@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "upstream": "16d6fc8dbcb26c95d048ff3df13a059909858bdb",
+  "upstream": "1503ce9f3b2b175c7b1feb74c1f2dd5cf58656e2",
   "application_order": [
     1,
     2,
@@ -23,55 +23,55 @@
     {
       "id": 2,
       "patch": "control/02-qwen4-loop-drafting.patch",
-      "sha256": "05c0f87d339ea8f10b13a1251d93846c7278c457534fd642372a31493a56fc31",
+      "sha256": "3124b22804177f42376d7ff07f6f73676f80c756b9321f15a31666d79c4cf3a3",
       "files": 2
     },
     {
       "id": 3,
       "patch": "desktop/01-windows-shell.patch",
-      "sha256": "bf3a2a21a63ef731dd68998ea156ff290a9b6874bc488bb1c6794c653751adc1",
+      "sha256": "d5df3d46c1943933af0fb32e67a5b56dad6c10f4a9ef001a8795fa5087e9c9ca",
       "files": 8
     },
     {
       "id": 4,
       "patch": "desktop/02-host.patch",
-      "sha256": "53940d61c3a3059851115c101200a1b50b25f91779ad07d4c9a6c9f52af3815b",
+      "sha256": "b3d92bb75c20604ee72c208f2a84e3f8e9caade48a68784c0e6e03ced53b757b",
       "files": 28
     },
     {
       "id": 5,
       "patch": "desktop/03-ui.patch",
-      "sha256": "771c3680fb64a279bddce9ddcec904bf60eca5f049127f4be439956c78adbdf3",
-      "files": 35
+      "sha256": "e40ac859f39b1354e4f71dee4b2396d3d0a2edaf0a0a6db1ef572bc2f65eabc7",
+      "files": 32
     },
     {
       "id": 6,
       "patch": "desktop/04-tests.patch",
-      "sha256": "197b6b3e2cbfd692aaad23aa5d9b37021fb1516110f6a0a82874d1375887129b",
-      "files": 31
+      "sha256": "de0cad6eea9155227fe11c4a39f6c9f496959b85a340851338e242b67c3e35c9",
+      "files": 30
     },
     {
       "id": 7,
       "patch": "engine/01-sm61-prefill-dp4a.patch",
-      "sha256": "0fda7845e3f639f3a4a46c5b68688c8f0411d1cbf3cf3cb7ccea1629eeab4c0f",
+      "sha256": "503240349d2473bec4b4124731478c5fb7c8d26fee883fbd7e198c6e495ceab2",
       "files": 4
     },
     {
       "id": 8,
       "patch": "engine/02-optional-iq-down-int8-prefill.patch",
-      "sha256": "56195ec02cc03c635254b49bf6d823258f27181a01404ccfe318a88de2227a6b",
+      "sha256": "3c788799515288a49fd6e0dccd094b60711b7fff1c53265ece0607fa0f0bc808",
       "files": 3
     },
     {
       "id": 9,
       "patch": "engine/03-p40-hc-wide.patch",
-      "sha256": "5208f6f01d422d82dbeffad3c4439ed1a53868bebd03d0a6990963bbdc3a2d95",
+      "sha256": "9c359f0b806d4e8089b97766a78fc8863e5f87ce4b24a9517c8fe48189a3388c",
       "files": 1
     },
     {
       "id": 10,
       "patch": "engine/04-qwen4-system-root.patch",
-      "sha256": "94bf21bc3e5f45cf20da7c5f306239258f141af3003e2467f93201ef6785e31e",
+      "sha256": "ab5cedaaec07b26fd3de39c88cff5b5c65b54a07ff9516087242ab9eda1cbedc",
       "files": 6
     }
   ]

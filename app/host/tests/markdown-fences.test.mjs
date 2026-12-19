@@ -62,3 +62,9 @@ for (const [name, split] of Object.entries(splitters)) {
     assert.ok(!piece.includes('outside specimen'));
   });
 }
+
+test('a fence indented inside a list item is still a code block (#9422: models indent fences by 4 or more spaces)', () => {
+  const html = render(['1. Run this:', '', '    ' + triple + 'bash', '    echo hi', '    ' + triple, '', 'AFTER-1234'].join('\n'));
+  assert.equal((html.match(/class="st-code"/g) ?? []).length, 1);
+  assert.match(html, /echo hi[\s\S]*<\/pre>[\s\S]*AFTER-1234/);
+});

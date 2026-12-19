@@ -150,7 +150,7 @@ function inlineMarks(text: string, onOpenLink?: (url: string) => void, imageSess
 /** Text with its inline marks and, outside code spans, its math (#3268). Math is cut out first: a * or _ inside a formula is not emphasis. */
 function inline(text: string, onOpenLink?: (url: string) => void, imageSession?: string | null, handlers?: FileClickHandlers): ReactNode {
     // A triple-backtick run at the start of a line can also be the opener of an inline code span.
-    const leading = /^ {0,3}(\x60{3,})/.exec(text);
+    const leading = /^[ \t]*(\x60{3,})/.exec(text);
     if (leading) {
         const openingEnd = leading[0].length;
         const rest = text.slice(openingEnd);

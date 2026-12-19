@@ -14,10 +14,10 @@ index f322b0794..fcbeeecd3 100644
  constexpr int kQsaAttnMaxSlots = 64;
  
 diff --git a/engine/src/kernels/cuda/qsa_decode_attn.cu b/engine/src/kernels/cuda/qsa_decode_attn.cu
-index d9a8ef19d..0bf7a29a5 100644
+index 0ed741b22..5fe4343f3 100644
 --- a/engine/src/kernels/cuda/qsa_decode_attn.cu
 +++ b/engine/src/kernels/cuda/qsa_decode_attn.cu
-@@ -940,7 +940,79 @@ __device__ __forceinline__ float load_v1(const QsaAttnPools& p, long long row, i
+@@ -942,7 +942,79 @@ __device__ __forceinline__ float load_v1(const QsaAttnPools& p, long long row, i
      }
  }
  
@@ -98,7 +98,7 @@ index d9a8ef19d..0bf7a29a5 100644
  __device__ __forceinline__ void attn_chunk_pre75_body(const float* __restrict__ q, const QsaAttnPools& p,
                                                        const int32_t* __restrict__ ids,
                                                        const int32_t* __restrict__ step, int n_kv_heads,
-@@ -955,7 +1027,8 @@ __device__ __forceinline__ void attn_chunk_pre75_body(const float* __restrict__
+@@ -957,7 +1029,8 @@ __device__ __forceinline__ void attn_chunk_pre75_body(const float* __restrict__
      part_acc += (size_t) qi_b * (size_t) scratch_stride;
      part_m += (size_t) qi_b * (size_t) scratch_stride;
      part_l += (size_t) qi_b * (size_t) scratch_stride;
@@ -108,7 +108,7 @@ index d9a8ef19d..0bf7a29a5 100644
      __shared__ float sp[G][CHUNK];                // scores
      __shared__ long long srow[CHUNK];             // pool row of each cell (page, kv head, slot)
      // probabilities, cell-major: the value loop reads one cell's 12 as three float4.  They are first written after the
-@@ -973,7 +1046,13 @@ __device__ __forceinline__ void attn_chunk_pre75_body(const float* __restrict__
+@@ -975,7 +1048,13 @@ __device__ __forceinline__ void attn_chunk_pre75_body(const float* __restrict__
          if (t < G) { part_m[slot * G + t] = -FLT_MAX; part_l[slot * G + t] = 0.0f; }
          return;
      }
@@ -123,7 +123,7 @@ index d9a8ef19d..0bf7a29a5 100644
      if (t < CHUNK) {
          long long r = -1;
          if (t < n_here) {
-@@ -986,66 +1065,71 @@ __device__ __forceinline__ void attn_chunk_pre75_body(const float* __restrict__
+@@ -988,66 +1067,71 @@ __device__ __forceinline__ void attn_chunk_pre75_body(const float* __restrict__
          srow[t] = r;
      }
      __syncthreads();
@@ -247,7 +247,7 @@ index d9a8ef19d..0bf7a29a5 100644
      }
      __syncthreads();
      // per-head chunk max and exp-sum: warp w handles heads w and w+8.
-@@ -1097,7 +1181,7 @@ __device__ __forceinline__ void attn_chunk_pre75_body(const float* __restrict__
+@@ -1099,7 +1183,7 @@ __device__ __forceinline__ void attn_chunk_pre75_body(const float* __restrict__
      for (int h = 0; h < G; ++h) part_acc[((size_t) slot * G + h) * HD + t] = acc[h];
  }
  
@@ -256,7 +256,7 @@ index d9a8ef19d..0bf7a29a5 100644
  __global__ void __launch_bounds__(THREADS, 4) attn_chunk_kernel_pre75(const float* __restrict__ q, QsaAttnPools p,
                                                                     const int32_t* __restrict__ ids,
                                                                     const int32_t* __restrict__ step, int n_kv_heads,
-@@ -1106,7 +1190,7 @@ __global__ void __launch_bounds__(THREADS, 4) attn_chunk_kernel_pre75(const floa
+@@ -1108,7 +1192,7 @@ __global__ void __launch_bounds__(THREADS, 4) attn_chunk_kernel_pre75(const floa
                                                                     float* __restrict__ part_m,
                                                                     float* __restrict__ part_l, int n_chunks,
                                                                     int cap = 0, long long scratch_stride = 0) {
@@ -265,7 +265,7 @@ index d9a8ef19d..0bf7a29a5 100644
                                                         n_chunks, cap, scratch_stride);
  }
  
-@@ -2331,6 +2415,16 @@ void launch_chunks_batch(const float* q, const QsaAttnPools& pools, const int32_
+@@ -2334,6 +2418,16 @@ void launch_chunks_batch(const float* q, const QsaAttnPools& pools, const int32_
      const float scale = 1.0f / sqrtf((float) HD);
      const dim3 grid((unsigned) n_chunks, (unsigned) s.n_head_kv, (unsigned) n_q);
  #if defined(STRATA_ATTN_PRE75_BUILT)
@@ -282,7 +282,7 @@ index d9a8ef19d..0bf7a29a5 100644
      const bool pre = kernel < 0 ? pre75_attn() : kernel == 1;
  #endif
      // S25: STRATA_ATTN_LANECELL=1 - the score phase one cell per thread (bit-identical scores, no shuffle reductions)
-@@ -2453,6 +2547,36 @@ void launch_merge_batch(const int32_t* steps, int64_t cap, const QsaShapes& s, c
+@@ -2456,6 +2550,36 @@ void launch_merge_batch(const int32_t* steps, int64_t cap, const QsaShapes& s, c
  
  }  // namespace
  
@@ -398,10 +398,10 @@ index be473d578..f833680d4 100644
      // 1023 / 1024 / 1025 and 16383 / 16385: the v2 merge's U = 16 chunks x 64 cells block edges
      const int32_t widths[] = {-1, 0, 1, 63, 64, 65, 1023, 1024, 1025, 2051, 4096, 16383, 16384, 16385, 32768, std::numeric_limits<int32_t>::max()};
 diff --git a/engine/src/prefill/prefill.cpp b/engine/src/prefill/prefill.cpp
-index 2e10a30a9..2c44e2207 100644
+index 69df380ef..800c3406e 100644
 --- a/engine/src/prefill/prefill.cpp
 +++ b/engine/src/prefill/prefill.cpp
-@@ -6654,6 +6654,11 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
+@@ -6744,6 +6744,11 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
  #endif
                          for (int64_t t0 = 0; t0 < T; t0 += m.attn_batch) {
                              const int64_t nb = std::min(m.attn_batch, T - t0);
@@ -413,7 +413,7 @@ index 2e10a30a9..2c44e2207 100644
                              strata::kernels::qsa_decode_attn_batch(m.q + t0 * kQW, pools, m.sel_ids + t0 * m.cap,
                                                                     m.steps_dev + t0 * strata::kernels::kStepCount, m.cap,
                                                                     s, m.attn_scratch, m.attn + t0 * kQW, nb, m.cs);
-@@ -11409,6 +11414,11 @@ bool Prefill::lm_run(const std::vector<Seg>& segs, int depth, const std::vector<
+@@ -11621,6 +11626,11 @@ bool Prefill::lm_run(const std::vector<Seg>& segs, int depth, const std::vector<
                                                                                              m.attn, T, cs)))
                              for (int64_t q0 = 0; q0 < T; q0 += m.attn_batch) {
                                  const int64_t nb = std::min(m.attn_batch, T - q0);
