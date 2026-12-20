@@ -11,7 +11,8 @@
     7,
     8,
     9,
-    10
+    10,
+    11
   ],
   "entries": [
     {
@@ -73,6 +74,12 @@
       "patch": "engine/04-qwen4-system-root.patch",
       "sha256": "ab5cedaaec07b26fd3de39c88cff5b5c65b54a07ff9516087242ab9eda1cbedc",
       "files": 6
+    },
+    {
+      "id": 11,
+      "patch": "engine/05-hybridspec.patch",
+      "sha256": "983f703295b148ac7553eb16f1c98e3564806fc3779ce45982b9aae4c4364fc4",
+      "files": 4
     }
   ]
 }

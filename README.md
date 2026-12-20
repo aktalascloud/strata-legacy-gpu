@@ -6,6 +6,12 @@
 
 Windows x64 · Tesla P40 24 GiB (sm_61) · CUDA 12.9 · Ivy Bridge AVX/F16C · Desktop 0.2.35 · Engine 0.1.85 (main)
 
+**[HybridSpec · повтор / retest](legacy-p40/research/swift-0235-repeat.json)** · [PR #10246](https://github.com/Niko1221/Strata/pull/10246)
+
+В исходниках Swift использует адаптивное окно DFlash2. Повтор A–B–B–A на IQ3_XXS дал 63,42 и 64,19 ток/с на длинных ответах (+1,22%). Хеши ответов и рассуждений совпали. На коротких ответах разница +0,09%. В опубликованном Setup r1 пока фиксированный порог.
+
+Swift now enables adaptive DFlash2 in source. The IQ3_XXS ABBA repeat measured 63.42 vs 64.19 tok/s on long outputs (+1.22%), with matching answer and reasoning hashes. Short outputs differed by +0.09%. The r1 installer still uses fixed confidence.
+
 **[0.2.35 · Замеры / Benchmarks](legacy-p40/research/swift-0235-hybridspec.json)** · [0.2.32](legacy-p40/research/swift-qwen4-main-0232.json)
 
 | P40 · Swift Qwen4 · ток/с / tok/s | INT8 | INT8 + HybridSpec | Q4_0 KV | Turbo4 prototype |
@@ -18,7 +24,7 @@ Windows x64 · Tesla P40 24 GiB (sm_61) · CUDA 12.9 · Ivy Bridge AVX/F16C · D
 
 Kept INT8 and DFlash2 with confidence 0.50. Six complete Russian generations per mode yielded 48,423 tokens each including reasoning, zero cache hits and identical output hashes. HybridSpec averaged +0.30% with paired changes from −8.8% to +8.0%. One 49,244-token input gave 55.64 vs 54.75 tok/s. Neither experiment ships. Turbo4 used a local adaptation of the [Atomic runtime](https://github.com/AtomicBot-ai/atomic-llama-cpp-turboquant) with Strata's cache layout.
 
-[10 patches](legacy-p40/patches/index.json) · [#5830](https://github.com/Niko1221/Strata/commit/dee9d8357) and [#7775](https://github.com/Niko1221/Strata/commit/b569fd723) are upstream. Desktop 0.2.35 uses the 0.1.85 version reported by the source build at `1503ce9f3`.
+[11 patches](legacy-p40/patches/index.json) · [#5830](https://github.com/Niko1221/Strata/commit/dee9d8357) and [#7775](https://github.com/Niko1221/Strata/commit/b569fd723) are upstream. Desktop 0.2.35 uses the 0.1.85 version reported by the source build at `1503ce9f3`.
 
 **Previous r7 · [40 холодных запросов и тест кэша / 40 cold runs and cache test](legacy-p40/research/swift-qwen4-20261216.json)**
 

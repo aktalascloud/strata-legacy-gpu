@@ -79,6 +79,7 @@ def prepare(root, model_dir):
                       'STRATA_HC_Q8': '1', 'STRATA_HC_Q8_WIDE': '1'}
         if swift:
             cfg['env']['STRATA_I8_PASCAL_GRID'] = '1'
+            cfg['env']['STRATA_HYBRIDSPEC'] = '1'
         draft_flags = [
             '--draft', 'dflash2', '--draft-model', str(draft), '--draft-fallback', 'none',
             '--draft-tap', 'block-input', '--mtp-draft-vocab', str(runtime / 'draft_vocab.bin'),

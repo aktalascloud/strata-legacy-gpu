@@ -1,0 +1,534 @@
+diff --git a/engine/CMakeLists.txt b/engine/CMakeLists.txt
+index 0a6d5470c..f364acd12 100644
+--- a/engine/CMakeLists.txt
++++ b/engine/CMakeLists.txt
+@@ -377,6 +377,10 @@ if(STRATA_BUILD_TESTS)
+   add_executable(ink_draft_rule_test tests/core/ink_draft_rule_test.cpp)
+   target_include_directories(ink_draft_rule_test PRIVATE include)
+   add_test(NAME ink_draft_rule_test COMMAND ink_draft_rule_test)
++  # opt-in HybridSpec throughput-aware DFlash2 window controller (no GPU)
++  add_executable(hybridspec_test tests/core/hybridspec_test.cpp)
++  target_include_directories(hybridspec_test PRIVATE include)
++  add_test(NAME hybridspec_test COMMAND hybridspec_test)
+   # the ONE `--kv auto` rule (FP8 default, K8V8 at >= 16 slots or on a card of <= 16 GiB; no GPU)
+   add_executable(ink_kv_rule_test tests/core/ink_kv_rule_test.cpp)
+   target_include_directories(ink_kv_rule_test PRIVATE include)
+diff --git a/engine/include/strata/spec/hybridspec.hpp b/engine/include/strata/spec/hybridspec.hpp
+new file mode 100644
+index 000000000..98bab77c6
+--- /dev/null
++++ b/engine/include/strata/spec/hybridspec.hpp
+@@ -0,0 +1,237 @@
++#pragma once
++// include/strata/spec/hybridspec.hpp
++//
++// Opt-in throughput-aware dynamic verify-window controller for hybrid GDN-MoE
++// speculative decoding with DFlash2 (inspired by HybridSpec, arXiv:2611.04055:
++// renewal-reward / Dinkelbach optimization).
++//
++// Instead of a static cumulative-probability cutoff (--draft-conf) or hardcoded
++// per-card lookup tables, this controller:
++//   1. Tracks the non-linear per-width round latency curve T(W) (W = 1..cap),
++//      seeded from post-capture startup warm-up runs and refined via an
++//      outlier-clamped EMA. Measured widths are preserved verbatim (so genuine
++//      non-monotone tensor-core crossovers where a wider tile is faster are not
++//      erased), while unmeasured widths use a smooth monotone fallback estimate.
++//   2. Online-calibrates DFlash2's raw selector probabilities into empirical
++//      conditional acceptance probabilities p_hat(dprob) via 10 smoothed bins.
++//   3. Tracks live workload throughput R = ema_tok / ema_ms and chooses:
++//         W* = argmax_{W in 1..cap} ( E_cal[tokens(W)] - R * T(W) )
++//      (Dinkelbach's theorem for maximizing long-run renewal-reward throughput).
++//
++// Draft policy only: target verification and sampling are untouched, so greedy
++// outputs stay bit-identical to stock Strata.
++
++#include <algorithm>
++#include <array>
++#include <cmath>
++#include <cstdint>
++#include <cstdio>
++#include <cstdlib>
++
++namespace strata::spec {
++
++class HybridSpecController {
++public:
++    static constexpr int kMaxW = 16;
++    static constexpr int kBins = 10;
++
++    HybridSpecController() { reset(); }
++
++    void reset() {
++        for (int w = 0; w <= kMaxW; ++w) {
++            t_ms_[w] = 0.0;
++            t_n_[w] = 0;
++        }
++        // Gentle Beta prior slightly below diagonal (typical DFlash2 calibration),
++        // weight = 10 so real workload rounds dominate within ~20-40 steps.
++        static constexpr double kPriorP[kBins] = {
++            0.03, 0.08, 0.18, 0.27, 0.37, 0.48, 0.57, 0.67, 0.78, 0.94
++        };
++        static constexpr double kPriorW = 10.0;
++        for (int b = 0; b < kBins; ++b) {
++            bin_acc_[b] = kPriorP[b] * kPriorW;
++            bin_tot_[b] = kPriorW;
++        }
++        ema_tok_ = 2.30;
++        ema_ms_ = 10.70;
++        total_rounds_ = 0;
++        w_hist_.fill(0);
++    }
++
++    /// Seed T(w) from a steady-state post-capture warm-up run of width w.
++    /// Repeated seeds for the same width keep the minimum to reject cold stalls.
++    void seed_width(int w, double ms) {
++        if (w < 1 || w > kMaxW || !std::isfinite(ms) || ms <= 0.1 || ms > 500.0) return;
++        if (t_n_[w] == 0) {
++            t_ms_[w] = ms;
++            t_n_[w] = 1;
++        } else {
++            t_ms_[w] = std::min(t_ms_[w], ms);
++        }
++        if (w == 1 && total_rounds_ == 0) {
++            ema_ms_ = std::max(1.0, t_ms_[1] * 1.25);
++        }
++    }
++
++    /// Effective latency T(w) in ms: returns exact measured/EMA value when observed,
++    /// or a smooth fallback estimate for unmeasured widths without altering measured entries.
++    double t_ms(int w) const {
++        if (w < 1 || w > kMaxW) return 0.0;
++        if (t_n_[w] > 0) return t_ms_[w];
++
++        int lo = 0;
++        for (int i = w - 1; i >= 1; --i) {
++            if (t_n_[i] > 0) { lo = i; break; }
++        }
++        int hi = 0;
++        for (int i = w + 1; i <= kMaxW; ++i) {
++            if (t_n_[i] > 0) { hi = i; break; }
++        }
++        if (lo > 0 && hi > 0) {
++            const double frac = (double) (w - lo) / (double) (hi - lo);
++            return t_ms_[lo] + frac * (t_ms_[hi] - t_ms_[lo]);
++        }
++        if (lo > 0) {
++            return t_ms_[lo] + 1.15 * (double) (w - lo);
++        }
++        if (hi > 0) {
++            return std::max(0.5, t_ms_[hi] - 1.15 * (double) (hi - w));
++        }
++        return 8.0 + 1.15 * (double) (w - 1);
++    }
++
++    /// Interpolated empirical conditional acceptance probability for raw dprob in [0, 1].
++    double calibrated_prob(double raw_p) const {
++        const double p = std::clamp(std::isfinite(raw_p) ? raw_p : 0.0, 0.0, 0.9999);
++        const double x = p * (double) kBins - 0.5;
++        const int i0 = std::clamp((int) std::floor(x), 0, kBins - 2);
++        const double frac = std::clamp(x - (double) i0, 0.0, 1.0);
++        const double p0 = bin_acc_[i0] / std::max(1.0, bin_tot_[i0]);
++        const double p1 = bin_acc_[i0 + 1] / std::max(1.0, bin_tot_[i0 + 1]);
++        return std::clamp(p0 * (1.0 - frac) + p1 * frac, 0.005, 0.995);
++    }
++
++    /// Choose verify width W* in [1, min(cap, kMaxW, dprob_n + 1)] maximizing E_cal[tokens(W)] - R * T(W).
++    int choose(const float* dprob, int dprob_n, int cap) const {
++        if (dprob == nullptr || dprob_n <= 0 || cap <= 1) return 1;
++        const int max_w = std::min({cap, kMaxW, dprob_n + 1});
++        // Running throughput R in tokens / ms (clamped to avoid startup oscillation).
++        const double R = std::clamp(ema_tok_ / std::max(1.0, ema_ms_), 0.02, 2.0);
++
++        int best_w = 1;
++        double best_score = 1.0 - R * t_ms(1);
++        double e_tok = 1.0;
++        double chain = 1.0;
++
++        for (int w = 2; w <= max_w; ++w) {
++            const double pk = calibrated_prob((double) dprob[w - 2]);
++            chain *= pk;
++            e_tok += chain;
++            const double score = e_tok - R * t_ms(w);
++            if (score > best_score) {
++                best_score = score;
++                best_w = w;
++            }
++        }
++        return best_w;
++    }
++
++    /// Update per-width latency T(W) for executed width w, live R, and empirical probability
++    /// calibration over the available prefix dprob[0..min(w - 1, dprob_n) - 1].
++    void observe(int w, int accepted, const float* dprob, int dprob_n, double round_ms) {
++        if (w < 1 || w > kMaxW) return;
++        const int acc = std::clamp(accepted, 0, w - 1);
++        ++total_rounds_;
++        ++w_hist_[w];
++
++        // 1. Update T(w) with outlier clamping so one OS/cache stall cannot poison T(w).
++        if (std::isfinite(round_ms) && round_ms > 0.2 && round_ms < 250.0) {
++            if (t_n_[w] == 0) {
++                t_ms_[w] = round_ms;
++                t_n_[w] = 1;
++            } else if (round_ms <= 2.2 * t_ms_[w] && round_ms >= 0.45 * t_ms_[w]) {
++                const double alpha = t_n_[w] < 16 ? 0.15 : 0.06;
++                t_ms_[w] = (1.0 - alpha) * t_ms_[w] + alpha * round_ms;
++                ++t_n_[w];
++            }
++
++            // 2. Update live workload throughput R = ema_tok / ema_ms.
++            const double r_alpha = 0.04;
++            ema_tok_ = (1.0 - r_alpha) * ema_tok_ + r_alpha * (double) (acc + 1);
++            ema_ms_ = (1.0 - r_alpha) * ema_ms_ + r_alpha * std::min(round_ms, 2.2 * t_ms(w));
++        }
++
++        // 3. Update conditional acceptance calibration for every draft position reached and available.
++        const int n_drafts = std::min(w - 1, std::max(0, dprob_n));
++        if (dprob != nullptr && n_drafts > 0) {
++            const int reached = std::min(acc + 1, n_drafts);
++            for (int j = 0; j < reached; ++j) {
++                const double raw = std::isfinite((double) dprob[j]) ? (double) dprob[j] : 0.0;
++                const int b = std::clamp((int) (std::clamp(raw, 0.0, 0.9999) * kBins), 0, kBins - 1);
++                constexpr double kMaxWeight = 400.0;
++                if (bin_tot_[b] >= kMaxWeight) {
++                    bin_acc_[b] *= 0.98;
++                    bin_tot_[b] *= 0.98;
++                }
++                bin_tot_[b] += 1.0;
++                if (j < acc) bin_acc_[b] += 1.0;
++            }
++        }
++    }
++
++    double rate_tps() const { return 1000.0 * ema_tok_ / std::max(1.0, ema_ms_); }
++    int64_t rounds() const { return total_rounds_; }
++    int64_t width_count(int w) const { return (w >= 1 && w <= kMaxW) ? w_hist_[w] : 0; }
++
++    void log_summary(int cap) const {
++        const int max_w = std::min(cap, kMaxW);
++        std::fprintf(stderr, "strata hybridspec: rounds=%lld R=%.1f tok/s T_ms=[",
++                     (long long) total_rounds_, rate_tps());
++        for (int w = 1; w <= max_w; ++w)
++            std::fprintf(stderr, "%s%d:%.2f", w == 1 ? "" : " ", w, t_ms(w));
++        std::fprintf(stderr, "] hist=[");
++        bool first = true;
++        for (int w = 1; w <= max_w; ++w) {
++            if (w_hist_[w] > 0) {
++                std::fprintf(stderr, "%s%d:%lld", first ? "" : " ", w, (long long) w_hist_[w]);
++                first = false;
++            }
++        }
++        std::fprintf(stderr, "]\n");
++    }
++
++private:
++    std::array<double, kMaxW + 1> t_ms_{};
++    std::array<int, kMaxW + 1> t_n_{};
++    std::array<double, kBins> bin_acc_{};
++    std::array<double, kBins> bin_tot_{};
++    std::array<int64_t, kMaxW + 1> w_hist_{};
++    double ema_tok_ = 2.3;
++    double ema_ms_ = 10.7;
++    int64_t total_rounds_ = 0;
++};
++
++#ifdef _MSC_VER
++#pragma warning(push)
++#pragma warning(disable : 4996)
++#endif
++inline bool hybridspec_env_on() {
++    static const bool on = [] {
++        const char* v = std::getenv("STRATA_HYBRIDSPEC");
++        return v != nullptr && v[0] != '\0' && v[0] != '0';
++    }();
++    return on;
++}
++
++inline bool hybridspec_log_on() {
++    static const bool on = [] {
++        const char* v = std::getenv("STRATA_HYBRIDSPEC_LOG");
++        return v != nullptr && v[0] != '\0' && v[0] != '0';
++    }();
++    return on;
++}
++#ifdef _MSC_VER
++#pragma warning(pop)
++#endif
++
++}  // namespace strata::spec
+diff --git a/engine/src/program/generate.cpp b/engine/src/program/generate.cpp
+index d3906d2c6..e69bf5d46 100644
+--- a/engine/src/program/generate.cpp
++++ b/engine/src/program/generate.cpp
+@@ -171,6 +171,7 @@
+ #include "strata/spec/draft_policy.hpp"
+ #include "strata/spec/draft_vocab.hpp"
+ #include "strata/spec/window_rule.hpp"
++#include "strata/spec/hybridspec.hpp"
+ #include "strata/spec/ubtree.hpp"
+ #include "strata/spec/draft_source.hpp"
+ #include "strata/spec/suffix_drafter.hpp"
+@@ -1453,6 +1454,7 @@ struct Options {
+     bool draft_mtp_spec_set = false;   ///< --draft-mtp-spec was given: it is also the window the MTP runs when --draft dflash2 falls back to it (the wider --spec was for DFlash2)
+     double draft_mtp_min_p = -1.0;   ///< --draft-mtp-min-p P: the MTP requests' --spec-min-p under --draft auto (-1 = --spec-min-p)
+     int draft_cap = 0;   ///< --draft-cap N: the widest verify window with --draft dflash2 (0 = by card class, see where the drafter loads)
++    bool hybridspec = false;   ///< --hybridspec / STRATA_HYBRIDSPEC=1: opt-in Dinkelbach throughput-aware DFlash2 window controller
+     /// A control vector on the residual stream (strata/kernels/cvec.hpp), with llama.cpp's flags: the
+     /// `experimental-speed-projection` profile passes `--control-vector-scaled FILE:1.0 --control-vector-layer-range
+     /// 4 44 --cvec-mode project --cvec-dir per-layer`.  None by default; --serve switches a loaded one per request.
+@@ -1650,6 +1652,7 @@ void usage() {
+                  "  --draft auto         (serve) both drafters stay current; a request picks one: draft=mtp|dflash2, else --draft-rule df2|mtp|learn;\n"
+                  "                       MTP requests use --draft-mtp-spec N (default 4) and --draft-mtp-min-p P\n"
+                  "  --draft-cap N        the widest verify window with --draft dflash2 (default by card: 8 on Strix Halo / iGPU and on desktop Blackwell cc 12.0 with 15 GB or more, 6 on other Blackwell, --spec as given elsewhere)\n"
++                 "  --hybridspec         opt-in throughput-aware DFlash2 window controller (or STRATA_HYBRIDSPEC=1; learns per-width T(W) and calibrated E[tokens(W)] via Dinkelbach)\n"
+                  "  --control-vector-scaled FILE:SCALE[,...]  a control vector GGUF on the residual stream (llama.cpp's\n"
+                  "                       format; --control-vector FILE = scale 1).  --serve: requests switch it (cvec=0|1)\n"
+                  "  --control-vector-layer-range A B  the layers it follows (inclusive; default 1 .. the last)\n"
+@@ -4329,6 +4332,7 @@ int main(int argc, char** argv) {
+             if (i + 1 >= argc) { std::fprintf(stderr, "%s needs a value\n", what); std::exit(2); }
+             return argv[++i];
+         };
++        if (a == "--hybridspec") { o.hybridspec = true; continue; }
+         bool parsed = true;
+         if (a == "--help" || a == "-h") { usage(); return 0; }
+         else if (a == "--gpu") { (void) next("--gpu"); }   // applied at startup, before any CUDA call
+@@ -19660,6 +19664,9 @@ int main(int argc, char** argv) {
+ #endif
+         strata::core::kfd_settle::settle_before_ready();   // integrated gfx11 under Linux: until the kernel has stopped moving the registered arena (nothing elsewhere)
+         strata::core::manifest::instance().write("ready");   // STRATA_MANIFEST (a no-op unless it is set)
++        const bool hs_on = o.hybridspec || strata::spec::hybridspec_env_on();
++        strata::spec::HybridSpecController hs_ctrl;
++        if (hs_on) std::fprintf(stderr, "strata serve: hybridspec throughput-aware DFlash2 controller enabled\n");
+         // ---- window warm-up (lane DRAFT-COSTS): the first run of a window width builds its graph / pipeline (srv118 CUDA: a capture; Metal: the first execution), so a
+         // width that the policy first picks inside a long request pays it there (M5 Max, IQ3_S: +60 ms on the first five-row lookup round, in the timed code request in 5 of 8 launches
+         // with a table, because the release and the live costs happen to pay it in request 1).  One dummy window per allowed width 1..S, once, before the first request is read; it
+@@ -19690,6 +19697,15 @@ int main(int argc, char** argv) {
+                     std::snprintf(wb, sizeof wb, "%s%d:%.0f", wlist.empty() ? "" : " ", t,
+                                   std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+                     wlist += wb;
++                    if (hs_on && use_df2 && wok && t <= strata::spec::HybridSpecController::kMaxW) {
++                        for (int rep = 0; rep < 2; ++rep) {
++                            const Clock::time_point ts0 = Clock::now();
++                            if (ver.run(t, wtok.data(), 0, win_pool_fn, win_pool_user, wout.data(), werr) && !drive.d.failed) {
++                                const double steady_ms = std::chrono::duration<double, std::milli>(Clock::now() - ts0).count();
++                                hs_ctrl.seed_width(t, steady_ms + (t > 1 ? 1.2 : 0.4));
++                            }
++                        }
++                    }
+                 }
+                 std::fprintf(stderr, "strata serve: window warm-up: ms per width %s, total %.0f ms%s%s\n", wlist.c_str(),
+                              std::chrono::duration<double, std::milli>(Clock::now() - w0).count(), wok ? "" : "; a window failed: ",
+@@ -29318,9 +29334,9 @@ int main(int argc, char** argv) {
+             static thread_local strata::core::Rtx30SpecSelector srv_rtx30_ev(!strata::core::rtx30_q4_resident_card());
+ #endif  // STRATA_RTX30_CUDA
+             static thread_local strata::core::R9700BigramSuffix srv_bigram;
+-            const bool srv_dink_on = (req_df2 || srv_mtp_tree) && strata::core::r9700_q4_draft_part("STRATA_R9700_Q4_DF2_DINK", true) && !o.draft_conf_set;
++            const bool srv_dink_on = !(hs_on && req_df2) && (req_df2 || srv_mtp_tree) && strata::core::r9700_q4_draft_part("STRATA_R9700_Q4_DF2_DINK", true) && !o.draft_conf_set;
+ #ifdef STRATA_RTX30_CUDA
+-            const bool srv_rtx30_ev_on = (req_df2 || use_mtp) &&
++            const bool srv_rtx30_ev_on = !(hs_on && req_df2) && (req_df2 || use_mtp) &&
+                 ((!o.draft_conf_set && strata::core::rtx30_q4_feature_fast("STRATA_RTX30_Q4_SPEC_EV", true)) ||
+                  (strata::core::rtx30_q4_active() && std::getenv("STRATA_RTX30_Q4_SPEC_EV") != nullptr &&
+                   std::getenv("STRATA_RTX30_Q4_SPEC_EV")[0] == '1'));
+@@ -29963,6 +29979,7 @@ int main(int argc, char** argv) {
+                         wr.chain_rows = chain_rows; wr.cap = S_mtp; wr.start = T; wr.spec_min_p = req_spec_min_p;
+                         wr.draft_conf = o.draft_conf; wr.dprob = dprob.data();
+                         T = strata::spec::choose_window(wr);
++                        if (hs_on && req_df2 && draft_on && !first_window) T = hs_ctrl.choose(dprob.data(), (int) dprob.size(), S_mtp);
+                     }
+                     if (first_window) T = merge_T > 0 ? merge_T : 1;
+                     // a repeat of earlier context (prompt lookup) where the MTP's own first guess agrees: the policy takes it
+@@ -30806,6 +30823,8 @@ int main(int argc, char** argv) {
+                     tr_k = 0;
+                 }
+                 if (spec_cost && use_mtp && timed_round && !from_sfx && !win_forced) policy.observe_probs(dwin_s.data(), T_mtp - 1, a);
++                if (hs_on && req_df2 && timed_round && !eos && !from_sfx && chain_n == 0 && !win_forced)
++                    hs_ctrl.observe(T_mtp, a, dwin_s.data(), (int) dwin_s.size(), std::chrono::duration<double, std::milli>(Clock::now() - round0).count());
+                 if (dc_learning || dc_calib) policy.set_busy_age(std::chrono::duration<double>(Clock::now() - dc_busy_since).count());
+                 if (timed_round && !eos && chain_n == 0 && ((sfx_pad > 0 && from_sfx) || win_forced))   // a window run for its size's sake: its time only
+                     policy.observe_forced(T, std::chrono::duration<double, std::milli>(Clock::now() - round0).count());
+@@ -30885,6 +30904,7 @@ int main(int argc, char** argv) {
+                     (long long) tr_hist[8], (long long) tr_hist[9], (long long) tr_hist[10], (long long) tr_hist[11],
+                     (long long) tr_hist[12], (long long) tr_hist[13], (long long) tr_hist[14], (long long) tr_hist[15]);
+             }
++            if (hs_on && use_df2 && strata::spec::hybridspec_log_on()) hs_ctrl.log_summary(S_mtp);
+             if (draft_log && use_df2)
+                 std::fprintf(stderr, "strata draft: request %lld drafter=%s window<=%d tokens=%lld rounds=%lld decode_ms=%.1f keep_ms=%.1f (%.3f per round)\n",
+                              (long long) ++draft_req_count, req_df2 ? "dflash2" : "mtp", S_mtp, (long long) produced_n, (long long) (rounds - rounds_at_start),
+@@ -32901,6 +32921,8 @@ int main(int argc, char** argv) {
+                 chain_rows = chain_st.best_rows;
+                 return k;
+             });
++        const bool cli_hs_on = o.hybridspec || strata::spec::hybridspec_env_on();
++        strata::spec::HybridSpecController cli_hs_ctrl;
+         { const auto lm_ = lookup_size_mask(o); policy.set_sizes(lm_.lo, lm_.hi); }
+         std::vector<int32_t> sbuf((size_t) o.spec, 0);
+         int64_t sfx_windows = 0, sfx_drafts = 0, sfx_ok = 0;
+@@ -33120,6 +33142,7 @@ int main(int argc, char** argv) {
+                 wr.chain_rows = chain_rows; wr.cap = S_mtp; wr.start = T; wr.spec_min_p = o.spec_min_p;
+                 wr.draft_conf = o.draft_conf; wr.dprob = dprob.data();
+                 T = strata::spec::choose_window(wr);
++                if (cli_hs_on && spec_uses_df2 && draft_on && !first_window) T = cli_hs_ctrl.choose(dprob.data(), (int) dprob.size(), S_mtp);
+             }
+ #ifdef STRATA_Q4_OPT   // qwen4-opt: no drafter at all on the q4_lite shape = one-token windows (a lookup draft below can still widen it)
+             if (first_window || (!draft_on && strata::core::q4_opt_enabled())) T = 1;
+@@ -33420,6 +33443,8 @@ int main(int argc, char** argv) {
+                 ++t_cycle_n[(size_t) T];
+             }
+             if (spec_cost && use_mtp && timed_round && !from_sfx) policy.observe_probs(dwin.data(), T_mtp - 1, a);
++            if (cli_hs_on && spec_uses_df2 && timed_round && !from_sfx && chain_n == 0 && t_cycle.empty())
++                cli_hs_ctrl.observe(T_mtp, a, dwin.data(), (int) dwin.size(), round_ms);
+             if (timed_round && chain_n == 0) policy.observe(from_sfx, T, a, sfx_match, round_ms);
+             else if (timed_round) policy.observe_chain(T_mtp, chain_n, a, cm, round_ms);
+             if (rounds % 64 == 0)
+@@ -33440,7 +33465,8 @@ int main(int argc, char** argv) {
+         if (!follow.empty())
+             std::printf("%-24s %lld of %lld emitted tokens differ from the argmax\n", "follow",
+                         (long long) follow_differ, (long long) follow_emitted);
+-        if (o.spec_min_p > 0.0 || o.draft_conf > 0.0 || spec_cost) {   // (any rule that sets the width)
++        if (cli_hs_on && spec_uses_df2 && strata::spec::hybridspec_log_on()) cli_hs_ctrl.log_summary(S_mtp);
++        if (o.spec_min_p > 0.0 || o.draft_conf > 0.0 || spec_cost || cli_hs_on) {   // (any rule that sets the width)
+             std::printf("%-24s", "window sizes");
+             for (size_t i = 1; i < window_hist.size(); ++i) std::printf(" T%zu:%lld", i, (long long) window_hist[i]);
+             std::printf("  (min draft probability %.2f, draft-conf %.2f, cost rule %d)\n", o.spec_min_p, o.draft_conf, spec_cost ? 1 : 0);
+diff --git a/engine/tests/core/hybridspec_test.cpp b/engine/tests/core/hybridspec_test.cpp
+new file mode 100644
+index 000000000..f85a8d1a4
+--- /dev/null
++++ b/engine/tests/core/hybridspec_test.cpp
+@@ -0,0 +1,135 @@
++// Unit tests for strata::spec::HybridSpecController (CPU-only, no GPU needed).
++#include "strata/spec/hybridspec.hpp"
++
++#include <cmath>
++#include <cstdio>
++#include <limits>
++
++namespace {
++
++int g_fail = 0;
++#define CHECK(cond, msg) do { \
++    if (!(cond)) { \
++        std::fprintf(stderr, "FAIL (%s:%d): %s\n", __FILE__, __LINE__, (msg)); \
++        ++g_fail; \
++    } \
++} while (0)
++
++void test_bounds_and_invalid_inputs() {
++    strata::spec::HybridSpecController c;
++    const float p[8] = {0.95f, 0.95f, 0.95f, 0.95f, 0.95f, 0.95f, 0.95f, 0.95f};
++    CHECK(c.choose(nullptr, 8, 8) == 1, "null dprob must return 1");
++    CHECK(c.choose(p, 0, 8) == 1, "dprob_n=0 must return 1");
++    CHECK(c.choose(p, 8, 1) == 1, "cap=1 must return 1");
++    CHECK(c.choose(p, 8, 0) == 1, "cap=0 must return 1");
++
++    const double t4_before = c.t_ms(4);
++    c.seed_width(0, 5.0);
++    c.seed_width(99, 5.0);
++    c.seed_width(4, -1.0);
++    c.seed_width(4, std::numeric_limits<double>::quiet_NaN());
++    CHECK(std::fabs(c.t_ms(4) - t4_before) < 1e-9, "invalid seed_width calls must be ignored");
++
++    // Non-finite draft probabilities must not produce NaN or out-of-bounds width.
++    const float bad_p[4] = {std::numeric_limits<float>::quiet_NaN(), -0.5f, 2.0f, 0.5f};
++    const int w = c.choose(bad_p, 4, 5);
++    CHECK(w >= 1 && w <= 5, "non-finite dprob must stay in [1, cap]");
++}
++
++void test_non_monotone_width_crossover() {
++    // Regression test: a faster larger width (e.g. tensor-core crossover or transient slow W=2)
++    // must keep its measured latency verbatim and be selected over slower narrower widths.
++    strata::spec::HybridSpecController c;
++    c.seed_width(1, 5.0);
++    c.seed_width(2, 25.0);
++    c.seed_width(3, 6.0);
++    CHECK(std::fabs(c.t_ms(1) - 5.0) < 1e-9, "measured W=1 must stay 5.0 ms");
++    CHECK(std::fabs(c.t_ms(2) - 25.0) < 1e-9, "measured W=2 must stay 25.0 ms");
++    CHECK(std::fabs(c.t_ms(3) - 6.0) < 1e-9, "measured W=3 must stay 6.0 ms (not clamped to 25 ms)");
++
++    const float p[2] = {0.99f, 0.99f};
++    CHECK(c.choose(p, 2, 3) == 3, "faster wider width W=3 must beat W=1 and W=2 at p=0.99");
++
++    // Repeated warm-up seeds keep the minimum (filtering cold stalls at W=1).
++    c.seed_width(1, 12.0);
++    CHECK(std::fabs(c.t_ms(1) - 5.0) < 1e-9, "re-seeding slower spike must keep min");
++    c.seed_width(1, 4.0);
++    CHECK(std::fabs(c.t_ms(1) - 4.0) < 1e-9, "re-seeding faster steady measurement updates min");
++
++    // Unmeasured width W=4 extrapolates smoothly from W=3 without mutating W=1..3.
++    CHECK(c.t_ms(4) > 6.0 && c.t_ms(4) < 10.0, "unmeasured W=4 should extrapolate gently above W=3");
++}
++
++void test_outlier_clamping_and_bounded_dprob() {
++    strata::spec::HybridSpecController c;
++    const double curve[8] = {8.35, 9.62, 10.54, 11.39, 12.37, 13.76, 15.93, 17.47};
++    for (int w = 1; w <= 8; ++w) c.seed_width(w, curve[w - 1]);
++
++    // A single 120 ms OS/capture stall must be rejected by the 2.2x outlier clamp.
++    const float p[7] = {0.9f, 0.9f, 0.8f, 0.7f, 0.6f, 0.5f, 0.4f};
++    const double t4_before = c.t_ms(4);
++    c.observe(4, 2, p, 7, 120.0);
++    CHECK(std::fabs(c.t_ms(4) - t4_before) < 1e-9, "120 ms outlier must not poison T(4)");
++
++    // Normal observation smoothly moves T(4).
++    c.observe(4, 3, p, 7, 12.0);
++    CHECK(c.t_ms(4) > t4_before && c.t_ms(4) < 12.0, "valid observation should EMA-update T(4)");
++
++    // Executed width w=12 with only 4 probabilities available must update T(12) safely without OOB read.
++    const float small_p[4] = {0.95f, 0.92f, 0.90f, 0.88f};
++    c.observe(12, 8, small_p, 4, 21.5);
++    CHECK(std::fabs(c.t_ms(12) - 21.5) < 1e-9, "latency for w=12 must still be recorded when dprob_n < w-1");
++    CHECK(c.choose(small_p, 4, 12) <= 5, "choose must stay within dprob_n + 1");
++}
++
++void test_cliff_avoidance_two_gpu_shapes() {
++    // Profile A: RTX 5060 Ti-like sharp +2.17 ms cliff at W=6 -> W=7.
++    strata::spec::HybridSpecController c5060;
++    const double t5060[8] = {8.35, 9.62, 10.54, 11.39, 12.37, 13.76, 15.93, 17.47};
++    for (int w = 1; w <= 8; ++w) c5060.seed_width(w, t5060[w - 1]);
++
++    const float p_cliff67[7] = {0.96f, 0.95f, 0.92f, 0.88f, 0.84f, 0.55f, 0.50f};
++    const int w5060 = c5060.choose(p_cliff67, 7, 8);
++    CHECK(w5060 <= 6 && w5060 >= 4, "5060 Ti profile should stop before W=7 cliff");
++
++    // Profile B: RTX 5090-like even-width sweet spots (W=4, W=6) + sharp +1.79 ms cliff at W=7 -> W=8.
++    strata::spec::HybridSpecController c5090;
++    const double t5090[8] = {4.15, 4.61, 5.27, 5.41, 6.20, 6.33, 7.12, 8.91};
++    for (int w = 1; w <= 8; ++w) c5090.seed_width(w, t5090[w - 1]);
++    CHECK(c5090.rate_tps() > 350.0, "seed_width(1) should scale initial R to fast 5090 latency");
++
++    const float p_cliff78[7] = {0.98f, 0.97f, 0.96f, 0.95f, 0.94f, 0.92f, 0.65f};
++    const int w5090 = c5090.choose(p_cliff78, 7, 8);
++    CHECK(w5090 <= 7 && w5090 >= 4, "5090 profile should skip +1.79 ms W=8 cliff");
++
++    // Low-confidence first draft should collapse straight to W=1 on both cards.
++    const float p_low[7] = {0.10f, 0.10f, 0.10f, 0.10f, 0.10f, 0.10f, 0.10f};
++    CHECK(c5060.choose(p_low, 7, 8) == 1, "low-confidence drafts should pick W=1 on 5060 Ti");
++    CHECK(c5090.choose(p_low, 7, 8) == 1, "low-confidence drafts should pick W=1 on 5090");
++}
++
++void test_online_probability_calibration() {
++    strata::spec::HybridSpecController c;
++    const double before = c.calibrated_prob(0.75);
++    const float p[4] = {0.75f, 0.75f, 0.75f, 0.75f};
++    for (int i = 0; i < 80; ++i) c.observe(2, 0, p, 4, 10.0);
++    const double after = c.calibrated_prob(0.75);
++    CHECK(after < before * 0.5, "online calibration must pull overconfident bucket down");
++    CHECK(c.rounds() == 80 && c.width_count(2) == 80, "round and width histograms must track observations");
++}
++
++}  // namespace
++
++int main() {
++    test_bounds_and_invalid_inputs();
++    test_non_monotone_width_crossover();
++    test_outlier_clamping_and_bounded_dprob();
++    test_cliff_avoidance_two_gpu_shapes();
++    test_online_probability_calibration();
++    if (g_fail != 0) {
++        std::fprintf(stderr, "hybridspec_test: %d failure(s)\n", g_fail);
++        return 1;
++    }
++    std::printf("hybridspec_test: ok\n");
++    return 0;
++}
