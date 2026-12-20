@@ -6,73 +6,34 @@
 
 Windows x64 · Tesla P40 24 GiB (sm_61) · CUDA 12.9 · Ivy Bridge AVX/F16C · Desktop 0.2.35 · Engine 0.1.85 (main)
 
+**Setup r2** · [Замеры / Raw data](legacy-p40/research/swift-0235-r2.json) · [Benchmark](legacy-p40/research/swift-qwen4-bench.mjs) · [13 patches](legacy-p40/patches/index.json) · [PR #8804](https://github.com/Niko1221/Strata/pull/8804)
+
 **[Сравнение / Results](legacy-p40/research/swift-0235-quants.json)** · Swift Heretic UD-IQ4_XS [GGUF 1](https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF/blob/6e756eda6afacf513878395e435ba72364288f1d/Swift-Qwen4-35B-A3B-Uncensored-Heretic-UD-IQ4_XS-00001-of-00002.gguf) · [PLE 2](https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF/blob/6e756eda6afacf513878395e435ba72364288f1d/Swift-Qwen4-35B-A3B-Uncensored-Heretic-UD-IQ4_XS-00002-of-00002.gguf)
 
-| 256K INT8 · HybridSpec | Prefill tok/s | Decode tok/s | Prose + code tok/s | GPU experts | Tasks |
-|---|---:|---:|---:|---:|---:|
-| Heretic IQ3_XXS | 628.44 | 58.24 | 64.15 | 10,240 | 5/6 |
-| Heretic IQ4_XS | 633.78 | 56.25 | 60.25 | 10,240 | 6/6 |
-| Fable Q4_K_XL | 596.97 | 53.07 | 57.84 | 8,255 | 5/6 |
-
-Локальный профиль IQ4_XS. Восемь запросов без кэша и одна пара длинных ответов на модель. Задачи проверяют только шесть конкретных ответов. На 259 608 входных токенах IQ4_XS дал 387,1 и 46,0 ток/с без OOM. Установщик r1 рассчитан на IQ3_XXS.
-
-Local IQ4_XS profile. Eight uncached prompts and one long-output pair per model. The six scored tasks are a small spot check. Different answer lengths affect total time. A cold 259,608-token prompt passed at 387.1 prefill and 46.0 decode tok/s. Setup r1 still requires IQ3_XXS. IQ4_XS uses STRATA_NATIVE_DENSE_ARENA=1, STRATA_ROPE_TABLE_SKIP=1 and HybridSpec with DFlash2.
-
-**[HybridSpec · повтор / retest](legacy-p40/research/swift-0235-repeat.json)** · [PR #10246](https://github.com/Niko1221/Strata/pull/10246)
-
-В исходниках Swift использует адаптивное окно DFlash2. Повтор A–B–B–A на IQ3_XXS дал 63,42 и 64,19 ток/с на длинных ответах (+1,22%). Хеши ответов и рассуждений совпали. На коротких ответах разница +0,09%. В опубликованном Setup r1 пока фиксированный порог.
-
-Swift now enables adaptive DFlash2 in source. The IQ3_XXS ABBA repeat measured 63.42 vs 64.19 tok/s on long outputs (+1.22%), with matching answer and reasoning hashes. Short outputs differed by +0.09%. The r1 installer still uses fixed confidence.
-
-**[0.2.35 · Замеры / Benchmarks](legacy-p40/research/swift-0235-hybridspec.json)** · [0.2.32](legacy-p40/research/swift-qwen4-main-0232.json)
-
-| P40 · Swift Qwen4 · ток/с / tok/s | INT8 | INT8 + HybridSpec | Q4_0 KV | Turbo4 prototype |
+| P40 · IQ4_XS · cold | Requests | Prefill tok/s | Decode tok/s | Seconds / request |
 |---|---:|---:|---:|---:|
-| Префилл / Prefill · 8 | 627.43 | 628.10 | 625.17 | 562.60 |
-| Генерация / Decode · 8 | 58.30 | 58.68 | 56.93 | 56.50 |
-| Длинные ответы / Long outputs · 6 | 60.37 | 60.55 | — | — |
-
-Оставили INT8 и DFlash2 с порогом 0,50. На шести полных ответах по-русски с рассуждениями оба режима выдали по 48 423 токена без кэша. Хеши совпали. Разница HybridSpec в среднем +0,30%, по трём проходам от −8,8% до +8,0%. На одном входе 49 244 токена генерация снизилась с 55,64 до 54,75 ток/с. Обе экспериментальные правки исключены.
-
-Kept INT8 and DFlash2 with confidence 0.50. Six complete Russian generations per mode yielded 48,423 tokens each including reasoning, zero cache hits and identical output hashes. HybridSpec averaged +0.30% with paired changes from −8.8% to +8.0%. One 49,244-token input gave 55.64 vs 54.75 tok/s. Neither experiment ships. Turbo4 used a local adaptation of the [Atomic runtime](https://github.com/AtomicBot-ai/atomic-llama-cpp-turboquant) with Strata's cache layout.
-
-[12 patches](legacy-p40/patches/index.json) · [#5830](https://github.com/Niko1221/Strata/commit/dee9d8357) and [#7775](https://github.com/Niko1221/Strata/commit/b569fd723) are upstream. Desktop 0.2.35 uses the 0.1.85 version reported by the source build at `1503ce9f3`.
-
-**Previous r7 · [40 холодных запросов и тест кэша / 40 cold runs and cache test](legacy-p40/research/swift-qwen4-20261216.json)**
-
-DFlash2 Q4_0 · `--spec 4 --draft-conf 0.50` · BF16 mmproj CPU × 16 · 10,240 GPU experts · 200 MiB reserve.
-
-| P40 · Swift Qwen4 | r6 engine, default grid | r7 Pascal Grid |
-|---|---:|---:|
-| Long prefill · tok/s | 623.25 | 633.26 |
-| Decode · tok/s | 58.30 | 58.16 |
-| 4 requests · s | 43.36 | 42.86 |
-
-Холодный запрос на 259 608 токенов завершился без OOM за 654,4 с. Префилл 398,7 ток/с, генерация 49,8 ток/с.
-
-Два повторных вопроса по документу после системного сообщения заняли в среднем 0,421 с вместо 17,985 с. Ускорение в 42,7 раза относится к повторному использованию 10 944 токенов. Вся серия с первым чтением ускорилась в 2,86 раза. Один проход на версию.
-
-A cold 259,608-token prompt completed in 654.4 s without OOM. Prefill 398.7 tok/s, decode 49.8 tok/s.
-
-Two follow-ups on a document after a system message averaged 0.421 s vs 17.985 s. The 42.7× speedup comes from reusing 10,944 tokens. The full three-question sequence including cold input was 2.86× faster. One sequence per version.
-
-[Previous Swift runs](legacy-p40/research/swift-qwen4-20261214.json) · [System cache](legacy-p40/research/qwen4-system-20261214.json) · [CUDA Q8 wide](legacy-p40/research/qwen4-cuda-hc-wide-20261212.json)
+| Control · A + E | 16 | 632.22 | 56.42 | 10.77 |
+| PR #8804 switches · B + D | 16 | 638.06 | 56.35 | 10.69 |
+| B + FUSE_INJECT · C | 8 | 647.42 | 57.92 | 10.48 |
+| P40 r2 profile · F | 8 | 650.89 | 60.84 | 10.06 |
 
 ## Русский
 
-Для Swift включён STRATA_I8_PASCAL_GRID=1. Длинный префилл ускорился на 1,6%. В таблице два контрольных и три оптимизированных прохода на четырёх русских запросах без кэша. Хеши ответов и рассуждений совпали. Патч SWAR из #9875 для IQ3_XXS на P40 не ускорил генерацию и исключён.
+Установщик без весов. Поддерживает Swift Heretic UD-IQ4_XS и прежние варианты IQ3_XXS. Выберите папку с двумя GGUF и Loop T2. Для измеренного профиля нужны также DFlash2 и BF16 mmproj. Автозапуск при входе в Windows. На P40 все 10 240 экспертов в VRAM, PLE в ОЗУ. Резерв 200 МиБ, Vision CPU ×16, бюджет 1024 токена.
 
-Поместите оба GGUF и Loop T2 в одну папку, для Tanarchy переименуйте PLE как указано ниже и выберите папку в Setup. Для измеренного профиля добавьте DFlash2. Без него используется кириллический MTP. Чистая установка включает автозапуск Windows. Модель скачивается отдельно.
+Пара флагов из PR дала +0,92% префилла, совпали хеши всех 16 ответов и рассуждений. В r2 четыре операции префилла объединяются на блоках от 512 токенов. На запросах с журналами изменились все восемь текстов, числа остались верными. Длина генерации влияет на итоговое время. На 12 коротких входах, включая рассказ и код, хеши совпали с контролем. Холодный вход 259 608 токенов прошёл без OOM за 645,6 с (403,8 ток/с префилл, 45,8 генерация).
 
 ## English
 
-Swift uses STRATA_I8_PASCAL_GRID=1. Long prefill improved by 1.6%. The table compares two reference and three optimized passes on four uncached Russian prompts. Answer and reasoning hashes matched. The IQ3_XXS adaptation of #9875 did not improve P40 decode and was excluded.
+No weights bundled. Select a folder containing both Swift Heretic UD-IQ4_XS shards and Loop T2. Add DFlash2 and BF16 mmproj to match these tests. Legacy IQ3_XXS profiles remain supported. Windows sign-in startup, 200 MiB reserve, CPU vision ×16 with a 1024-token image budget.
 
-Put both GGUF files and Loop T2 in one folder, rename the PLE file for Tanarchy as shown below and select the folder in Setup. Add DFlash2 for the measured profile. Without the pack, Setup uses Cyrillic MTP. A fresh install enables Windows sign-in startup. Download model weights separately.
+The PR pair improved prefill by 0.92% with all 16 answer and reasoning hashes unchanged. The separate r2 profile gates four fusions at 512 tokens per chunk. All eight pump outputs changed, all numeric checks passed. Fewer generated tokens also reduced elapsed time. All 12 short-input cases matched control hashes. One cold 259,608-token prompt completed in 645.6 s at 403.8 prefill and 45.8 decode tok/s, no OOM.
 
-## Установка и файлы
+Run `node legacy-p40/research/swift-qwen4-bench.mjs local MODEL_ID` with the local Desktop API. Set STRATA_BENCH_WIDE=near for the near-limit prompt. The JSON lists changed settings, per-request timings, hashes, OCR and slower trials. Nonstandard local benchmark with unlocked clocks.
 
-- **[Swift Heretic](https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF/tree/6e756eda6afacf513878395e435ba72364288f1d)** · GSQ-RCO IQ3_XXS × 2 + mmproj BF16 + [Loop T2](https://huggingface.co/strata-engine/Qwen4-35B-A3B-Strata/blob/7075570aadec5c33168c9295521d032bc2b83c48/Qwen4-35B-A3B-Loop.safetensors). Отдельная папка, имена исходные. Use a separate folder and keep original names.
+[HybridSpec on IQ3](legacy-p40/research/swift-0235-repeat.json) · [KV experiments](legacy-p40/research/swift-0235-hybridspec.json) · [Prior Pascal Grid](legacy-p40/research/swift-qwen4-20261216.json)
+
+- **[Swift Heretic (legacy IQ3)](https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF/tree/6e756eda6afacf513878395e435ba72364288f1d)** · GSQ-RCO IQ3_XXS × 2 + mmproj BF16 + [Loop T2](https://huggingface.co/strata-engine/Qwen4-35B-A3B-Strata/blob/7075570aadec5c33168c9295521d032bc2b83c48/Qwen4-35B-A3B-Loop.safetensors). Отдельная папка, имена исходные. Use a separate folder and keep original names.
 - **Tanarchy** · [GGUF 1](https://huggingface.co/tanarchy/Qwen4-35B-A3B-Uncensored-GSQ-RCO-GGUF/blob/26df5ebf9e55cadc171426085f9344b3d7e6939d/Qwen4-35B-A3B-Uncensored-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf) · [GGUF 2 · PLE Q8_0](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/blob/5ad37d0645bfce69cab202c1077fad1243e25bed/ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf) · [Loop T2](https://huggingface.co/strata-engine/Qwen4-35B-A3B-Strata/blob/7075570aadec5c33168c9295521d032bc2b83c48/Qwen4-35B-A3B-Loop.safetensors)
 - **Tanarchy PLE filename / Имя PLE Tanarchy** · `Qwen4-35B-A3B-Uncensored-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf`
 - **DFlash2** · [Source](https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2/tree/162f0a55c9d0649a91eaf7d4514df15f6c5c95c8) · [Packer](terminal/tools/dflash2_pack.py) · `--q4_0-selector` · `qwen4-35b-a3b-dflash2.q4_0-selq4.pack`

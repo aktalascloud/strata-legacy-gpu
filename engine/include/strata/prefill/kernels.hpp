@@ -10,8 +10,20 @@
 #include "strata/kernels/qsa_decode_attn.hpp"
 
 #include <cstdint>
+#include <cstdlib>
 
 namespace strata::prefill {
+
+// Opt-in per-chunk threshold for the four prefill fusions. Small chunks can
+// change rounding without enough parallel work to pay for the fused path.
+inline bool pf_fusion_size_ok(int64_t tokens) {
+    static const int64_t min_tokens = [] {
+        const char* value = std::getenv("STRATA_PF_FUSION_MIN_T");
+        return value ? std::atoll(value) : 0LL;
+    }();
+    return tokens >= min_tokens;
+}
+
 
 // ---- hyper-connection (n_embd 2560, hc 4, hc_lr 320)
 /// xn[t, c*2560 + d] = R[t,c,d] * rsqrt(mean_d R[t,c,:]^2 + eps) * w_norm[c*2560 + d]; also its BF16 image.

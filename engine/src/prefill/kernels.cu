@@ -5161,7 +5161,7 @@ void gr_write_norm_rs(float* R, const float* bo, const float* inj, int64_t inj_l
     }
 #if !defined(__HIPCC__)
     if constexpr ((N & 3) == 0) {
-        if (pf_fuse_combine_write_on() && T >= 64 && (eff_ldx & 3) == 0 &&
+        if (pf_fuse_combine_write_on() && T >= 64 && pf_fusion_size_ok(T) && (eff_ldx & 3) == 0 &&
             (((uintptr_t) R | (uintptr_t) bo | (uintptr_t) w_norm_next) & 15u) == 0 &&
             (((uintptr_t) xn16) & 7u) == 0 &&
             (xn16_lo == nullptr || (((uintptr_t) xn16_lo) & 7u) == 0)) {
@@ -5694,6 +5694,7 @@ void gdn_conv(float* history, const float* qkv, const float* conv_w, float* h, i
             fused_mode = 2;
         }
 #endif
+        if (!pf_fusion_size_ok(T)) fused_mode = 0;
         const bool fused = fused_mode != 0;
         if (fused_mode >= 2) {
             gdn_conv_w_kernel<<<dim3(C / 128, (unsigned) ((T + 4 * CONVW_TOK - 1) / (4 * CONVW_TOK))), 128, 0,

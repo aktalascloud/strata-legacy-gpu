@@ -20,3 +20,5 @@
 [Engine 05](engine/05-hybridspec.patch) · [HybridSpec by Nils Jannasch](https://github.com/Niko1221/Strata/pull/10246) · MSVC C1061 fix. Swift автоматически выбирает окно DFlash2 при включённом STRATA_HYBRIDSPEC=1. Adaptive DFlash2 width for Swift. Set STRATA_HYBRIDSPEC=0 to disable.
 
 [Engine 06](engine/06-help-percent.patch) · [sm_61 PR #13](https://github.com/7mz4-dev/sm_61-Strata-Special-Kernels/pull/13) · Исправление вывода % / Escape literal percent in --help.
+
+[Engine 07](engine/07-iq4-prefill-threshold.patch) · Порог объединения операций на префилле IQ4_XS / STRATA_PF_FUSION_MIN_T limits four opt-in fusion paths to chunks of at least 512 tokens in the Swift IQ4_XS profile. Unset retains upstream behavior.

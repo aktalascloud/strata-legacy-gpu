@@ -6118,7 +6118,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
                 if (!upmixed && !bf16_proj(m.gemm, wu, m.lo16, m.gated, T, su, err, 0, m.lo16_lo, 0, m.cs)) return false;
                 pt.mark(kPfHcInj, cs);
 #if !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL)
-                if (!hcd && inj_ready && pf_fuse_inject_mode() == 2 && inj_alt != nullptr) {
+                if (!hcd && inj_ready && pf_fusion_size_ok(T) && pf_fuse_inject_mode() == 2 && inj_alt != nullptr) {
                     if (!bf16_proj(m.gemm, wi, m.xn16, inj_alt, T, si, err, 0, m.xn16_lo, ldx != D ? ldx : 0, m.cs, xf16)) return false;
                     std::vector<float> got((size_t) T * HC), ref((size_t) T * HC);
                     cudaMemcpyAsync(got.data(), inj_cur, got.size() * 4, cudaMemcpyDeviceToHost, m.cs);
@@ -6874,7 +6874,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
                         if (wgi->kind != core::WeightKind::Bf16InF32) { err = "prefill: shared gate is not BF16"; return false; }
                         bool sg_done = rsh_cat_done && rsh_sg_pad > 0;
 #if !defined(__HIPCC__) && !defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL)
-                        if (!sg_done && pf_sg_dot() && !m.mixed_bf_lo && !m.f16_io && wgi->data && wgi->ne0 == N && wgi->ne1 <= 1)
+                        if (!sg_done && pf_fusion_size_ok(T) && pf_sg_dot() && !m.mixed_bf_lo && !m.f16_io && wgi->data && wgi->ne0 == N && wgi->ne1 <= 1)
                             sg_done = bf16_dot_rows(m.mixed_bf, (const uint16_t*) wgi->data, m.sg, T, m.cs);
 #endif
                         if (!sg_done) {
@@ -9319,7 +9319,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
                             !ranges_overlap(m.xn16, xn16_bytes, m.sg, (size_t) T * sizeof(float));
                         combine_deferred = !peer_now && !dbg_nan && !dual_coda_m && !row_sd_on &&
                                            (!dm16_used || rows_cpu == 0) &&
-                                           !m.xn16_lo && xn16_safe && pf_fuse_combine_write_on() && T >= 64 && fuse_m;
+                                           !m.xn16_lo && xn16_safe && pf_fusion_size_ok(T) && pf_fuse_combine_write_on() && T >= 64 && fuse_m;
                     }
 #endif
                     if (!combine_deferred) {
@@ -9423,7 +9423,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
 #else
                         !xf16;
 #endif
-                    if (!cv_fused && !m.xn16_lo && xf16_ok && !pf_hcdown() && pf_fuse_inject_mode() > 0 && T >= 64 && inj_alt != nullptr) {
+                    if (!cv_fused && !m.xn16_lo && xf16_ok && !pf_hcdown() && pf_fusion_size_ok(T) && pf_fuse_inject_mode() > 0 && T >= 64 && inj_alt != nullptr) {
                         const core::WeightRef* cand = need(vn, half == 0 ? "hc_ffn_inject.weight" : "hc_attn_inject.weight", err);
                         if (!cand) return false;
                         if (cand->kind == core::WeightKind::Bf16InF32 && cand->data && cand->q8_scale == nullptr &&
@@ -9478,7 +9478,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
                     uint16_t* xn16_wr = m.xn16;
 #if defined(STRATA_USE_HIP)
                     if (win && use_r16 && !m.xn16_lo && !m.lo16_lo && !xf16 &&
-                        !pf_hcdown() && pf_fuse_inject_mode() == 1 && LR == 256 &&
+                        !pf_hcdown() && pf_fusion_size_ok(T) && pf_fuse_inject_mode() == 1 && LR == 256 &&
                         strata::core::r9700_pf_fast() && r97_fuse_down) {
                         if (wdn && wdn->kind == core::WeightKind::Bf16InF32 && (wdn->data || wdn->hc_q8) &&
                             wdn->q8_scale == nullptr && wdn->ne0 == D && wdn->ne1 == LR) {
@@ -9489,7 +9489,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
 #if !defined(__HIPCC__) && !defined(STRATA_USE_HIP)
                     if (r16_live) {
                         const bool want_xnfp8 = xn_fp8_fits && win != nullptr && ldx == D && !m.xn16_lo && !xf16 &&
-                                                pf_fuse_inject_mode() == 1;
+                                                pf_fusion_size_ok(T) && pf_fuse_inject_mode() == 1;
                         if (half == 1 && moe_combine_deferred) {
                             if (moe_combine_dm16) {
                                 const uint16_t* dm16p = reinterpret_cast<const uint16_t*>(m.Dm);

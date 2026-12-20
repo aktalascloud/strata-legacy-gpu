@@ -13,7 +13,8 @@
     9,
     10,
     11,
-    12
+    12,
+    13
   ],
   "entries": [
     {
@@ -87,6 +88,12 @@
       "patch": "engine/06-help-percent.patch",
       "sha256": "a30e103e6d217b65a74a327f17c6b82a3dbdc031354719fbaac8133775f94f16",
       "files": 1
+    },
+    {
+      "id": 13,
+      "patch": "engine/07-iq4-prefill-threshold.patch",
+      "sha256": "3901cb65f9d544e4d4293c05b095872f86ff430d2aad5b289178af63378df0b2",
+      "files": 3
     }
   ]
 }

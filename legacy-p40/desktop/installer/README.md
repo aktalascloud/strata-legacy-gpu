@@ -2,8 +2,9 @@
 
 The installer bundles Desktop 0.2.35, the main 0.1.85 Pascal CUDA 12.9 engines, CPU vision, Control and Harness. It uses local model files. A clean installation registers the Windows sign-in entry and restores the saved Qwen4 profile.
 
-- Required: one pair of GSQ-RCO IQ3_XXS shards (Swift Heretic or Tanarchy) and the official Loop T2 adapter. [Model files](../../../README.md#русский)
+- Required: the Swift Heretic UD-IQ4_XS pair or a GSQ-RCO IQ3_XXS pair (Swift Heretic or Tanarchy) and the official Loop T2 adapter. [Model files](../../../README.md#русский)
 - Optional: the Q4_0 DFlash2 pack with Q4_0 selector and the Q8_0 projector or Swift BF16 projector. Setup verifies their SHA-256. With both files present, it starts Loop T2 with DFlash2 window 4 and CPU vision. Without the pack it uses Cyrillic MTP 2.
+- Swift IQ4_XS uses its own embedded block 40 for offline draft preparation. With the DFlash2 pack, HybridSpec selects the width. STRATA_PF_FUSION_MIN_T=512 gates PF_FUSE_COMBINE_WRITE, PF_FUSE_INJECT, PF_SG_DOT and GDN_CONVL2 by prefill chunk size. For full control behavior unset all four STRATA_ switches. Larger prompts may produce different tokens.
 - The profile uses 262,144 tokens, resident INT8 KV and a 200 MiB VRAM reserve. Ponytail, durable local memory and the ranked anonymous FreeLLM catalog are included.
 - The DFlash2 profile enables INT8 expert down projections during prefill on P40. This changes rounding. `STRATA_I8_IQ_DOWN=0` restores the previous projection path.
 - The r5 DFlash2 profile uses `STRATA_HC_Q8=1` and `STRATA_HC_Q8_WIDE=1` for decode. Set the latter to 0 to compare with ordinary Q8. [P40 measurements](../../research/qwen4-cuda-hc-wide-20261212.json)

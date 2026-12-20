@@ -12,6 +12,7 @@ import sys
 LABEL = 'Qwen4 35B Uncensored Loop T2 + MTP Cyrillic'
 SHARD = 'Qwen4-35B-A3B-Uncensored-GSQ-RCO-IQ3_XXS-0000{}-of-00002.gguf'
 SWIFT = 'Swift-Qwen4-35B-A3B-Uncensored-Heretic-GSQ-RCO-IQ3_XXS-0000{}-of-00002.gguf'
+SWIFT4 = SWIFT.replace('GSQ-RCO-IQ3_XXS', 'UD-IQ4_XS')
 LOOP = 'Qwen4-35B-A3B-Loop.safetensors'
 DRAFT = 'qwen4-35b-a3b-dflash2.q4_0-selq4.pack'
 MMPROJ = 'mmproj-Qwen4-35B-A3B-Q8_0.gguf'
@@ -28,12 +29,16 @@ def local_asset(folder, name, checksum):
 
 
 def prepare(root, model_dir):
-    pairs = [(model_dir / pattern.format(1), model_dir / pattern.format(2)) for pattern in (SWIFT, SHARD)]
+    pairs = [(model_dir / pattern.format(1), model_dir / pattern.format(2)) for pattern in (SWIFT4, SWIFT, SHARD)]
     complete = [pair for pair in pairs if all(path.is_file() for path in pair)]
-    if len(complete) != 1:
-        raise ValueError('Choose one complete Swift Heretic or Qwen4 IQ3_XXS pair in its own folder.')
+    if not complete or (len(complete) > 1 and complete[0] != pairs[0]):
+        raise ValueError('Choose a Swift Heretic IQ4_XS pair or one complete IQ3_XXS pair in its own folder.')
     shard1, shard2 = complete[0]
-    swift = shard1.name == SWIFT.format(1)
+    iq4 = shard1.name == SWIFT4.format(1)
+    swift = iq4 or shard1.name == SWIFT.format(1)
+    if iq4:
+        local_asset(model_dir, shard1.name, '542f942e81aade39c86a9035063b9e84d1ae06787c54cf3d4f043dd0b62e3f7f')
+        local_asset(model_dir, shard2.name, '419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4')
     for path in (shard1, shard2, model_dir / LOOP):
         if not path.is_file():
             raise ValueError(f'Missing local Qwen4 file: {path.name}')
@@ -52,8 +57,10 @@ def prepare(root, model_dir):
     for key in ('STRATA_NO_ACQUIRE', 'PYTHONHOME', 'PYTHONPATH', 'STRATA_API_KEY', 'STRATA_DESKTOP_AUTOSTART_MODEL'):
         env.pop(key, None)
     subprocess.run([sys.executable, '-X', 'utf8', '-B', str(control / 'setup.py'), '--feed', str(root / 'components'), '--family', 'qwen4-35b-a3b',
-                    '--model', 'GSQ-RCO-IQ3_XXS', '--custom-label', LABEL, '--context', '262144', '--kv', 'int8',
+                    '--model', 'UD-IQ4_XS' if iq4 else 'GSQ-RCO-IQ3_XXS', '--custom-label', LABEL, '--context', '262144', '--kv', 'int8',
                     '--vram-reserve-mib', '200', '--vision', 'no', '--loop', 'on', '--mtp', 'on', '--effort', 'high',
+                    # Swift UD-IQ4_XS embeds blk.40, unlike the stock UD model.
+                    *(['--mtp-sidecar', str(shard1)] if iq4 else []),
                     '--gguf-dir', str(model_dir), '--gguf-file', f'shard1={shard1}', '--gguf-file', f'shard2={shard2}',
                     '--data-dir', str(root / 'model-data'), '--yes', '--no-start', '--no-browser'], env=env, check=True)
     profiles = [(path, json.loads(path.read_text(encoding='utf-8-sig'))) for path in install.glob('strata-*custom-*.json')]
@@ -80,6 +87,10 @@ def prepare(root, model_dir):
         if swift:
             cfg['env']['STRATA_I8_PASCAL_GRID'] = '1'
             cfg['env']['STRATA_HYBRIDSPEC'] = '1'
+        if iq4:
+            cfg['env'].update(STRATA_NATIVE_DENSE_ARENA='1', STRATA_ROPE_TABLE_SKIP='1',
+                              STRATA_PF_FUSE_COMBINE_WRITE='1', STRATA_PF_FUSE_INJECT='1',
+                              STRATA_PF_SG_DOT='1', STRATA_GDN_CONVL2='1', STRATA_PF_FUSION_MIN_T='512')
         draft_flags = [
             '--draft', 'dflash2', '--draft-model', str(draft), '--draft-fallback', 'none',
             '--draft-tap', 'block-input', '--mtp-draft-vocab', str(runtime / 'draft_vocab.bin'),
@@ -99,10 +110,10 @@ def prepare(root, model_dir):
             raise ValueError('The Qwen4 CPU vision reader is missing.')
         args = cfg['args']
         cfg.update(vision={'exe': str(vision), 'mmproj': str(mmproj), 'model': args[args.index('--native') + 1],
-                           'gpu': False, 'threads': 16, 'max_tokens': 300},
+                           'gpu': False, 'threads': 16, 'max_tokens': 1024 if iq4 else 300},
                    ui_vision_enabled=True, ui_vision_chosen=True, ui_vision_device='cpu')
     if swift:
-        cfg['display_name'] = 'Swift Qwen4 Heretic Loop T2 + ' + ('DFlash2' if draft else 'MTP Cyrillic')
+        cfg['display_name'] = 'Swift Qwen4 Heretic ' + ('IQ4_XS ' if iq4 else '') + 'Loop T2 + ' + ('DFlash2' if draft else 'MTP Cyrillic')
     cfg['ui_resource_profile'] = 'performance'
     profile.write_text(json.dumps(cfg, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     (install / 'models-directory.txt').write_text(str(model_dir) + '\n', encoding='utf-8')
