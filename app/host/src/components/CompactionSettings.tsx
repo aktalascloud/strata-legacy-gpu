@@ -11,14 +11,14 @@ export function CompactionSettings() {
   const [notice, setNotice] = useState('');
   useEffect(() => {
     let live = true;
-    api.get<Policy>('/api/agent/compaction').then(value => { if (live) setPolicy(value); })
+    api.get<Policy>('/api/agent/compaction-policy').then(value => { if (live) setPolicy(value); })
       .catch(() => { if (live) setNotice('Could not load compaction settings.'); });
     return () => { live = false; };
   }, []);
   async function save() {
     if (!policy) return;
     setPending(true); setNotice('');
-    try { setPolicy(await api.post<Policy>('/api/agent/compaction', policy)); setNotice('Saved.'); }
+    try { setPolicy(await api.post<Policy>('/api/agent/compaction-policy', policy)); setNotice('Saved.'); }
     catch { setNotice('Could not save compaction settings.'); }
     finally { setPending(false); }
   }

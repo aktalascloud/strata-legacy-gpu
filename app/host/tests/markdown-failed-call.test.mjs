@@ -9,7 +9,7 @@ import { build } from 'esbuild';
 
 const root = resolve(import.meta.dirname, '..');
 const bundle = await build({
-  stdin: { contents: `import React from 'react'; import { renderToStaticMarkup } from 'react-dom/server'; import { Markdown, continuesParagraph, failedCall } from './src/components/Markdown.tsx'; export { continuesParagraph, failedCall }; export const html = text => renderToStaticMarkup(React.createElement(Markdown, { text }));`, resolveDir: root, loader: 'ts' },
+  stdin: { contents: `import React from 'react'; import { setTranslationLanguage } from './src/lib/i18n'; import { renderToStaticMarkup } from 'react-dom/server'; import { Markdown, continuesParagraph, failedCall } from './src/components/Markdown.tsx'; setTranslationLanguage('en'); export { continuesParagraph, failedCall }; export const html = text => renderToStaticMarkup(React.createElement(Markdown, { text }));`, resolveDir: root, loader: 'ts' },
   bundle: true, write: false, platform: 'node', format: 'cjs', jsx: 'automatic', external: ['katex', 'katex/dist/katex.min.css'],
   plugins: [{ name: 'stub', setup(b) {
     b.onResolve({ filter: /^\.\/ui$/ }, () => ({ path: 'ui', namespace: 'test-stub' }));

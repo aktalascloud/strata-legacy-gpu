@@ -324,6 +324,42 @@ index bbb7af123..2a8d1477c 100644
 +  deleteSession(legacy.id);
 +  assert.equal(fromStore(legacy.id), undefined);
  });
+diff --git a/app/host/tests/chat-shell.test.mjs b/app/host/tests/chat-shell.test.mjs
+index dfd44ea09..8d7c7eaf9 100644
+--- a/app/host/tests/chat-shell.test.mjs
++++ b/app/host/tests/chat-shell.test.mjs
+@@ -32,14 +32,16 @@ test('native file actions use explicit argument arrays and reject traversal and
+  const root=await mkdtemp(join(tmpdir(),'strata-artifact-test-'));
+  try {
+   const examplesDir=join(root,'examples'),previewsDir=join(root,'copies');await mkdir(examplesDir);
+-  await writeFile(join(examplesDir,'a file.md'),'Example');await writeFile(join(root,'private.md'),'Outside');await symlink(join(root,'private.md'),join(examplesDir,'outside.md'));
++  await writeFile(join(examplesDir,'a file.md'),'Example');await writeFile(join(root,'private.md'),'Outside');const outside=process.platform==='win32'?'/examples/link/private.md':'/examples/outside.md';
++  if(process.platform==='win32') await symlink(root,join(examplesDir,'link'),'junction');
++  else await symlink(join(root,'private.md'),join(examplesDir,'outside.md'));
+   const calls=[];const deps={examplesDir,previewsDir,platform:'darwin',launch:async(...args)=>calls.push(args)};
+   await openArtifact({action:'reveal',path:'/examples/a file.md'},deps);
+   assert.deepEqual(calls[0],['open',['-R',await realpath(join(examplesDir,'a file.md'))]]);
+   await openArtifact({action:'open',name:'../notes.md',content:'Exported preview'},deps);
+   assert.equal(await readFile(calls[1][1][0],'utf8'),'Exported preview');
+   await assert.rejects(openArtifact({action:'open',path:'/examples/../private.md'},deps));
+-  await assert.rejects(openArtifact({action:'open',path:'/examples/outside.md'},deps));
++  await assert.rejects(openArtifact({action:'open',path:outside},deps));
+   await assert.rejects(openArtifact({action:'open',path:'/etc/passwd'},deps));
+   await assert.rejects(openArtifact({action:'open',name:'bad.app',content:'No'},deps));
+   assert.equal(calls.length,2);
+diff --git a/app/host/tests/chat-visual-progress.test.mjs b/app/host/tests/chat-visual-progress.test.mjs
+index fcbdc0454..241cceb2b 100644
+--- a/app/host/tests/chat-visual-progress.test.mjs
++++ b/app/host/tests/chat-visual-progress.test.mjs
+@@ -56,7 +56,7 @@ test('ActivityGroups maps strata-visual-browser & workspace_search properly and
+ });
+ 
+ test('deriveStages extracts explicit todo_write stages and falls back cleanly on >=3 tool sequences', async () => {
+-  const S = await loadTs('components/StageChecklist.tsx');
++  const S = await loadTs('lib/stage-checklist.ts');
+ 
+   // Below 3 tools without todo_write: stays minimal (null)
+   assert.equal(S.deriveStages([
 diff --git a/app/host/tests/cloudflared-find.test.mjs b/app/host/tests/cloudflared-find.test.mjs
 index 6c34f9ad0..1f17074fd 100644
 --- a/app/host/tests/cloudflared-find.test.mjs
@@ -401,10 +437,10 @@ index 000000000..0d1403274
 +});
 diff --git a/app/host/tests/compaction-http.test.mjs b/app/host/tests/compaction-http.test.mjs
 new file mode 100644
-index 000000000..1f31ae06a
+index 000000000..9a1802a86
 --- /dev/null
 +++ b/app/host/tests/compaction-http.test.mjs
-@@ -0,0 +1,32 @@
+@@ -0,0 +1,36 @@
 +import { test } from 'node:test';
 +import assert from 'node:assert/strict';
 +import { spawn } from 'node:child_process';
@@ -422,16 +458,20 @@ index 000000000..1f31ae06a
 +  const start = async () => {
 +    host = spawn(process.execPath, ['server/index.mjs'], { cwd: resolve(import.meta.dirname, '..'),
 +      env: { ...process.env, STRATA_HOME: home, STRATA_INSTALL_DIR: join(home, 'install'), STRATA_MODELS_DIR: join(home, 'models'), STRATA_PORT: String(port), STRATA_FORCE_DEMO: '1', STRATA_TEST_HARDWARE: ROOMY_HOST }, stdio: 'ignore' });
-+    for (let i = 0; i < 120; i++) { try { const r = await fetch(`http://127.0.0.1:${port}/api/agent/compaction`); if (r.ok) return; } catch {} await new Promise(r => setTimeout(r, 100)); }
++    for (let i = 0; i < 120; i++) { try { const r = await fetch(`http://127.0.0.1:${port}/api/agent/compaction-policy`); if (r.ok) return; } catch {} await new Promise(r => setTimeout(r, 100)); }
 +    throw new Error('test host did not start');
 +  };
 +  const stop = async () => { if (host?.exitCode === null) { const done = new Promise(r => host.once('exit', r)); host.kill(); await done; } };
 +  t.after(async () => { await stop(); try { await rm(home, { recursive: true, force: true, maxRetries: 3 }); } catch {} });
-+  const request = (method, body) => fetch(`http://127.0.0.1:${port}/api/agent/compaction`, { method, ...(body ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}) });
++  const request = (method, body) => fetch(`http://127.0.0.1:${port}/api/agent/compaction-policy`, { method, ...(body ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}) });
 +  await start();
 +  assert.deepEqual(await (await request('GET')).json(), { thresholdTokens: 0, keepMessages: 0 });
 +  assert.equal((await fetch(`http://127.0.0.1:${port}/api/setup/step`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ step: 2, dismissed: true }) })).status, 200);
++  const ratio = async () => (await fetch(`http://127.0.0.1:${port}/api/agent/compaction`)).json();
++  const before = await ratio();
++  assert.ok(before.effective.thresholdRatio > 0);
 +  assert.equal((await request('POST', { thresholdTokens: 50000, keepMessages: 5 })).status, 200);
++  assert.deepEqual(await ratio(), before);
 +  assert.equal((await request('POST', { thresholdTokens: -1, keepMessages: 5 })).status, 400);
 +  await stop(); await start();
 +  assert.deepEqual(await (await request('GET')).json(), { thresholdTokens: 50000, keepMessages: 5 });
@@ -851,6 +891,37 @@ index 767bf122e..2caf81844 100644
  test('a plain load fetches the tuned drafter with the 12 hour rule, then plans again', async () => {
    const f = fixture({ plan: planAfterFetch });
    try {
+diff --git a/app/host/tests/drafting.test.mjs b/app/host/tests/drafting.test.mjs
+index 9d207fcd4..25b6290b0 100644
+--- a/app/host/tests/drafting.test.mjs
++++ b/app/host/tests/drafting.test.mjs
+@@ -139,7 +139,7 @@ test('Settings > Native engine settings hides the Drafting row where it has no c
+   for (const f of NATIVE_FIELDS) assert.ok(!('notForModel' in f) && !('forModel' in f), f.id);
+   assert.ok(!NATIVE_FIELDS.some(f => f.id === 'ds_experts'), 'the DeepSeek Speed row is gone');
+   const settings = read('../src/components/NativeSettings.tsx');
+-  assert.match(settings, /\(native\?\.fields \?\? \[\]\)\.filter\(f => \(f\.id !== 'drafting' \|\| draftingOffered\)/);
++  assert.match(settings, /\[\.\.\.\(native\?\.fields \?\? \[\]\), \.\.\.localFields\]\.filter\(f => \(f\.id !== 'drafting' \|\| draftingOffered\)/);
+ });
+ 
+ test('the DFlash2 drafter is fetched only by the Models screen own Load: a restart, a tuning run or any other load never downloads', () => {
+diff --git a/app/host/tests/fix2app-0216-a9-first-read.test.mjs b/app/host/tests/fix2app-0216-a9-first-read.test.mjs
+index b5f8d5633..176569d47 100644
+--- a/app/host/tests/fix2app-0216-a9-first-read.test.mjs
++++ b/app/host/tests/fix2app-0216-a9-first-read.test.mjs
+@@ -15,8 +15,11 @@ test('the packaged host starts its first read of the PC when it listens, not whe
+   const index = read('../server/index.mjs');
+   const listen = index.slice(index.indexOf('server.listen(PORT, HOST, () => {'));
+   const body = listen.slice(0, listen.indexOf('\n});') + 4);
+-  assert.match(body, /if \(control && process\.env\.STRATA_PACKAGED === '1'\) Promise\.resolve\(native\.refresh\(false\)\)\.catch\(/, 'a not-forced read, packaged app only, errors left to the page');
+-  assert.ok(!/native\.refresh\(true\)/.test(body), 'not forced: a read already running is joined, not repeated');
++  assert.match(body, /if \(control && process\.env\.STRATA_PACKAGED === '1' && !process\.env\.STRATA_DESKTOP_AUTOSTART_MODEL\) Promise\.resolve\(native\.refresh\(false\)\)\.catch\(/, 'a not-forced read, packaged app only, errors left to the page');
++  // A legacy autostart needs fresh status before it can load. The page still joins an existing read.
++  const legacy = body.match(/if \(!profile\) return;[\s\S]*?const state = await native\.refresh\(true\);/);
++  assert.ok(legacy, 'only the owner with an explicit legacy profile requests fresh status');
++  assert.equal(body.match(/native\.refresh\(true\)/g)?.length, 1);
+ });
+ 
+ test('the line says it is still working after 12 seconds, and goes back when the list is here', () => {
 diff --git a/app/host/tests/free-llm-helpers.test.mjs b/app/host/tests/free-llm-helpers.test.mjs
 new file mode 100644
 index 000000000..71d70a5ad
@@ -1569,6 +1640,19 @@ index f2622ae68..072bc473a 100644
    const duoSrc = readFileSync(join(root, 'src/components/ModeDuotoneIcon.tsx'), 'utf8');
    assert.match(duoSrc, /mode-duo--chat/);
    assert.match(duoSrc, /mode-duo--manual/);
+diff --git a/app/host/tests/markdown-failed-call.test.mjs b/app/host/tests/markdown-failed-call.test.mjs
+index 703a49393..c06ea0a2e 100644
+--- a/app/host/tests/markdown-failed-call.test.mjs
++++ b/app/host/tests/markdown-failed-call.test.mjs
+@@ -9,7 +9,7 @@ import { build } from 'esbuild';
+ 
+ const root = resolve(import.meta.dirname, '..');
+ const bundle = await build({
+-  stdin: { contents: `import React from 'react'; import { renderToStaticMarkup } from 'react-dom/server'; import { Markdown, continuesParagraph, failedCall } from './src/components/Markdown.tsx'; export { continuesParagraph, failedCall }; export const html = text => renderToStaticMarkup(React.createElement(Markdown, { text }));`, resolveDir: root, loader: 'ts' },
++  stdin: { contents: `import React from 'react'; import { setTranslationLanguage } from './src/lib/i18n'; import { renderToStaticMarkup } from 'react-dom/server'; import { Markdown, continuesParagraph, failedCall } from './src/components/Markdown.tsx'; setTranslationLanguage('en'); export { continuesParagraph, failedCall }; export const html = text => renderToStaticMarkup(React.createElement(Markdown, { text }));`, resolveDir: root, loader: 'ts' },
+   bundle: true, write: false, platform: 'node', format: 'cjs', jsx: 'automatic', external: ['katex', 'katex/dist/katex.min.css'],
+   plugins: [{ name: 'stub', setup(b) {
+     b.onResolve({ filter: /^\.\/ui$/ }, () => ({ path: 'ui', namespace: 'test-stub' }));
 diff --git a/app/host/tests/media-gateway.test.mjs b/app/host/tests/media-gateway.test.mjs
 new file mode 100644
 index 000000000..2067d716b
@@ -1612,6 +1696,33 @@ index 000000000..2067d716b
 +  assert.equal(result.type, 'audio/wav');
 +  assert.equal(result.audio.toString(), 'audio');
 +});
+diff --git a/app/host/tests/model-directory.test.mjs b/app/host/tests/model-directory.test.mjs
+index 762b6b30a..4cc1b00e9 100644
+--- a/app/host/tests/model-directory.test.mjs
++++ b/app/host/tests/model-directory.test.mjs
+@@ -21,8 +21,11 @@ test('existing flat and Strata-layout weights are found; partial, wrong-header a
+  assert.equal(locateModelFile(folder,model),flat);
+  writeFileSync(flat,bytes.subarray(0,5)); assert.equal(locateModelFile(folder,model),null);
+  writeFileSync(flat,Buffer.from('bad!small-known-fixture')); assert.equal(locateModelFile(folder,model),null);
+- rmSync(flat); const outside=join(home,'external.gguf');writeFileSync(outside,bytes);symlinkSync(outside,flat);
+- assert.equal(locateModelFile(folder,model),null);rmSync(flat);
++ rmSync(flat); const outside=join(home,model.source.file);writeFileSync(outside,bytes);
++ const link=process.platform==='win32'?join(folder,model.id):flat;
++ if(process.platform==='win32') symlinkSync(home,link,'junction');
++ else symlinkSync(outside,link);
++ assert.equal(locateModelFile(folder,model),null);rmSync(link);
+  mkdirSync(join(folder,model.id));const nested=join(folder,model.id,model.source.file);writeFileSync(nested,bytes);
+  assert.equal(locateModelFile(folder,model),nested);
+ });
+@@ -79,7 +82,7 @@ test('directory API protects loaded models, active requests and downloads, then
+  const host=spawn(process.execPath,['server/index.mjs'],{cwd,env:{...process.env,STRATA_HOME:home,STRATA_MODELS_DIR:join(home,'models'),STRATA_REAL_ENGINE:'0',STRATA_TEST_HARDWARE:ROOMY_HOST,STRATA_PORT:String(port),STRATA_BIND:'127.0.0.1'},stdio:'ignore'});
+  async function call(path,body){const response=await fetch(base+path,{method:body===undefined?'GET':'POST',headers:{'content-type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});return {status:response.status,body:await response.json()};}
+  try {
+-  let ready=false;for(let i=0;i<100;i++){try{ready=(await call('/api/runtime')).status===200;if(ready)break;}catch{}await pause(100);}assert.ok(ready);
++  let ready=false;for(let i=0;i<200;i++){try{ready=(await call('/api/runtime')).status===200;if(ready)break;}catch{}await pause(100);}assert.ok(ready);
+   assert.equal((await call('/api/storage/models-directory',{directory:next})).status,409);
+   assert.equal((await call('/api/models')).body.disk.modelsDir,original);
+   assert.equal((await call('/api/storage/models-directory',{directory:join(home,'missing'),unload:true})).status,400);
 diff --git a/app/host/tests/model-providers.test.mjs b/app/host/tests/model-providers.test.mjs
 index eee2bc303..0f2c04047 100644
 --- a/app/host/tests/model-providers.test.mjs
@@ -1676,6 +1787,32 @@ index 000000000..87e436118
 +  assert.equal(catalogIdForLocal('swift-1.5-iq3-s', null), undefined);
 +  assert.equal(catalogIdForLocal('another', { model: 'swift-1.5-iq3-s' }), undefined);
 +});
+diff --git a/app/host/tests/nemochonk-family.test.mjs b/app/host/tests/nemochonk-family.test.mjs
+index d50a084c8..1cfcd67a8 100644
+--- a/app/host/tests/nemochonk-family.test.mjs
++++ b/app/host/tests/nemochonk-family.test.mjs
+@@ -258,7 +258,7 @@ test('the Models panel treats NemoChonk like Ling for the engine and the draftin
+   const models = src('src/components/NativeModels.tsx');
+   assert.match(models, /isNemoSelected = selectedFamily\?\.family === NEMOCHONK_FAMILY, isLingSelected = selectedFamily\?\.family === LING_FAMILY \|\| isNemoSelected/);
+   assert.match(models, /ling = isLingSelected \? selectedSize\?\.ling32 \?\? selectedSize\?\.nemochonk \?\? null : null/);
+-  assert.match(models, /\{tr\(!isHy4Selected \|\| isLingSelected \|\| isQ4Selected \? <div className="native-choice__col"><span className="native-choice__label">\{tr\("Computer use"\)\}/, 'Computer use is offered for NemoChonk (owner rule 12-19: tests/nemochonk-reserve.test.mjs)');
++  assert.match(models, /selectedSize\.localProfile \? [^\n]+ : tr\(!isHy4Selected \|\| isLingSelected \|\| isQ4Selected \? <div className="native-choice__col"><span className="native-choice__label">\{tr\("Computer use"\)\}/, 'Computer use is offered for NemoChonk (owner rule 12-19: tests/nemochonk-reserve.test.mjs)');
+   assert.match(models, /isNemoSelected \? \[\.\.\.NEMOCHONK_CONTEXTS\] : null/, 'the context menu goes up to 1M');
+   assert.match(src('src/lib/native.ts'), /nemochonk\?:\{tier:'A'\|'B'\|'C'\|null;/);
+   assert.match(src('src/components/EngineWarning.tsx'), /'nemochonk': 'nemochonk'/);
+diff --git a/app/host/tests/nemochonk-reserve.test.mjs b/app/host/tests/nemochonk-reserve.test.mjs
+index e0ec2c98a..1646f2b6b 100644
+--- a/app/host/tests/nemochonk-reserve.test.mjs
++++ b/app/host/tests/nemochonk-reserve.test.mjs
+@@ -112,7 +112,7 @@ test('the Models page: Computer use is there for NemoChonk, opens on Full perfor
+   assert.match(models, /\[nemoProfile, setNemoProfile\] = useKept<'work' \| 'performance'>\('models\.profile\.nemochonk', 'performance'\)/, 'its own remembered choice, default Full performance');
+   assert.match(models, /resourceProfile = isNemoSelected \? nemoProfile : resourceProfileAny, setResourceProfile = isNemoSelected \? setNemoProfile : setResourceProfileAny/);
+   assert.match(models, /useKept<'work' \| 'performance'>\('models\.profile', 'work'\)/, 'the other models keep theirs');
+-  assert.match(models, /\{tr\(!isHy4Selected \|\| isLingSelected \|\| isQ4Selected \? <div className="native-choice__col"><span className="native-choice__label">\{tr\("Computer use"\)\}/, 'the choice is shown');
++  assert.match(models, /selectedSize\.localProfile \? [^\n]+ : tr\(!isHy4Selected \|\| isLingSelected \|\| isQ4Selected \? <div className="native-choice__col"><span className="native-choice__label">\{tr\("Computer use"\)\}/, 'the choice is shown');
+   assert.match(models, /isQ4Selected \|\| isNemoSelected \? qwen4RamReserveHint\("work"\)/);
+   assert.match(models, /isQ4Selected \|\| isNemoSelected \? qwen4RamReserveHint\("performance"\)/);
+   assert.equal(qwen4RamReserveHint('work'), 'Keeps 20% of memory free for other programs.');
 diff --git a/app/host/tests/packaged-control.test.mjs b/app/host/tests/packaged-control.test.mjs
 index 55aec48f9..bf8f3cc15 100644
 --- a/app/host/tests/packaged-control.test.mjs
@@ -1973,6 +2110,47 @@ index 000000000..c6c593d28
 +  assert.ok(local.requests.filter(request => request.directive === 'echo').length > echoBefore, 'model-facing send_message reached the local sibling');
 +  assert.equal(remote.requests.length, remoteBefore);
 +});
+diff --git a/app/host/tests/split-qa2-dialogs.test.mjs b/app/host/tests/split-qa2-dialogs.test.mjs
+index 8a53775fe..b748c0930 100644
+--- a/app/host/tests/split-qa2-dialogs.test.mjs
++++ b/app/host/tests/split-qa2-dialogs.test.mjs
+@@ -8,7 +8,7 @@ const read = path => readFile(new URL(path, import.meta.url), 'utf8').then(s =>
+ 
+ test('every dialog the menu opens closes the menu first, and the task dialogs stay mounted while it is closed', async () => {
+   const tree = await read('../src/app/TaskTree.tsx');
+-  assert.match(tree, /import \{ pushToast, setNavOpen \} from '\.\.\/lib\/store'/);
++  assert.match(tree, /import \{ pushToast, setNavOpen, useStore \} from '\.\.\/lib\/store'/);
+   for (const opener of ['setEditor(blankTask())', 'setEditor({ ...t })', 'setRemove(t)']) assert.ok(tree.includes(`setNavOpen(false); ${opener}`), `${opener} closes the menu`);
+   assert.match(tree, /if \(collapsed\)\n\s+return dialogs;/, 'a closed menu still renders the dialogs');
+   const side = await read('../src/app/Sidebar.tsx');
+diff --git a/app/host/tests/ui-do.test.mjs b/app/host/tests/ui-do.test.mjs
+index fe755f0e2..0eb994049 100644
+--- a/app/host/tests/ui-do.test.mjs
++++ b/app/host/tests/ui-do.test.mjs
+@@ -430,7 +430,7 @@ test('#4785 quoting is wired: the menu, the selection, the box above the compose
+   assert.match(chat, /data-message-id=\{m\.id\}/);
+   assert.match(chat, /if \(!quotes\.length \|\| text\.startsWith\('\/'\)\) return text;/, 'a command goes out as typed');
+   assert.match(chat, /if \(!numbered\) return composeQuoted\(quotes\.map\(q => q\.text\), text\);/, '#5993: with "Number quotes" off the form is the one of #4785');
+-  assert.match(chat, /void sendMessage\(session \? quotedMessage\(quotes, text, numberQuotes\) : text\);/);
++  assert.match(chat, /void sendMessage\(session \? quotedMessage\(quotes, text, numberQuotes\) : text, \{\s*allowFreeLlmHelpers: canSendToFreeLlm\(text, \{ direct: true, hasQuotes: !!quotes\.length, hasImages: !!queuedPhotos\.length \}\),\s*\}\);/);
+   assert.match(chat, /const sentQuote = m\.role === 'user' \? parseQuoted\(m\.content\) : null;/);
+ });
+ 
+diff --git a/app/host/tests/ui-r3.test.mjs b/app/host/tests/ui-r3.test.mjs
+index 97b940355..c230dfff1 100644
+--- a/app/host/tests/ui-r3.test.mjs
++++ b/app/host/tests/ui-r3.test.mjs
+@@ -25,8 +25,8 @@ test('2: pictures are on by default; a missing reader says nothing wordy and sav
+   // The row is shown for every model that can read pictures; without the reader it is off, disabled and carries a tooltip, no paragraph.
+   assert.match(models, /const noReaderNow = !!selectedSize\?\.imagesCapable && !selectedSize\.images/);
+   assert.match(models, /const noReader = noReaderSeen\.current\.value;/, 'a job that runs never changes what the row shows');
+-  assert.match(models, /selectedSize\?\.images \|\| noReader \? <><div className="native-image-reading"><label title=\{noReader \? tr\("Needs an engine update"\) : undefined\}>/);
+-  assert.match(models, /checked=\{!noReader && vision !== 'no'\} disabled=\{noReader \|\| !!active\}/);
++  assert.match(models, /!selectedSize\.localProfile && \(selectedSize\?\.images \|\| noReader\) \? <><div className="native-image-reading"><label title=\{noReader \? tr\("Needs an engine update"\) : undefined\}>/);
++  assert.match(models, /checked=\{!noReader && vision !== 'no'\} disabled=\{noReader \|\| !!active \|\| !!selectedSize\.localProfile\}/);
+   assert.match(models, /else \{\s*setVision\('yes'\);|setVision\('yes'\);/, 'a model that is not downloaded starts with pictures on');
+   // A load without a reader used to save "off" (ui_vision_enabled false), and the model stayed off after the engine got the reader.
+   assert.match(models, /\.\.\.\(noReader \? \{ visionUnavailable: true \} : \{\}\)/);
 diff --git a/app/host/tests/windows-folder-picker.test.mjs b/app/host/tests/windows-folder-picker.test.mjs
 new file mode 100644
 index 000000000..3794d987a

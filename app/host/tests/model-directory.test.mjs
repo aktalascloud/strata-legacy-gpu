@@ -21,8 +21,11 @@ test('existing flat and Strata-layout weights are found; partial, wrong-header a
  assert.equal(locateModelFile(folder,model),flat);
  writeFileSync(flat,bytes.subarray(0,5)); assert.equal(locateModelFile(folder,model),null);
  writeFileSync(flat,Buffer.from('bad!small-known-fixture')); assert.equal(locateModelFile(folder,model),null);
- rmSync(flat); const outside=join(home,'external.gguf');writeFileSync(outside,bytes);symlinkSync(outside,flat);
- assert.equal(locateModelFile(folder,model),null);rmSync(flat);
+ rmSync(flat); const outside=join(home,model.source.file);writeFileSync(outside,bytes);
+ const link=process.platform==='win32'?join(folder,model.id):flat;
+ if(process.platform==='win32') symlinkSync(home,link,'junction');
+ else symlinkSync(outside,link);
+ assert.equal(locateModelFile(folder,model),null);rmSync(link);
  mkdirSync(join(folder,model.id));const nested=join(folder,model.id,model.source.file);writeFileSync(nested,bytes);
  assert.equal(locateModelFile(folder,model),nested);
 });
@@ -79,7 +82,7 @@ test('directory API protects loaded models, active requests and downloads, then 
  const host=spawn(process.execPath,['server/index.mjs'],{cwd,env:{...process.env,STRATA_HOME:home,STRATA_MODELS_DIR:join(home,'models'),STRATA_REAL_ENGINE:'0',STRATA_TEST_HARDWARE:ROOMY_HOST,STRATA_PORT:String(port),STRATA_BIND:'127.0.0.1'},stdio:'ignore'});
  async function call(path,body){const response=await fetch(base+path,{method:body===undefined?'GET':'POST',headers:{'content-type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});return {status:response.status,body:await response.json()};}
  try {
-  let ready=false;for(let i=0;i<100;i++){try{ready=(await call('/api/runtime')).status===200;if(ready)break;}catch{}await pause(100);}assert.ok(ready);
+  let ready=false;for(let i=0;i<200;i++){try{ready=(await call('/api/runtime')).status===200;if(ready)break;}catch{}await pause(100);}assert.ok(ready);
   assert.equal((await call('/api/storage/models-directory',{directory:next})).status,409);
   assert.equal((await call('/api/models')).body.disk.modelsDir,original);
   assert.equal((await call('/api/storage/models-directory',{directory:join(home,'missing'),unload:true})).status,400);

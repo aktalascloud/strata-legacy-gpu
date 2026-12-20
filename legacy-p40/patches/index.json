@@ -38,20 +38,20 @@
     {
       "id": 4,
       "patch": "desktop/02-host.patch",
-      "sha256": "b3d92bb75c20604ee72c208f2a84e3f8e9caade48a68784c0e6e03ced53b757b",
+      "sha256": "ff5164dac1a78430f882b220ff12f8682896385b81c2d14db93384bf0ad2f526",
       "files": 28
     },
     {
       "id": 5,
       "patch": "desktop/03-ui.patch",
-      "sha256": "e40ac859f39b1354e4f71dee4b2396d3d0a2edaf0a0a6db1ef572bc2f65eabc7",
+      "sha256": "11836d37833af2e60d90b71362129022931e37e64ad423cb70d89d42d234d0b3",
       "files": 32
     },
     {
       "id": 6,
       "patch": "desktop/04-tests.patch",
-      "sha256": "de0cad6eea9155227fe11c4a39f6c9f496959b85a340851338e242b67c3e35c9",
-      "files": 30
+      "sha256": "6a1b239244cc5b1181bcb9dcf1496cbf5a62870db4a138b6208bc617934b1def",
+      "files": 41
     },
     {
       "id": 7,

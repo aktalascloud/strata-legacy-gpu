@@ -139,7 +139,7 @@ test('Settings > Native engine settings hides the Drafting row where it has no c
   for (const f of NATIVE_FIELDS) assert.ok(!('notForModel' in f) && !('forModel' in f), f.id);
   assert.ok(!NATIVE_FIELDS.some(f => f.id === 'ds_experts'), 'the DeepSeek Speed row is gone');
   const settings = read('../src/components/NativeSettings.tsx');
-  assert.match(settings, /\(native\?\.fields \?\? \[\]\)\.filter\(f => \(f\.id !== 'drafting' \|\| draftingOffered\)/);
+  assert.match(settings, /\[\.\.\.\(native\?\.fields \?\? \[\]\), \.\.\.localFields\]\.filter\(f => \(f\.id !== 'drafting' \|\| draftingOffered\)/);
 });
 
 test('the DFlash2 drafter is fetched only by the Models screen own Load: a restart, a tuning run or any other load never downloads', () => {

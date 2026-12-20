@@ -112,7 +112,7 @@ test('the Models page: Computer use is there for NemoChonk, opens on Full perfor
   assert.match(models, /\[nemoProfile, setNemoProfile\] = useKept<'work' \| 'performance'>\('models\.profile\.nemochonk', 'performance'\)/, 'its own remembered choice, default Full performance');
   assert.match(models, /resourceProfile = isNemoSelected \? nemoProfile : resourceProfileAny, setResourceProfile = isNemoSelected \? setNemoProfile : setResourceProfileAny/);
   assert.match(models, /useKept<'work' \| 'performance'>\('models\.profile', 'work'\)/, 'the other models keep theirs');
-  assert.match(models, /\{tr\(!isHy4Selected \|\| isLingSelected \|\| isQ4Selected \? <div className="native-choice__col"><span className="native-choice__label">\{tr\("Computer use"\)\}/, 'the choice is shown');
+  assert.match(models, /selectedSize\.localProfile \? [^\n]+ : tr\(!isHy4Selected \|\| isLingSelected \|\| isQ4Selected \? <div className="native-choice__col"><span className="native-choice__label">\{tr\("Computer use"\)\}/, 'the choice is shown');
   assert.match(models, /isQ4Selected \|\| isNemoSelected \? qwen4RamReserveHint\("work"\)/);
   assert.match(models, /isQ4Selected \|\| isNemoSelected \? qwen4RamReserveHint\("performance"\)/);
   assert.equal(qwen4RamReserveHint('work'), 'Keeps 20% of memory free for other programs.');

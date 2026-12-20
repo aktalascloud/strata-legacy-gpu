@@ -430,7 +430,7 @@ test('#4785 quoting is wired: the menu, the selection, the box above the compose
   assert.match(chat, /data-message-id=\{m\.id\}/);
   assert.match(chat, /if \(!quotes\.length \|\| text\.startsWith\('\/'\)\) return text;/, 'a command goes out as typed');
   assert.match(chat, /if \(!numbered\) return composeQuoted\(quotes\.map\(q => q\.text\), text\);/, '#5993: with "Number quotes" off the form is the one of #4785');
-  assert.match(chat, /void sendMessage\(session \? quotedMessage\(quotes, text, numberQuotes\) : text\);/);
+  assert.match(chat, /void sendMessage\(session \? quotedMessage\(quotes, text, numberQuotes\) : text, \{\s*allowFreeLlmHelpers: canSendToFreeLlm\(text, \{ direct: true, hasQuotes: !!quotes\.length, hasImages: !!queuedPhotos\.length \}\),\s*\}\);/);
   assert.match(chat, /const sentQuote = m\.role === 'user' \? parseQuoted\(m\.content\) : null;/);
 });
 

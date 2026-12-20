@@ -950,7 +950,7 @@ index d53889e99..c92c9902d 100644
  
    const hw = {
 diff --git a/app/host/server/index.mjs b/app/host/server/index.mjs
-index 0a20c4caf..8a3e59562 100644
+index 0a20c4caf..9b2c6a6d6 100644
 --- a/app/host/server/index.mjs
 +++ b/app/host/server/index.mjs
 @@ -18,12 +18,17 @@ import { migrateSetup } from './setup.mjs';
@@ -1153,8 +1153,8 @@ index 0a20c4caf..8a3e59562 100644
      catch (e) { return error(res, e.code === 'approval-gone' ? 409 : 400, e.message); }
    }
    /* The desktop shell's own choices (#3402, #3477): the port it asks for, the tray, and a desktop notification through the shell. */
-+  if (path === '/api/agent/compaction' && method === 'GET') return json(res, 200, compactionSettings(store.get().compaction));
-+  if (path === '/api/agent/compaction' && method === 'POST') {
++  if (path === '/api/agent/compaction-policy' && method === 'GET') return json(res, 200, compactionSettings(store.get().compaction));
++  if (path === '/api/agent/compaction-policy' && method === 'POST') {
 +    try {
 +      const value = compactionSettings(await readBody(req));
 +      store.update({ compaction: value });

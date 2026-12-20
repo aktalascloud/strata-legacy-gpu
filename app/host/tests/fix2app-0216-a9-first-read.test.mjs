@@ -15,8 +15,11 @@ test('the packaged host starts its first read of the PC when it listens, not whe
   const index = read('../server/index.mjs');
   const listen = index.slice(index.indexOf('server.listen(PORT, HOST, () => {'));
   const body = listen.slice(0, listen.indexOf('\n});') + 4);
-  assert.match(body, /if \(control && process\.env\.STRATA_PACKAGED === '1'\) Promise\.resolve\(native\.refresh\(false\)\)\.catch\(/, 'a not-forced read, packaged app only, errors left to the page');
-  assert.ok(!/native\.refresh\(true\)/.test(body), 'not forced: a read already running is joined, not repeated');
+  assert.match(body, /if \(control && process\.env\.STRATA_PACKAGED === '1' && !process\.env\.STRATA_DESKTOP_AUTOSTART_MODEL\) Promise\.resolve\(native\.refresh\(false\)\)\.catch\(/, 'a not-forced read, packaged app only, errors left to the page');
+  // A legacy autostart needs fresh status before it can load. The page still joins an existing read.
+  const legacy = body.match(/if \(!profile\) return;[\s\S]*?const state = await native\.refresh\(true\);/);
+  assert.ok(legacy, 'only the owner with an explicit legacy profile requests fresh status');
+  assert.equal(body.match(/native\.refresh\(true\)/g)?.length, 1);
 });
 
 test('the line says it is still working after 12 seconds, and goes back when the list is here', () => {

@@ -56,7 +56,7 @@ test('ActivityGroups maps strata-visual-browser & workspace_search properly and 
 });
 
 test('deriveStages extracts explicit todo_write stages and falls back cleanly on >=3 tool sequences', async () => {
-  const S = await loadTs('components/StageChecklist.tsx');
+  const S = await loadTs('lib/stage-checklist.ts');
 
   // Below 3 tools without todo_write: stays minimal (null)
   assert.equal(S.deriveStages([

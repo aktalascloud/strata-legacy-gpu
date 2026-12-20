@@ -2643,8 +2643,8 @@ async function api(req, res, path, method, url) {
     catch (e) { return error(res, e.code === 'approval-gone' ? 409 : 400, e.message); }
   }
   /* The desktop shell's own choices (#3402, #3477): the port it asks for, the tray, and a desktop notification through the shell. */
-  if (path === '/api/agent/compaction' && method === 'GET') return json(res, 200, compactionSettings(store.get().compaction));
-  if (path === '/api/agent/compaction' && method === 'POST') {
+  if (path === '/api/agent/compaction-policy' && method === 'GET') return json(res, 200, compactionSettings(store.get().compaction));
+  if (path === '/api/agent/compaction-policy' && method === 'POST') {
     try {
       const value = compactionSettings(await readBody(req));
       store.update({ compaction: value });
