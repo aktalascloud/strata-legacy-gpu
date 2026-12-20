@@ -12,7 +12,8 @@
     8,
     9,
     10,
-    11
+    11,
+    12
   ],
   "entries": [
     {
@@ -80,6 +81,12 @@
       "patch": "engine/05-hybridspec.patch",
       "sha256": "983f703295b148ac7553eb16f1c98e3564806fc3779ce45982b9aae4c4364fc4",
       "files": 4
+    },
+    {
+      "id": 12,
+      "patch": "engine/06-help-percent.patch",
+      "sha256": "a30e103e6d217b65a74a327f17c6b82a3dbdc031354719fbaac8133775f94f16",
+      "files": 1
     }
   ]
 }

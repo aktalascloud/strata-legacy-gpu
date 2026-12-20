@@ -18,3 +18,5 @@
 Уже в main / Included upstream · [AVX1 PLE #5830](https://github.com/Niko1221/Strata/commit/dee9d8357) · [sm_61 INT8 #7775](https://github.com/Niko1221/Strata/commit/b569fd723). No duplicate patches. Windows packaging lives in legacy-p40/desktop/installer.
 
 [Engine 05](engine/05-hybridspec.patch) · [HybridSpec by Nils Jannasch](https://github.com/Niko1221/Strata/pull/10246) · MSVC C1061 fix. Swift автоматически выбирает окно DFlash2 при включённом STRATA_HYBRIDSPEC=1. Adaptive DFlash2 width for Swift. Set STRATA_HYBRIDSPEC=0 to disable.
+
+[Engine 06](engine/06-help-percent.patch) · [sm_61 PR #13](https://github.com/7mz4-dev/sm_61-Strata-Special-Kernels/pull/13) · Исправление вывода % / Escape literal percent in --help.
