@@ -2,9 +2,21 @@
 
 [Windows x64 Setup + SHA256SUMS](https://github.com/aktalascloud/strata-legacy-gpu/releases/latest) · [Русский](#русский) · [English](#english) · [CUDA patch](legacy-p40/patches/engine/03-p40-hc-wide.patch) · [Build](legacy-p40/desktop/installer/README.md) · [Upstream](https://github.com/Niko1221/Strata/tree/1503ce9f3b2b175c7b1feb74c1f2dd5cf58656e2)
 
-**Swift Qwen4 Heretic 35B IQ3_XXS · Loop T2 · DFlash2 · 256K INT8 KV**
+**Swift Qwen4 Heretic 35B IQ4_XS · Loop T2 · DFlash2 · 256K INT8 KV**
 
 Windows x64 · Tesla P40 24 GiB (sm_61) · CUDA 12.9 · Ivy Bridge AVX/F16C · Desktop 0.2.35 · Engine 0.1.85 (main)
+
+**[Сравнение / Results](legacy-p40/research/swift-0235-quants.json)** · Swift Heretic UD-IQ4_XS [GGUF 1](https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF/blob/6e756eda6afacf513878395e435ba72364288f1d/Swift-Qwen4-35B-A3B-Uncensored-Heretic-UD-IQ4_XS-00001-of-00002.gguf) · [PLE 2](https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF/blob/6e756eda6afacf513878395e435ba72364288f1d/Swift-Qwen4-35B-A3B-Uncensored-Heretic-UD-IQ4_XS-00002-of-00002.gguf)
+
+| 256K INT8 · HybridSpec | Prefill tok/s | Decode tok/s | Prose + code tok/s | GPU experts | Tasks |
+|---|---:|---:|---:|---:|---:|
+| Heretic IQ3_XXS | 628.44 | 58.24 | 64.15 | 10,240 | 5/6 |
+| Heretic IQ4_XS | 633.78 | 56.25 | 60.25 | 10,240 | 6/6 |
+| Fable Q4_K_XL | 596.97 | 53.07 | 57.84 | 8,255 | 5/6 |
+
+Локальный профиль IQ4_XS. Восемь запросов без кэша и одна пара длинных ответов на модель. Задачи проверяют только шесть конкретных ответов. На 259 608 входных токенах IQ4_XS дал 387,1 и 46,0 ток/с без OOM. Установщик r1 рассчитан на IQ3_XXS.
+
+Local IQ4_XS profile. Eight uncached prompts and one long-output pair per model. The six scored tasks are a small spot check. Different answer lengths affect total time. A cold 259,608-token prompt passed at 387.1 prefill and 46.0 decode tok/s. Setup r1 still requires IQ3_XXS. IQ4_XS uses STRATA_NATIVE_DENSE_ARENA=1, STRATA_ROPE_TABLE_SKIP=1 and HybridSpec with DFlash2.
 
 **[HybridSpec · повтор / retest](legacy-p40/research/swift-0235-repeat.json)** · [PR #10246](https://github.com/Niko1221/Strata/pull/10246)
 
