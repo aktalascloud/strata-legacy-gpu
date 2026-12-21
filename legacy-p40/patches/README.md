@@ -1,6 +1,6 @@
 # Strata Desktop · P40
 
-База / Base [1503ce9f3](https://github.com/Niko1221/Strata/tree/1503ce9f3b2b175c7b1feb74c1f2dd5cf58656e2). Порядок и SHA-256 в [index.json](index.json). Apply each patch once from the upstream repository root in index order. The desktop branch already includes them.
+База / Base [69332f62e](https://github.com/Niko1221/Strata/tree/69332f62ec804194c8c32070e49c8bf4610a96a8). Порядок и SHA-256 в [index.json](index.json). Apply each patch once from the upstream repository root in index order. The desktop branch already includes them.
 
 | Патч / Patch | Назначение / Purpose |
 |---|---|
@@ -22,3 +22,5 @@
 [Engine 06](engine/06-help-percent.patch) · [sm_61 PR #13](https://github.com/7mz4-dev/sm_61-Strata-Special-Kernels/pull/13) · Исправление вывода % / Escape literal percent in --help.
 
 [Engine 07](engine/07-iq4-prefill-threshold.patch) · Порог объединения операций на префилле IQ4_XS / STRATA_PF_FUSION_MIN_T limits four opt-in fusion paths to chunks of at least 512 tokens in the Swift IQ4_XS profile. Unset retains upstream behavior.
+
+[Engine 08](engine/08-portable-diagnostics.patch) · Убирает путь сборки из диагностики CUDA и ссылки на PDB / Omit local build paths from CUDA errors and the Windows PDB reference.

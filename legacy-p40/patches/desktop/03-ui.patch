@@ -1,5 +1,5 @@
 diff --git a/app/host/src/app/App.tsx b/app/host/src/app/App.tsx
-index 85587371c..532dbd9ba 100644
+index 85587371cf9da9a00ff12e5218327a7b590b8d78..532dbd9bacf27434b5ed380d0df7b27dee684e39 100644
 --- a/app/host/src/app/App.tsx
 +++ b/app/host/src/app/App.tsx
 @@ -151,10 +151,10 @@ function ConnectionBar() {
@@ -16,7 +16,7 @@ index 85587371c..532dbd9ba 100644
        {tr(offline ? (<Btn variant="secondary" size="sm" icon="refresh" disabled={retrying} onClick={() => {
                  setRetrying(true);
 diff --git a/app/host/src/app/TaskTree.tsx b/app/host/src/app/TaskTree.tsx
-index dc175c9ec..0d275035f 100644
+index dc175c9ec290ffc7ef74a5ebe32452ffc7e7a052..0d275035f1e226928654c354acf67e0e1a408625 100644
 --- a/app/host/src/app/TaskTree.tsx
 +++ b/app/host/src/app/TaskTree.tsx
 @@ -5,7 +5,7 @@ import { api } from '../lib/client';
@@ -46,7 +46,7 @@ index dc175c9ec..0d275035f 100644
      {dialogs}
    </section>;
 diff --git a/app/host/src/components/ChatToolbar.tsx b/app/host/src/components/ChatToolbar.tsx
-index 4074bdff8..f74d86a05 100644
+index 4074bdff84d6bf8e5c6c3285fb8d8f5ed4dcebcf..f74d86a05a44711a88eae2611852b9e05ca98167 100644
 --- a/app/host/src/components/ChatToolbar.tsx
 +++ b/app/host/src/components/ChatToolbar.tsx
 @@ -13,11 +13,13 @@ import { HeaderContextMeter } from './TelemetryPopover';
@@ -132,7 +132,7 @@ index 4074bdff8..f74d86a05 100644
  }
 diff --git a/app/host/src/components/CompactionSettings.tsx b/app/host/src/components/CompactionSettings.tsx
 new file mode 100644
-index 000000000..e9a06be3b
+index 0000000000000000000000000000000000000000..e9a06be3bd504d35fa311929c554305298a912a7
 --- /dev/null
 +++ b/app/host/src/components/CompactionSettings.tsx
 @@ -0,0 +1,37 @@
@@ -174,7 +174,7 @@ index 000000000..e9a06be3b
 +  </div>;
 +}
 diff --git a/app/host/src/components/FolderPathDialog.tsx b/app/host/src/components/FolderPathDialog.tsx
-index 4c456cdf2..000ad4c5b 100644
+index 4c456cdf2503a0f7cda61c6c49f9ec5b97f2207e..000ad4c5bf9c02e9a5eedd4bdee2a9cb434b1c3b 100644
 --- a/app/host/src/components/FolderPathDialog.tsx
 +++ b/app/host/src/components/FolderPathDialog.tsx
 @@ -7,14 +7,25 @@ import { Btn, Dialog } from './ui';
@@ -209,7 +209,7 @@ index 4c456cdf2..000ad4c5b 100644
      </form>
    </Dialog>;
 diff --git a/app/host/src/components/NativeLocalModel.tsx b/app/host/src/components/NativeLocalModel.tsx
-index 891127ba4..4c800599e 100644
+index 891127ba43019740237d7f145c5de5f3bf96565b..4c800599ed46eac762d3ed793611405bd76c694b 100644
 --- a/app/host/src/components/NativeLocalModel.tsx
 +++ b/app/host/src/components/NativeLocalModel.tsx
 @@ -10,6 +10,7 @@ import { nativeCatalogModels, catalogVersionLabel } from '../lib/native-catalog'
@@ -283,7 +283,7 @@ index 891127ba4..4c800599e 100644
     <aside className="stack stack--lg"><section className="st-card"><h2 className="h4">{tr("This computer")}</h2><p>{tr(native?.hardware?.ram_gb || '—')}{tr(" GB RAM")}</p>{tr(native?.hardware?.gpus.length ? native.hardware.gpus.map(g => <p className="small" key={g.index}>{tr(g.name)} · {tr(g.vram_gb)}{tr(" GB")}</p>) : null)}</section></aside>
    </div>
 diff --git a/app/host/src/components/NativeModels.tsx b/app/host/src/components/NativeModels.tsx
-index b88d38535..181d89680 100644
+index b88d38535bc4b8e8d0d652147a58584b5846913c..181d896803e42542f021ff23cd6aeb7da016aee4 100644
 --- a/app/host/src/components/NativeModels.tsx
 +++ b/app/host/src/components/NativeModels.tsx
 @@ -39,7 +39,7 @@ import { NativeTuneBadge } from './NativeTuneBadge';
@@ -421,7 +421,7 @@ index b88d38535..181d89680 100644
      const n = Number(step?.match(/^(\d+)\//)?.[1]);
      if (!n)
 diff --git a/app/host/src/components/NativeSettings.tsx b/app/host/src/components/NativeSettings.tsx
-index 21bb8bc8a..54eee9b54 100644
+index 21bb8bc8ae3a406a33c47bc0300a78e9e4b7fb7c..54eee9b5498e0bbadd9fae9523afa181a44016e7 100644
 --- a/app/host/src/components/NativeSettings.tsx
 +++ b/app/host/src/components/NativeSettings.tsx
 @@ -41,12 +41,14 @@ const switchGroup = (sw: SpeedSwitch) => sw.group ?? 'Speed';
@@ -496,7 +496,7 @@ index 21bb8bc8a..54eee9b54 100644
   </details>;
 diff --git a/app/host/src/components/SettingsMedia.tsx b/app/host/src/components/SettingsMedia.tsx
 new file mode 100644
-index 000000000..541e5c5b4
+index 0000000000000000000000000000000000000000..541e5c5b4d6b1824edac213b755bfd95b1850a71
 --- /dev/null
 +++ b/app/host/src/components/SettingsMedia.tsx
 @@ -0,0 +1,89 @@
@@ -590,7 +590,7 @@ index 000000000..541e5c5b4
 +    </div>;
 +}
 diff --git a/app/host/src/components/SettingsModels.tsx b/app/host/src/components/SettingsModels.tsx
-index 925994fb4..e29cf12b7 100644
+index 925994fb408655572820de85b8ceaee17b311ab0..e29cf12b7a8b6470e35bc17b0ef5a28564ecaefa 100644
 --- a/app/host/src/components/SettingsModels.tsx
 +++ b/app/host/src/components/SettingsModels.tsx
 @@ -74,6 +74,10 @@ export function SettingsModels() {
@@ -643,7 +643,7 @@ index 925994fb4..e29cf12b7 100644
      {tr(!draft && notice ? <p role="status" className="small muted">{tr(notice)}</p> : null)}
      {tr(!draft && error ? <ErrorNotice message={error}/> : null)}
 diff --git a/app/host/src/components/VersionPicker.tsx b/app/host/src/components/VersionPicker.tsx
-index 7dfde54cd..630948419 100644
+index 7dfde54cdd8bcf9f0355657cff6cbcb4d0a50360..6309484192cedb26a68e8c2c6cf7d3e2f359c2b8 100644
 --- a/app/host/src/components/VersionPicker.tsx
 +++ b/app/host/src/components/VersionPicker.tsx
 @@ -11,7 +11,7 @@ import { fitOn, recommendedVersions, versionFit, versionGroups, type CacheChoice
@@ -656,7 +656,7 @@ index 7dfde54cd..630948419 100644
      case 'nvfp4': return tr(nvfp4Version(v.model)?.name ?? v.model);
      case 'coder': return `Coder ${v.model}`;
 diff --git a/app/host/src/lib/folder-pick.ts b/app/host/src/lib/folder-pick.ts
-index 08dbe38b0..2b505af07 100644
+index 08dbe38b02f95866847a8ff32ed5d9669a49e975..2b505af079bd49d83c1b21a2e7f241f86877197a 100644
 --- a/app/host/src/lib/folder-pick.ts
 +++ b/app/host/src/lib/folder-pick.ts
 @@ -6,7 +6,7 @@ import { ApiError, api } from './client';
@@ -708,7 +708,7 @@ index 08dbe38b0..2b505af07 100644
      if (!isChooserUnavailable(e)) throw e;
 diff --git a/app/host/src/lib/free-llm-helpers.ts b/app/host/src/lib/free-llm-helpers.ts
 new file mode 100644
-index 000000000..501f7d676
+index 0000000000000000000000000000000000000000..501f7d6762ee2ed2945c49be677aec00d7734959
 --- /dev/null
 +++ b/app/host/src/lib/free-llm-helpers.ts
 @@ -0,0 +1,26 @@
@@ -739,7 +739,7 @@ index 000000000..501f7d676
 +  return direct && !!text && !text.startsWith('/') && !hasQuotes && !hasImages && !/^Attached [^\r\n]+$/m.test(text);
 +}
 diff --git a/app/host/src/lib/native-catalog.ts b/app/host/src/lib/native-catalog.ts
-index ebe51ec2a..d2ed39d68 100644
+index ebe51ec2a762283ec6af1b3e50e36990c343e235..d2ed39d68f153bb9df13cda7896ae775fd250ad3 100644
 --- a/app/host/src/lib/native-catalog.ts
 +++ b/app/host/src/lib/native-catalog.ts
 @@ -14,6 +14,10 @@ export const catalogVersionLabel=(version:CatalogVersion)=>{if(version.custom&&v
@@ -771,7 +771,7 @@ index ebe51ec2a..d2ed39d68 100644
  }
  function officialCatalogModels(families:NativeFamily[]):CatalogModel[]{
 diff --git a/app/host/src/lib/native.ts b/app/host/src/lib/native.ts
-index 6788f4c14..e2595221d 100644
+index 6788f4c14417a8bdf074de01392448b11638371a..e2595221d8261a5bef40ccf8c58e5e616380d2a5 100644
 --- a/app/host/src/lib/native.ts
 +++ b/app/host/src/lib/native.ts
 @@ -3,11 +3,11 @@ import { api } from './client';
@@ -789,7 +789,7 @@ index 6788f4c14..e2595221d 100644
    /** The host has not had an answer from Control yet (it is still starting): not "nothing installed". */
    checking?: boolean;
 diff --git a/app/host/src/lib/plain-errors.ts b/app/host/src/lib/plain-errors.ts
-index f62e73d14..852670028 100644
+index f62e73d148f887b759314d6024894e99cad8e7e0..8526700285a5420113d671ce9062b3b54593d062 100644
 --- a/app/host/src/lib/plain-errors.ts
 +++ b/app/host/src/lib/plain-errors.ts
 @@ -64,6 +64,7 @@ const RULES: Rule[] = [
@@ -801,7 +801,7 @@ index f62e73d14..852670028 100644
    { kind: 'integrity', match: /sha-?256|checksum|does not match|did not match|hash mismatch|safety check/i, message: 'A downloaded file didn’t pass Strata’s safety check.', next: 'Press Resume download and Strata will fetch it again.' },
    { kind: 'assistant-missing', match: /agent component|deepseek harness|component-missing|harness .*not (?:installed|found)/i, message: 'The coding assistant isn’t installed on this computer yet.', next: 'Chat works without it.' },
 diff --git a/app/host/src/lib/store.ts b/app/host/src/lib/store.ts
-index c34027a99..7e173a0f0 100644
+index c34027a996a59e56106a2a623f736f98dba296a9..7e173a0f0c8b4a72379b43326fb4d35459f5091e 100644
 --- a/app/host/src/lib/store.ts
 +++ b/app/host/src/lib/store.ts
 @@ -30,6 +30,7 @@ import { readHistoryPictures, lostPicturesNote } from './history-pictures';
@@ -1015,7 +1015,7 @@ index c34027a99..7e173a0f0 100644
            addAgentAsk(sessionId, frame);
          } else if (type === 'agent-question-end') {
 diff --git a/app/host/src/lib/types.ts b/app/host/src/lib/types.ts
-index 945b23d65..a39731a7a 100644
+index 945b23d658e2fd6cc2cff7f1a8c3f6a52317a74c..a39731a7a48896f24054d488c45f13247552cb43 100644
 --- a/app/host/src/lib/types.ts
 +++ b/app/host/src/lib/types.ts
 @@ -130,8 +130,8 @@ export interface ImageModelLibrary {
@@ -1048,7 +1048,7 @@ index 945b23d65..a39731a7a 100644
    /** ISO timestamp when this conversation was archived, used for 7-day automatic removal. */
    archivedAt?: string;
 diff --git a/app/host/src/locales/de.json b/app/host/src/locales/de.json
-index 4fb5df311..edcfb1935 100644
+index 4fb5df3112f9c1571fa2f4d9bc47d9fb8505b52f..edcfb1935aa91400785f7ef5ed6a65ce4e391958 100644
 --- a/app/host/src/locales/de.json
 +++ b/app/host/src/locales/de.json
 @@ -3692,5 +3692,59 @@
@@ -1113,7 +1113,7 @@ index 4fb5df311..edcfb1935 100644
 +  "p40_pics": "Bilder"
  }
 diff --git a/app/host/src/locales/en.json b/app/host/src/locales/en.json
-index 7bf52d8df..ac99d81a9 100644
+index 7bf52d8df91fb305b0e4bf4b55fcb2b92575eb16..ac99d81a99765eebb8b4ab4e4c666dd97d35d804 100644
 --- a/app/host/src/locales/en.json
 +++ b/app/host/src/locales/en.json
 @@ -3692,5 +3692,59 @@
@@ -1178,7 +1178,7 @@ index 7bf52d8df..ac99d81a9 100644
 +  "p40_pics": "Pictures"
  }
 diff --git a/app/host/src/locales/es.json b/app/host/src/locales/es.json
-index c5e1b6e10..dcb01b3a5 100644
+index c5e1b6e1069e8571d2ac307ba620cac267bc1566..dcb01b3a5a918d3f87aa97fce310312f7d1153c4 100644
 --- a/app/host/src/locales/es.json
 +++ b/app/host/src/locales/es.json
 @@ -3692,5 +3692,59 @@
@@ -1243,7 +1243,7 @@ index c5e1b6e10..dcb01b3a5 100644
 +  "p40_pics": "Imágenes"
  }
 diff --git a/app/host/src/locales/fr.json b/app/host/src/locales/fr.json
-index e40124c66..81401e322 100644
+index e40124c66a81d633ae3da8f5e02cca5474396c3f..81401e322abf21177a95e9fea579b9cae536c7cf 100644
 --- a/app/host/src/locales/fr.json
 +++ b/app/host/src/locales/fr.json
 @@ -3692,5 +3692,59 @@
@@ -1308,7 +1308,7 @@ index e40124c66..81401e322 100644
 +  "p40_pics": "Images"
  }
 diff --git a/app/host/src/locales/he.json b/app/host/src/locales/he.json
-index a55a2bc73..6d92c3e3a 100644
+index a55a2bc7350f86739a16f4aa217175c2c07ea41d..6d92c3e3a9107bd1bba279cc5504e15c7ca4500f 100644
 --- a/app/host/src/locales/he.json
 +++ b/app/host/src/locales/he.json
 @@ -3692,5 +3692,59 @@
@@ -1373,7 +1373,7 @@ index a55a2bc73..6d92c3e3a 100644
 +  "p40_pics": "תמונות"
  }
 diff --git a/app/host/src/locales/ja.json b/app/host/src/locales/ja.json
-index 1baf0e479..19d86e2d3 100644
+index 1baf0e4796673453dfc83e325aeeca815782c7ce..19d86e2d321b7e09998dc71eb6236d95d3c82010 100644
 --- a/app/host/src/locales/ja.json
 +++ b/app/host/src/locales/ja.json
 @@ -3692,5 +3692,59 @@
@@ -1438,7 +1438,7 @@ index 1baf0e479..19d86e2d3 100644
 +  "p40_pics": "画像"
  }
 diff --git a/app/host/src/locales/ko.json b/app/host/src/locales/ko.json
-index 4f31200ef..0d7ab6a6f 100644
+index 4f31200ef36880f83b3bdaf114620ebb4ab9b393..0d7ab6a6fc95c69545bdce8ae4b2d971b8a7dd15 100644
 --- a/app/host/src/locales/ko.json
 +++ b/app/host/src/locales/ko.json
 @@ -3692,5 +3692,59 @@
@@ -1503,7 +1503,7 @@ index 4f31200ef..0d7ab6a6f 100644
 +  "p40_pics": "이미지"
  }
 diff --git a/app/host/src/locales/pt.json b/app/host/src/locales/pt.json
-index 115a88a4c..e9ce20b7c 100644
+index 115a88a4c6a93405314c9214b6248159c05c392c..e9ce20b7cd5e6af69f2be3ebcfc44f43cf1a4fa0 100644
 --- a/app/host/src/locales/pt.json
 +++ b/app/host/src/locales/pt.json
 @@ -3692,5 +3692,59 @@
@@ -1568,7 +1568,7 @@ index 115a88a4c..e9ce20b7c 100644
 +  "p40_pics": "Imagens"
  }
 diff --git a/app/host/src/locales/ru.json b/app/host/src/locales/ru.json
-index 5dc551e30..48973b228 100644
+index 5dc551e30708ca971ea575f86595942a827303ca..48973b228fcb5dd19fa47149a04fc88afff9cd94 100644
 --- a/app/host/src/locales/ru.json
 +++ b/app/host/src/locales/ru.json
 @@ -3692,5 +3692,59 @@
@@ -1633,7 +1633,7 @@ index 5dc551e30..48973b228 100644
 +  "p40_pics": "Изображения"
  }
 diff --git a/app/host/src/locales/zh.json b/app/host/src/locales/zh.json
-index 28f7b28ed..d83a04279 100644
+index 28f7b28ed948802b5ebd4ac64f34f7913063a6ca..d83a04279652c6fe6576c62dbd3b18e95b8326c3 100644
 --- a/app/host/src/locales/zh.json
 +++ b/app/host/src/locales/zh.json
 @@ -3692,5 +3692,59 @@
@@ -1698,7 +1698,7 @@ index 28f7b28ed..d83a04279 100644
 +  "p40_pics": "图片"
  }
 diff --git a/app/host/src/screens/Chat.tsx b/app/host/src/screens/Chat.tsx
-index c0c629379..408dba314 100644
+index c0c629379cf0ff3473cbbb2b3d48f367b3d9f460..408dba314129068dc7599b245237d4da8904479d 100644
 --- a/app/host/src/screens/Chat.tsx
 +++ b/app/host/src/screens/Chat.tsx
 @@ -7,6 +7,7 @@ import { lazyScreen } from '../lib/lazy-screen';
@@ -1721,7 +1721,7 @@ index c0c629379..408dba314 100644
      const onComposerKey = useCallback((_e: React.KeyboardEvent) => { }, []);
      if (!session) {
 diff --git a/app/host/src/screens/Settings.tsx b/app/host/src/screens/Settings.tsx
-index c61e9ceab..9018122ed 100644
+index c61e9ceab1f87654559064a901ff8ceb5bd63db8..9018122eddc98d13d1fc3b5e757d4c8c29f1dccb 100644
 --- a/app/host/src/screens/Settings.tsx
 +++ b/app/host/src/screens/Settings.tsx
 @@ -4,6 +4,7 @@ import { useRef, useState, type ReactNode } from 'react';
@@ -1767,7 +1767,7 @@ index c61e9ceab..9018122ed 100644
              <h2 className="h3" style={{ marginBottom: 14 }}>{tr(section)}</h2>
              {tr(section === 'Privacy' ? <PrivacyNotes /> : <div className="st-card st-card--flush">
 diff --git a/app/host/src/screens/Skills.tsx b/app/host/src/screens/Skills.tsx
-index 7eecb5d74..3dd4fb21b 100644
+index 7eecb5d74843dd789814b3fbaa723245197f0192..3dd4fb21b9d9cd33e74a3b0981ffd8491529819f 100644
 --- a/app/host/src/screens/Skills.tsx
 +++ b/app/host/src/screens/Skills.tsx
 @@ -39,7 +39,7 @@ export function SkillsScreen() {
@@ -1780,7 +1780,7 @@ index 7eecb5d74..3dd4fb21b 100644
              added?: string;
          };
 diff --git a/app/host/src/styles/app.css b/app/host/src/styles/app.css
-index 692e6f04c..703fbcd4a 100644
+index 692e6f04c7950ddf2195f58cddbb0da200870162..703fbcd4abce56b2f3761cef64df7aa51a299cff 100644
 --- a/app/host/src/styles/app.css
 +++ b/app/host/src/styles/app.css
 @@ -3701,10 +3701,11 @@ textarea.st-input {

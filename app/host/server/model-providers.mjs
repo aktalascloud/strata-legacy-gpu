@@ -116,8 +116,8 @@ export function createModelProviders({ directory, changed = () => {}, fetchImpl 
           connection.protocol !== 'openai-chat' || connection.apiKey || !Array.isArray(connection.models)) return connection;
       return { ...connection, models: connection.models.flatMap(model => {
         const replacement = FREELLM_REPLACEMENTS.get(model.id);
-        if (!replacement) return [model];
-        return connection.models.some(row => row.id === replacement.id) ? [] : [{ ...replacement, contextMax: null, maxOutput: null, vision: null, reasoning: null }];
+        if (!replacement) return FREELLM_NAMES.has(model.id) ? [{ ...model, name: FREELLM_NAMES.get(model.id) }] : [model];
+        return connection.models.some(row => row.id === replacement.id) || connection.models.find(row => FREELLM_REPLACEMENTS.get(row.id)?.id === replacement.id) !== model ? [] : [{ ...replacement, contextMax: null, maxOutput: null, vision: null, reasoning: null }];
       }) };
     });
     makePrivate(file);

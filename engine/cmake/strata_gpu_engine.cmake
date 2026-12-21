@@ -594,6 +594,9 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
   target_link_libraries(dflash2_attn_bench PRIVATE strata_kernels ${_strata_gpu_runtime_target})
 
   add_executable(strata src/program/generate.cpp)
+  if(MSVC)
+    target_link_options(strata PRIVATE /PDBALTPATH:strata.pdb)
+  endif()
   strata_utf8_manifest(strata)
   if(MSVC)
     # Match Linux's 8 MiB default thread stack so wide-window builds never approach the 1 MiB MSVC default.

@@ -1,5 +1,5 @@
 diff --git a/app/host/server/agent/agent-bridge.mjs b/app/host/server/agent/agent-bridge.mjs
-index 0827dfa76..21a6b8e07 100644
+index 0827dfa761956792fbc51f586167a66e5a7110e0..21a6b8e07dcf163e6a1b3962e93fab9bba1fc5c1 100644
 --- a/app/host/server/agent/agent-bridge.mjs
 +++ b/app/host/server/agent/agent-bridge.mjs
 @@ -158,7 +158,7 @@ const deferred = () => { let resolve; const promise = new Promise(r => { resolve
@@ -80,7 +80,7 @@ index 0827dfa76..21a6b8e07 100644
      if (verdict.action === 'too-large' && carried !== message) {
 diff --git a/app/host/server/agent/compaction-settings.mjs b/app/host/server/agent/compaction-settings.mjs
 new file mode 100644
-index 000000000..85d31c6a6
+index 0000000000000000000000000000000000000000..85d31c6a644c9b163e3a08b85b8ffabfa6c37eb0
 --- /dev/null
 +++ b/app/host/server/agent/compaction-settings.mjs
 @@ -0,0 +1,50 @@
@@ -135,7 +135,7 @@ index 000000000..85d31c6a6
 +  return { start, end: nodes[last] };
 +}
 diff --git a/app/host/server/agent/llm-shape.mjs b/app/host/server/agent/llm-shape.mjs
-index f61a1ad8d..f45627beb 100644
+index f61a1ad8d8f60f36ea91e6a6aeaf7b0f19c479b4..f45627bebe46e3e885294ace51e8e532cbf1f1bc 100644
 --- a/app/host/server/agent/llm-shape.mjs
 +++ b/app/host/server/agent/llm-shape.mjs
 @@ -14,6 +14,7 @@
@@ -194,7 +194,7 @@ index f61a1ad8d..f45627beb 100644
        const upstream = lib.request(target, { method: req.method, headers }, reply => {
 diff --git a/app/host/server/agent/plugins/strata-compaction-retention.mjs b/app/host/server/agent/plugins/strata-compaction-retention.mjs
 new file mode 100644
-index 000000000..af6585e98
+index 0000000000000000000000000000000000000000..af6585e9844fd3cefa9126a6d316cad3aeb82457
 --- /dev/null
 +++ b/app/host/server/agent/plugins/strata-compaction-retention.mjs
 @@ -0,0 +1,17 @@
@@ -216,7 +216,7 @@ index 000000000..af6585e98
 +    return super.compactRegion(range.start, range.end, agent, signal);
 +  }
 diff --git a/app/host/server/agent/plugins/strata-models.mjs b/app/host/server/agent/plugins/strata-models.mjs
-index efd609f31..7e99e4082 100644
+index efd609f31b4764fb1976e991c584a80d5decd124..7e99e40821ec593137d4c644ba8f53115ce5b9f8 100644
 --- a/app/host/server/agent/plugins/strata-models.mjs
 +++ b/app/host/server/agent/plugins/strata-models.mjs
 @@ -20,7 +20,7 @@
@@ -335,7 +335,7 @@ index efd609f31..7e99e4082 100644
          if (list) wrapList(list);
        } catch { /* a tool that is not there yet is wrapped at the next change */ }
 diff --git a/app/host/server/agent/preset.mjs b/app/host/server/agent/preset.mjs
-index 9704e147f..e7595a422 100644
+index 9704e147fa20d51bd46e17fb241a780b70108d50..e7595a422dd3f6c079fe56457fa9f31548cab59a 100644
 --- a/app/host/server/agent/preset.mjs
 +++ b/app/host/server/agent/preset.mjs
 @@ -75,7 +75,7 @@ export function agentPromptFor(platform = process.platform, { modelNames = false
@@ -362,7 +362,7 @@ index 9704e147f..e7595a422 100644
      },
      {
 diff --git a/app/host/server/agent/profile.mjs b/app/host/server/agent/profile.mjs
-index 9bc186489..660fd1c3b 100644
+index 9bc1864898e855d74c0cda04d19414d3f52cd9c2..660fd1c3b57ec7d49490a1a8f6f43fa3b3bdf461 100644
 --- a/app/host/server/agent/profile.mjs
 +++ b/app/host/server/agent/profile.mjs
 @@ -20,11 +20,13 @@
@@ -498,7 +498,7 @@ index 9bc186489..660fd1c3b 100644
  }
  
 diff --git a/app/host/server/announced-context.mjs b/app/host/server/announced-context.mjs
-index d6536ebbb..6790d5bba 100644
+index d6536ebbb6d593aebfd3adcc5313a7fb38ff3ea2..6790d5bba29ac4d6cdded2f0a35340c3ca23875c 100644
 --- a/app/host/server/announced-context.mjs
 +++ b/app/host/server/announced-context.mjs
 @@ -8,14 +8,19 @@
@@ -527,7 +527,7 @@ index d6536ebbb..6790d5bba 100644
  
  /** The context the app should use: the smaller of what was asked for and what the server announces (never more than asked, never 0). */
 diff --git a/app/host/server/app-updater.mjs b/app/host/server/app-updater.mjs
-index 60b928e38..1a7754006 100644
+index 60b928e386a3d5cc1875194745fea545f630d247..1a7754006b0446210cfe4c80918087c9f44ee2fe 100644
 --- a/app/host/server/app-updater.mjs
 +++ b/app/host/server/app-updater.mjs
 @@ -87,6 +87,7 @@ export function createAppUpdater({ env = process.env, fetcher = fetch, sleep = m
@@ -539,7 +539,7 @@ index 60b928e38..1a7754006 100644
        let lostAt = null;
        for (;;) {
 diff --git a/app/host/server/cloudflared-find.mjs b/app/host/server/cloudflared-find.mjs
-index ed2697222..bfa9d7928 100644
+index ed2697222411420e7e80b2826caa63565e400577..bfa9d792828de661a4cbabe53371c42056c725ea 100644
 --- a/app/host/server/cloudflared-find.mjs
 +++ b/app/host/server/cloudflared-find.mjs
 @@ -135,6 +135,13 @@ export async function findRunningConnector({ platform = process.platform, exclud
@@ -557,7 +557,7 @@ index ed2697222..bfa9d7928 100644
      procs = out.split(/\r?\n/).map(l => /^(\d+)\t(.*)$/.exec(l)).filter(Boolean).map(m => ({ pid: Number(m[1]), command: m[2] }));
      if (!procs.length) {   // no PowerShell answer: at least the pids
 diff --git a/app/host/server/cognitive-memory.mjs b/app/host/server/cognitive-memory.mjs
-index 30ac929c2..03ded1411 100644
+index 30ac929c216597bf5090a295699bf4af1495d6aa..03ded1411560c40765ef6077bb4dc89658c9e433 100644
 --- a/app/host/server/cognitive-memory.mjs
 +++ b/app/host/server/cognitive-memory.mjs
 @@ -483,10 +483,12 @@ export function createCognitiveMemoryStore({ dataDir }) {
@@ -586,7 +586,7 @@ index 30ac929c2..03ded1411 100644
            title: `Updated ${editedFiles.slice(0, 2).join(', ')}`,
 diff --git a/app/host/server/desktop-autostart-profile.mjs b/app/host/server/desktop-autostart-profile.mjs
 new file mode 100644
-index 000000000..76c4092e9
+index 0000000000000000000000000000000000000000..76c4092e992df7c4545456142fc280af115fd21b
 --- /dev/null
 +++ b/app/host/server/desktop-autostart-profile.mjs
 @@ -0,0 +1,168 @@
@@ -760,7 +760,7 @@ index 000000000..76c4092e9
 +}
 diff --git a/app/host/server/desktop-legacy-lock.py b/app/host/server/desktop-legacy-lock.py
 new file mode 100644
-index 000000000..ed52e6bd6
+index 0000000000000000000000000000000000000000..ed52e6bd61c993a2a8d90cf2e6ff3f73058c9a85
 --- /dev/null
 +++ b/app/host/server/desktop-legacy-lock.py
 @@ -0,0 +1,36 @@
@@ -801,7 +801,7 @@ index 000000000..ed52e6bd6
 +except OSError:
 +    sys.exit(1)
 diff --git a/app/host/server/folder-dialog.mjs b/app/host/server/folder-dialog.mjs
-index cc293416c..65f96db56 100644
+index cc293416c4880ba317b58a3f06d062f2e76a2fa6..65f96db56d0ccc7c2b8e6e35b71694627dd06674 100644
 --- a/app/host/server/folder-dialog.mjs
 +++ b/app/host/server/folder-dialog.mjs
 @@ -1,7 +1,7 @@
@@ -845,16 +845,16 @@ index cc293416c..65f96db56 100644
        const { stdout } = await run('osascript', ['-e', MAC_SCRIPT(prompt)]);
 diff --git a/app/host/server/freellm-catalog.json b/app/host/server/freellm-catalog.json
 new file mode 100644
-index 000000000..1768f74b6
+index 0000000000000000000000000000000000000000..0222435a0b832c070ee82be8ec2035c57b27eb0b
 --- /dev/null
 +++ b/app/host/server/freellm-catalog.json
 @@ -0,0 +1,13 @@
 +{
 +  "url": "https://ai-gateway.kilo.ai/api/v1",
 +  "models": [
-+    { "id": "prime-intellect/intellect-4:free", "name": "INTELLECT-4", "replaces": "meta/muse-ember-1.1:free" },
-+    { "id": "upstage/solar-mini-4-5-free", "name": "Solar Mini 4.5 · AA 24", "replaces": "reflection/beam-contributor" },
-+    { "id": "nvidia/nemotron-3.5-super-vl:free", "name": "Nemotron 3.5 Super VL · AA 14", "replaces": "nvidia/nemotron-3.5-lightning:free" }
++    { "id": "recursive/flint-v1.1:free", "name": "Flint v1.1", "replaces": ["meta/muse-ember-1.1:free", "prime-intellect/intellect-4:free"] },
++    { "id": "upstage/solar-mini-4-5-free", "name": "Solar Mini 4.5 · AA 23", "replaces": "reflection/beam-contributor" },
++    { "id": "nvidia/nemotron-3.5-super-vl:free", "name": "Nemotron 3.5 Super VL · AA 13", "replaces": "nvidia/nemotron-3.5-lightning:free" }
 +  ],
 +  "orchestrators": [
 +    "swift-1.5-iq3-s",
@@ -864,7 +864,7 @@ index 000000000..1768f74b6
 +}
 diff --git a/app/host/server/freellm-swarm.mjs b/app/host/server/freellm-swarm.mjs
 new file mode 100644
-index 000000000..c738a36a7
+index 0000000000000000000000000000000000000000..c738a36a76fe0f55e2efeaff3cd788b082e7a22d
 --- /dev/null
 +++ b/app/host/server/freellm-swarm.mjs
 @@ -0,0 +1,52 @@
@@ -922,7 +922,7 @@ index 000000000..c738a36a7
 +}
 diff --git a/app/host/server/freellm.mjs b/app/host/server/freellm.mjs
 new file mode 100644
-index 000000000..9a9932279
+index 0000000000000000000000000000000000000000..6afd368ae07aa1aa53658bdcc5afdf09b32240b9
 --- /dev/null
 +++ b/app/host/server/freellm.mjs
 @@ -0,0 +1,7 @@
@@ -931,10 +931,10 @@ index 000000000..9a9932279
 +export const FREELLM_URL = catalog.url;
 +export const FREELLM_MODELS = Object.freeze(catalog.models.map(model => model.id));
 +export const FREELLM_NAMES = new Map(catalog.models.map(model => [model.id, model.name]));
-+export const FREELLM_REPLACEMENTS = new Map(catalog.models.filter(model => model.replaces).map(({ replaces, id, name }) => [replaces, { id, name }]));
++export const FREELLM_REPLACEMENTS = new Map(catalog.models.filter(model => model.replaces).flatMap(({ replaces, id, name }) => [replaces].flat().map(old => [old, { id, name }])));
 +export const SWARM_ORCHESTRATORS = Object.freeze(catalog.orchestrators);
 diff --git a/app/host/server/hardware.mjs b/app/host/server/hardware.mjs
-index d53889e99..c92c9902d 100644
+index d53889e996df22f70d7af587551fef3b16454239..c92c9902d5afb6b935a4e6bb3944f47de8e7c200 100644
 --- a/app/host/server/hardware.mjs
 +++ b/app/host/server/hardware.mjs
 @@ -51,8 +51,9 @@ export async function detect({ force = false } = {}) {
@@ -950,7 +950,7 @@ index d53889e99..c92c9902d 100644
  
    const hw = {
 diff --git a/app/host/server/index.mjs b/app/host/server/index.mjs
-index 0a20c4caf..9b2c6a6d6 100644
+index 0a20c4caf44f5e48404124543e1d28a0a25c9b9b..9b2c6a6d61c4f9f4653470892bdc9e50f38dd3fd 100644
 --- a/app/host/server/index.mjs
 +++ b/app/host/server/index.mjs
 @@ -18,12 +18,17 @@ import { migrateSetup } from './setup.mjs';
@@ -1325,7 +1325,7 @@ index 0a20c4caf..9b2c6a6d6 100644
  // system closes it when the shell ends in any way (window closed, crash, killed in Task Manager, logoff), which a probe of the parent's pid cannot promise (a pid the system gave to another
 diff --git a/app/host/server/lan-kobold.mjs b/app/host/server/lan-kobold.mjs
 new file mode 100644
-index 000000000..c3331bc89
+index 0000000000000000000000000000000000000000..c3331bc89f08cd0a08a59d5c86dc457884a5e35c
 --- /dev/null
 +++ b/app/host/server/lan-kobold.mjs
 @@ -0,0 +1,19 @@
@@ -1350,7 +1350,7 @@ index 000000000..c3331bc89
 +}
 diff --git a/app/host/server/media-gateway.mjs b/app/host/server/media-gateway.mjs
 new file mode 100644
-index 000000000..8ebb43a39
+index 0000000000000000000000000000000000000000..8ebb43a39e2cda7d2eb6bd9d5fb9e524019b01c8
 --- /dev/null
 +++ b/app/host/server/media-gateway.mjs
 @@ -0,0 +1,74 @@
@@ -1429,7 +1429,7 @@ index 000000000..8ebb43a39
 +  return { type, audio };
 +}
 diff --git a/app/host/server/model-providers.mjs b/app/host/server/model-providers.mjs
-index ea9e5f32f..4aaeff6fe 100644
+index ea9e5f32f4b80e22c12d31bcf3801dc7e334f6af..a78fb9e72b4ce57a6d8ab89a0d4cb3d2f000e49f 100644
 --- a/app/host/server/model-providers.mjs
 +++ b/app/host/server/model-providers.mjs
 @@ -1,3 +1,4 @@
@@ -1475,8 +1475,8 @@ index ea9e5f32f..4aaeff6fe 100644
 +          connection.protocol !== 'openai-chat' || connection.apiKey || !Array.isArray(connection.models)) return connection;
 +      return { ...connection, models: connection.models.flatMap(model => {
 +        const replacement = FREELLM_REPLACEMENTS.get(model.id);
-+        if (!replacement) return [model];
-+        return connection.models.some(row => row.id === replacement.id) ? [] : [{ ...replacement, contextMax: null, maxOutput: null, vision: null, reasoning: null }];
++        if (!replacement) return FREELLM_NAMES.has(model.id) ? [{ ...model, name: FREELLM_NAMES.get(model.id) }] : [model];
++        return connection.models.some(row => row.id === replacement.id) || connection.models.find(row => FREELLM_REPLACEMENTS.get(row.id)?.id === replacement.id) !== model ? [] : [{ ...replacement, contextMax: null, maxOutput: null, vision: null, reasoning: null }];
 +      }) };
 +    });
 +    makePrivate(file);
@@ -1581,7 +1581,7 @@ index ea9e5f32f..4aaeff6fe 100644
 +  return { list, save, remove, discover, discoverPendingLan, resolve, refresh, stream, withSecrets };
  }
 diff --git a/app/host/server/native-control.mjs b/app/host/server/native-control.mjs
-index 1d5906c9c..23ff5b528 100644
+index 1d5906c9ca4b3f01636385f798a9cc4218c90f89..23ff5b528f46f7820ae87a3222ee3cd66ac35be3 100644
 --- a/app/host/server/native-control.mjs
 +++ b/app/host/server/native-control.mjs
 @@ -8,6 +8,8 @@ import { nemochonkRamKeepGib, nemochonkOwnRamKeep, nemochonkVisionSync, nemochon
@@ -1801,7 +1801,7 @@ index 1d5906c9c..23ff5b528 100644
 + return {state:publicState,downloadSource,saveDownloadSource,hasPendingResume:()=>existsSync(resumePath),writeUpdateResume,ramReserve,saveRamReserve,modelPort,saveModelPort,promptCacheSpread,savePromptCacheSpread,autoLoad,saveAutoLoad,settingsHints,tuneStatus,tuneEffective,tuneOff,tunePresets:{list:()=>autotuner.list(),action:(kind,id,extra)=>autotuner.action(kind,id,extra),undoFor:async args=>withTuneConfig(directory,tuneConfig(args),path=>autotuner.undoFor(path))},refresh,localPreview,configure,setDownloadDirectory,planModelsFolder,startModelsFolder,interruptedMove,finishInterruptedMove,leaveInterruptedMove,plan,settings,save,settingsFile,openSettingsFile,operation,enableLegacyAutostart(value){legacyOwnerHeld=value;},resetPlan,dismissRestart,cancel,unload,resolveInstance,poll,hasPollTimer:()=>timer!==null,hasMcpClient:()=>child!==null,logs:()=>logs.slice(),benchmarkReport:()=>readJson(join(directory,'native-benchmark.json'),null),setDefault(id){defaultId=resolveInstance(id).id;emit();return publicState();},hasLive:()=>[...instances.values()].some(i=>i.status==='ready'),hasActiveWork:()=>[...instances.values()].some(i=>i.status==='loading'||(i.status==='ready'&&i.phase&&i.phase!=='idle'&&i.phase!=='unavailable'))||busy(requests().filter(r=>instances.has(r.instanceId))),readyInstances:()=>[...instances.values()].filter(i=>i.status==='ready'),defaultInstanceId:()=>defaultId,close};
  }
 diff --git a/app/host/server/native-gateway.mjs b/app/host/server/native-gateway.mjs
-index d94a0605a..8dd1ad988 100644
+index d94a0605a398fc35c44cecce4513592a90baacf7..8dd1ad98891338381af73e69a5ca753cd4a0f098 100644
 --- a/app/host/server/native-gateway.mjs
 +++ b/app/host/server/native-gateway.mjs
 @@ -1,5 +1,7 @@
@@ -1866,7 +1866,7 @@ index d94a0605a..8dd1ad988 100644
    serving.mark(entry.id,{state:'generating'});
 diff --git a/app/host/server/native-run-settings.mjs b/app/host/server/native-run-settings.mjs
 new file mode 100644
-index 000000000..a6fd4af63
+index 0000000000000000000000000000000000000000..a6fd4af63c9bb27e2d93eb07aa271ab4ba5fac2a
 --- /dev/null
 +++ b/app/host/server/native-run-settings.mjs
 @@ -0,0 +1,82 @@
@@ -1953,7 +1953,7 @@ index 000000000..a6fd4af63
 +  };
 +}
 diff --git a/app/host/server/native-settings.mjs b/app/host/server/native-settings.mjs
-index 430f92072..f74d1da8a 100644
+index 430f9207225a4332c97784d7dba115f2eda21ad7..f74d1da8a9c839d9de8e32d08ba4a550773c5b7c 100644
 --- a/app/host/server/native-settings.mjs
 +++ b/app/host/server/native-settings.mjs
 @@ -1,5 +1,6 @@
@@ -1989,7 +1989,7 @@ index 430f92072..f74d1da8a 100644
    result[key]=value;
   }
 diff --git a/app/host/server/skill-files.mjs b/app/host/server/skill-files.mjs
-index bc5368004..9e50c5ef3 100644
+index bc536800441af7052fdbb01592a83dfb1877572a..9e50c5ef37375e7a658df51134a866842374b776 100644
 --- a/app/host/server/skill-files.mjs
 +++ b/app/host/server/skill-files.mjs
 @@ -87,7 +87,7 @@ export function parseSkillFile(text) {
@@ -2002,7 +2002,7 @@ index bc5368004..9e50c5ef3 100644
      try { if (/^["']/.test(line)) return typeof JSON.parse(line.replace(/^'(.*)'$/, '"$1"')) === 'string' ? JSON.parse(line.replace(/^'(.*)'$/, '"$1"')) : line; } catch { /* plain scalar */ }
      return line;
 diff --git a/app/host/server/store.mjs b/app/host/server/store.mjs
-index 2bcb31ca4..ca390a37c 100644
+index 2bcb31ca4304da8040c8d4830c059133f8320f31..ca390a37ce2b53ce05b81a847d6058bd7d713366 100644
 --- a/app/host/server/store.mjs
 +++ b/app/host/server/store.mjs
 @@ -146,6 +146,12 @@ export function get() {

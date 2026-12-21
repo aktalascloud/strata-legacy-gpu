@@ -1,6 +1,6 @@
 # Windows Setup for Tesla P40
 
-The installer bundles Desktop 0.2.35, the main 0.1.85 Pascal CUDA 12.9 engines, CPU vision, Control and Harness. It uses local model files. A clean installation registers the Windows sign-in entry and restores the saved Qwen4 profile.
+The installer bundles Desktop 0.2.36, the main 0.1.88 Pascal CUDA 12.9 engines, CPU vision, Control and Harness. It uses local model files. A clean installation registers the Windows sign-in entry and restores the saved Qwen4 profile.
 
 - Required: the Swift Heretic UD-IQ4_XS pair or a GSQ-RCO IQ3_XXS pair (Swift Heretic or Tanarchy) and the official Loop T2 adapter. [Model files](../../../README.md#русский)
 - Optional: the Q4_0 DFlash2 pack with Q4_0 selector and the Q8_0 projector or Swift BF16 projector. Setup verifies their SHA-256. With both files present, it starts Loop T2 with DFlash2 window 4 and CPU vision. Without the pack it uses Cyrillic MTP 2.
@@ -13,3 +13,5 @@ The installer bundles Desktop 0.2.35, the main 0.1.85 Pascal CUDA 12.9 engines, 
 Stage with `assemble.ps1`, using the matching Desktop and Host files, verified engine manifests, redistribution notices and a fresh output directory. The Qwen4 build takes `-QwenComponentRoot`, `-QwenComponentManifestSha256`, `-QwenDraftVocab`, `-QwenVision` and `-QwenVisionSha256`. Build with `build-installer.ps1 -Qwen4` and the manifest hash from staging.
 
 Run `Setup.exe /VERIFYONLY /D=<empty-directory>` for an extraction and component check. Validate real inference with local weights separately. The installer preserves any existing Strata startup registration.
+
+Build the Windows shell with Cargo release, tauri/custom-protocol, target-cpu=ivybridge, +avx,+f16c,-avx2,-fma and --remap-path-prefix for the checkout and user directory. Stage in a fresh directory named `payload`. Patch 08 removes machine paths from diagnostics.

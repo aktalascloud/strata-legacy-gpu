@@ -1,0 +1,27 @@
+diff --git a/engine/cmake/strata_gpu_engine.cmake b/engine/cmake/strata_gpu_engine.cmake
+index 3ac697e1e..4284c38b8 100644
+--- a/engine/cmake/strata_gpu_engine.cmake
++++ b/engine/cmake/strata_gpu_engine.cmake
+@@ -594,6 +594,9 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
+   target_link_libraries(dflash2_attn_bench PRIVATE strata_kernels ${_strata_gpu_runtime_target})
+ 
+   add_executable(strata src/program/generate.cpp)
++  if(MSVC)
++    target_link_options(strata PRIVATE /PDBALTPATH:strata.pdb)
++  endif()
+   strata_utf8_manifest(strata)
+   if(MSVC)
+     # Match Linux's 8 MiB default thread stack so wide-window builds never approach the 1 MiB MSVC default.
+diff --git a/engine/src/qwen35/q36_engine.cu b/engine/src/qwen35/q36_engine.cu
+index ac5208379..d7f9719df 100644
+--- a/engine/src/qwen35/q36_engine.cu
++++ b/engine/src/qwen35/q36_engine.cu
+@@ -83,7 +83,7 @@ namespace FQ = strata::prefill::fused_q36;      // the fused kernels for Qwen3.6
+     do {                                                                                                               \
+         cudaError_t e_ = (x);                                                                                          \
+         if (e_ != cudaSuccess) {                                                                                       \
+-            std::fprintf(stderr, "strata-q36: %s failed: %s (%s:%d)\n", #x, cudaGetErrorString(e_), __FILE__, __LINE__); \
++            std::fprintf(stderr, "strata-q36: %s failed: %s (%s:%d)\n", #x, cudaGetErrorString(e_), "q36_engine.cu", __LINE__); \
+             std::exit(1);                                                                                              \
+         }                                                                                                              \
+     } while (0)

@@ -1,33 +1,34 @@
 # Strata Desktop · Tesla P40
 
-[Windows x64 Setup + SHA256SUMS](https://github.com/aktalascloud/strata-legacy-gpu/releases/latest) · [Русский](#русский) · [English](#english) · [CUDA patch](legacy-p40/patches/engine/03-p40-hc-wide.patch) · [Build](legacy-p40/desktop/installer/README.md) · [Upstream](https://github.com/Niko1221/Strata/tree/1503ce9f3b2b175c7b1feb74c1f2dd5cf58656e2)
+[Windows x64 Setup + SHA256SUMS](https://github.com/aktalascloud/strata-legacy-gpu/releases/latest) · [Русский](#русский) · [English](#english) · [CUDA patch](legacy-p40/patches/engine/03-p40-hc-wide.patch) · [Build](legacy-p40/desktop/installer/README.md) · [Upstream](https://github.com/Niko1221/Strata/tree/69332f62ec804194c8c32070e49c8bf4610a96a8)
 
 **Swift Qwen4 Heretic 35B IQ4_XS · Loop T2 · DFlash2 · 256K INT8 KV**
 
-Windows x64 · Tesla P40 24 GiB (sm_61) · CUDA 12.9 · Ivy Bridge AVX/F16C · Desktop 0.2.35 · Engine 0.1.85 (main)
+Windows x64 · Tesla P40 24 GiB (sm_61) · CUDA 12.9 · Ivy Bridge AVX/F16C · Desktop 0.2.36 · Engine 0.1.88 (main)
 
-**Setup r2** · [Замеры / Raw data](legacy-p40/research/swift-0235-r2.json) · [Benchmark](legacy-p40/research/swift-qwen4-bench.mjs) · [13 patches](legacy-p40/patches/index.json) · [PR #8804](https://github.com/Niko1221/Strata/pull/8804)
+**Setup r1** · [Замеры / Raw data](legacy-p40/research/swift-0236-r1.json) · [Benchmark](legacy-p40/research/swift-qwen4-bench.mjs) · [14 patches](legacy-p40/patches/index.json) · [PR #8804](https://github.com/Niko1221/Strata/pull/8804)
 
 **[Сравнение / Results](legacy-p40/research/swift-0235-quants.json)** · Swift Heretic UD-IQ4_XS [GGUF 1](https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF/blob/6e756eda6afacf513878395e435ba72364288f1d/Swift-Qwen4-35B-A3B-Uncensored-Heretic-UD-IQ4_XS-00001-of-00002.gguf) · [PLE 2](https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF/blob/6e756eda6afacf513878395e435ba72364288f1d/Swift-Qwen4-35B-A3B-Uncensored-Heretic-UD-IQ4_XS-00002-of-00002.gguf)
 
-| P40 · IQ4_XS · cold | Requests | Prefill tok/s | Decode tok/s | Seconds / request |
-|---|---:|---:|---:|---:|
-| Control · A + E | 16 | 632.22 | 56.42 | 10.77 |
-| PR #8804 switches · B + D | 16 | 638.06 | 56.35 | 10.69 |
-| B + FUSE_INJECT · C | 8 | 647.42 | 57.92 | 10.48 |
-| P40 r2 profile · F | 8 | 650.89 | 60.84 | 10.06 |
+| P40 · IQ4_XS · cold | Requests | Prefill tok/s | Decode tok/s | Median decode | Seconds / request |
+|---|---:|---:|---:|---:|---:|
+| 0.1.85 · r2 | 16 | 657.99 | 57.12 | 59.2 | 10.099 |
+| **0.1.88 · r1** | **16** | **652.36** | **60.64** | **61.0** | **10.049** |
+| [#10542](https://github.com/Niko1221/Strata/pull/10542) · Pascal flags | 8 | 654.21 | 60.73 | 61.15 | 10.023 |
+| PLE compact | 8 | 651.36 | 60.88 | 61.15 | 10.054 |
+| DFlash2 ×6 | 16 | 634.53 | 59.83 | 61.25 | 10.302 |
 
 ## Русский
 
 Установщик без весов. Поддерживает Swift Heretic UD-IQ4_XS и прежние варианты IQ3_XXS. Выберите папку с двумя GGUF и Loop T2. Для измеренного профиля нужны также DFlash2 и BF16 mmproj. Автозапуск при входе в Windows. На P40 все 10 240 экспертов в VRAM, PLE в ОЗУ. Резерв 200 МиБ, Vision CPU ×16, бюджет 1024 токена.
 
-Пара флагов из PR дала +0,92% префилла, совпали хеши всех 16 ответов и рассуждений. В r2 четыре операции префилла объединяются на блоках от 512 токенов. На запросах с журналами изменились все восемь текстов, числа остались верными. Длина генерации влияет на итоговое время. На 12 коротких входах, включая рассказ и код, хеши совпали с контролем. Холодный вход 259 608 токенов прошёл без OOM за 645,6 с (403,8 ток/с префилл, 45,8 генерация).
+64 холодных запроса по четырём журналам, вход 815–9758 токенов. Хеши ответов и рассуждений совпали для каждого запроса. Медиана генерации выросла на 3%, префилл снизился на 0,9%. Полное время изменилось на 0,5% в пределах разброса. В старой серии один провал до 36,7 ток/с. Оставили ×4. На восьми дополнительных заданиях с длинным ответом оба режима ошиблись в задаче с интервалами. В этой версии 256К — настройка окна. [Заполнение 259 608 токенов](legacy-p40/research/swift-0235-r2.json) проверено на предыдущей версии.
 
 ## English
 
 No weights bundled. Select a folder containing both Swift Heretic UD-IQ4_XS shards and Loop T2. Add DFlash2 and BF16 mmproj to match these tests. Legacy IQ3_XXS profiles remain supported. Windows sign-in startup, 200 MiB reserve, CPU vision ×16 with a 1024-token image budget.
 
-The PR pair improved prefill by 0.92% with all 16 answer and reasoning hashes unchanged. The separate r2 profile gates four fusions at 512 tokens per chunk. All eight pump outputs changed, all numeric checks passed. Fewer generated tokens also reduced elapsed time. All 12 short-input cases matched control hashes. One cold 259,608-token prompt completed in 645.6 s at 403.8 prefill and 45.8 decode tok/s, no OOM.
+64 cold requests across four prompts (815–9758 input tokens). Per-prompt answer and reasoning hashes matched. Median decode rose 3%, prefill fell 0.9%. The 0.5% wall-time difference is within run variability. One baseline request dipped to 36.7 tok/s. Kept ×4. On eight extra long-output requests both draft widths failed the interval problem. 256K is the configured window. The [259,608-token test](legacy-p40/research/swift-0235-r2.json) used the previous build.
 
 Run `node legacy-p40/research/swift-qwen4-bench.mjs local MODEL_ID` with the local Desktop API. Set STRATA_BENCH_WIDE=near for the near-limit prompt. The JSON lists changed settings, per-request timings, hashes, OCR and slower trials. Nonstandard local benchmark with unlocked clocks.
 
@@ -42,4 +43,4 @@ Run `node legacy-p40/research/swift-qwen4-bench.mjs local MODEL_ID` with the loc
 - **OpenAI API** · `http://127.0.0.1:47831/v1`
 - **Desktop** · RU/EN · Ponytail · [Патчи / Patches](legacy-p40/patches/README.md) · [FreeLLM / Kilo](https://github.com/Kilo-Org/kilocode/blob/main/packages/kilo-docs/pages/gateway/authentication.md#anonymous-access)
 
-FreeLLM · INTELLECT-4, Solar Mini 4.5, Nemotron 3.5 Super VL. Для INTELLECT-4 рейтинг AA не подтверждён. INTELLECT-4 has no verified AA rank here.
+FreeLLM · Solar Mini 4.5 (AA 23), Nemotron 3.5 Super VL (AA 13), Flint v1.1 (AA —). [Artificial Analysis](https://artificialanalysis.ai/leaderboards/models) · округлённый индекс / rounded score. Проверены без ключа / anonymous requests verified. INTELLECT-4 returned HTTP 429 twice.

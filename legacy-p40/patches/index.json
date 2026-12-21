@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "upstream": "1503ce9f3b2b175c7b1feb74c1f2dd5cf58656e2",
+  "upstream": "69332f62ec804194c8c32070e49c8bf4610a96a8",
   "application_order": [
     1,
     2,
@@ -14,7 +14,8 @@
     10,
     11,
     12,
-    13
+    13,
+    14
   ],
   "entries": [
     {
@@ -32,25 +33,25 @@
     {
       "id": 3,
       "patch": "desktop/01-windows-shell.patch",
-      "sha256": "d5df3d46c1943933af0fb32e67a5b56dad6c10f4a9ef001a8795fa5087e9c9ca",
+      "sha256": "713ede64751e0438ee1f0d310429e6881a38729dd42ed30248ba2f103b2ea5a3",
       "files": 8
     },
     {
       "id": 4,
       "patch": "desktop/02-host.patch",
-      "sha256": "ff5164dac1a78430f882b220ff12f8682896385b81c2d14db93384bf0ad2f526",
+      "sha256": "4a942d85ac1c5cb0f353c63d4e34acc30ceeae7c1af043e5ec00fe6607edf8fc",
       "files": 28
     },
     {
       "id": 5,
       "patch": "desktop/03-ui.patch",
-      "sha256": "11836d37833af2e60d90b71362129022931e37e64ad423cb70d89d42d234d0b3",
+      "sha256": "a20a1600992aa28832c9b51f70d0ac394294de366cd560b8480590e38d756566",
       "files": 32
     },
     {
       "id": 6,
       "patch": "desktop/04-tests.patch",
-      "sha256": "6a1b239244cc5b1181bcb9dcf1496cbf5a62870db4a138b6208bc617934b1def",
+      "sha256": "82296c4e5a1e9ade6ccd16e5c3f6f3c772c94b22afe3c9046eca59c36fcf463c",
       "files": 41
     },
     {
@@ -94,6 +95,12 @@
       "patch": "engine/07-iq4-prefill-threshold.patch",
       "sha256": "3901cb65f9d544e4d4293c05b095872f86ff430d2aad5b289178af63378df0b2",
       "files": 3
+    },
+    {
+      "id": 14,
+      "patch": "engine/08-portable-diagnostics.patch",
+      "sha256": "1f34ea52c61e97978a5e7bd5f8218bd087bc9e5f890223528a1aa7b7ab1b597e",
+      "files": 2
     }
   ]
 }

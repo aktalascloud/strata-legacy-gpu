@@ -1,5 +1,5 @@
 diff --git a/app/host/tests/agent-compaction.test.mjs b/app/host/tests/agent-compaction.test.mjs
-index 9842362a9..0d1cc3861 100644
+index 9842362a912147556b5fdbc76c16512d07d644cd..0d1cc38610150e5ba59022a41ecc126581a8493b 100644
 --- a/app/host/tests/agent-compaction.test.mjs
 +++ b/app/host/tests/agent-compaction.test.mjs
 @@ -1,7 +1,7 @@
@@ -93,7 +93,7 @@ index 9842362a9..0d1cc3861 100644
 +  assert.equal(toolContents(retried), original, 'the protected tool result was not pruned');
 +});
 diff --git a/app/host/tests/agent-skills.test.mjs b/app/host/tests/agent-skills.test.mjs
-index a66fa0fae..76a986ab5 100644
+index a66fa0fae5e3b2d4df667996bf31754065b319b1..76a986ab553be0791ce2d63e64083f34db61c1c6 100644
 --- a/app/host/tests/agent-skills.test.mjs
 +++ b/app/host/tests/agent-skills.test.mjs
 @@ -28,6 +28,19 @@ test('a skill name becomes the kebab-case name the agent requires, and its file
@@ -117,7 +117,7 @@ index a66fa0fae..76a986ab5 100644
    const dir = mkdtempSync(join(tmpdir(), 'strata-skill-files-'));
    try {
 diff --git a/app/host/tests/agent-subagent-models.test.mjs b/app/host/tests/agent-subagent-models.test.mjs
-index 64f73ec39..76402ee03 100644
+index 64f73ec391ef00a71d553333a0f1252362c9a3e1..76402ee034ca9768f1290a75a5ef86cbe75eae5e 100644
 --- a/app/host/tests/agent-subagent-models.test.mjs
 +++ b/app/host/tests/agent-subagent-models.test.mjs
 @@ -77,7 +77,7 @@ async function rig(t) {
@@ -172,7 +172,7 @@ index 64f73ec39..76402ee03 100644
    assert.equal(frames.at(-1).type, 'done');
    assert.match(frames.filter(f => f.type === 'delta').map(f => f.text).join(''), /Tool finished/, 'the chat model got to answer');
 diff --git a/app/host/tests/announced-context.test.mjs b/app/host/tests/announced-context.test.mjs
-index 30db82f87..e465a93a8 100644
+index 30db82f87892a8b7b7178db2f5a17bdcb22614c2..e465a93a8aa0c657ab8e826f6e35fff8299b6b4a 100644
 --- a/app/host/tests/announced-context.test.mjs
 +++ b/app/host/tests/announced-context.test.mjs
 @@ -4,7 +4,7 @@
@@ -206,7 +206,7 @@ index 30db82f87..e465a93a8 100644
    const f = nativeFixture();
    try {
 diff --git a/app/host/tests/archived-chat-expiry.test.mjs b/app/host/tests/archived-chat-expiry.test.mjs
-index bbb7af123..2a8d1477c 100644
+index bbb7af123863f54a5055b63d664f784beca2cc40..2a8d1477cda959c68673c7e328ca37631ebd0838 100644
 --- a/app/host/tests/archived-chat-expiry.test.mjs
 +++ b/app/host/tests/archived-chat-expiry.test.mjs
 @@ -1,5 +1,3 @@
@@ -325,7 +325,7 @@ index bbb7af123..2a8d1477c 100644
 +  assert.equal(fromStore(legacy.id), undefined);
  });
 diff --git a/app/host/tests/chat-shell.test.mjs b/app/host/tests/chat-shell.test.mjs
-index dfd44ea09..8d7c7eaf9 100644
+index dfd44ea095290aa46bbdb2cac70afe77df97d57a..8d7c7eaf991fa8ff7151ef737a9311a06edc4702 100644
 --- a/app/host/tests/chat-shell.test.mjs
 +++ b/app/host/tests/chat-shell.test.mjs
 @@ -32,14 +32,16 @@ test('native file actions use explicit argument arrays and reject traversal and
@@ -348,7 +348,7 @@ index dfd44ea09..8d7c7eaf9 100644
    await assert.rejects(openArtifact({action:'open',name:'bad.app',content:'No'},deps));
    assert.equal(calls.length,2);
 diff --git a/app/host/tests/chat-visual-progress.test.mjs b/app/host/tests/chat-visual-progress.test.mjs
-index fcbdc0454..241cceb2b 100644
+index fcbdc0454d1cfa4a2ce41f45efcd8acdf706ad23..241cceb2b084ba962782964ad3a1797d890a1435 100644
 --- a/app/host/tests/chat-visual-progress.test.mjs
 +++ b/app/host/tests/chat-visual-progress.test.mjs
 @@ -56,7 +56,7 @@ test('ActivityGroups maps strata-visual-browser & workspace_search properly and
@@ -361,7 +361,7 @@ index fcbdc0454..241cceb2b 100644
    // Below 3 tools without todo_write: stays minimal (null)
    assert.equal(S.deriveStages([
 diff --git a/app/host/tests/cloudflared-find.test.mjs b/app/host/tests/cloudflared-find.test.mjs
-index 6c34f9ad0..1f17074fd 100644
+index 6c34f9ad01bfc1f840ec3456d7bd95f18f63b969..1f17074fd2ce05d96ac9695ac2dc05c8b246b536 100644
 --- a/app/host/tests/cloudflared-find.test.mjs
 +++ b/app/host/tests/cloudflared-find.test.mjs
 @@ -95,6 +95,31 @@ test('running detection lists every cloudflared with its pid; our own child is i
@@ -398,7 +398,7 @@ index 6c34f9ad0..1f17074fd 100644
      { pid: 1, command: 'cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8793' },
 diff --git a/app/host/tests/cognitive-memory-conventions.test.mjs b/app/host/tests/cognitive-memory-conventions.test.mjs
 new file mode 100644
-index 000000000..0d1403274
+index 0000000000000000000000000000000000000000..0d140327409ee30d7fdbf9b75e3d44c702e50de3
 --- /dev/null
 +++ b/app/host/tests/cognitive-memory-conventions.test.mjs
 @@ -0,0 +1,33 @@
@@ -437,7 +437,7 @@ index 000000000..0d1403274
 +});
 diff --git a/app/host/tests/compaction-http.test.mjs b/app/host/tests/compaction-http.test.mjs
 new file mode 100644
-index 000000000..9a1802a86
+index 0000000000000000000000000000000000000000..9a1802a86d8e1ec1d12e536c0e6af3df77ac5234
 --- /dev/null
 +++ b/app/host/tests/compaction-http.test.mjs
 @@ -0,0 +1,36 @@
@@ -479,7 +479,7 @@ index 000000000..9a1802a86
 +});
 diff --git a/app/host/tests/compaction-settings.test.mjs b/app/host/tests/compaction-settings.test.mjs
 new file mode 100644
-index 000000000..ad5490c52
+index 0000000000000000000000000000000000000000..ad5490c52cbccb0730d332cf06a3f824d1d18ee6
 --- /dev/null
 +++ b/app/host/tests/compaction-settings.test.mjs
 @@ -0,0 +1,55 @@
@@ -539,7 +539,7 @@ index 000000000..ad5490c52
 +  assert.notEqual(next.toolsSignature, baseline.toolsSignature);
 +});
 diff --git a/app/host/tests/component-updates.test.mjs b/app/host/tests/component-updates.test.mjs
-index 041920eca..f0b722ddc 100644
+index 041920eca459d92923478f1e0579dae820980279..f0b722ddc4ecd72f8f3a16e09aa74c008b4cb12f 100644
 --- a/app/host/tests/component-updates.test.mjs
 +++ b/app/host/tests/component-updates.test.mjs
 @@ -8,6 +8,14 @@ import { tmpdir } from 'node:os';
@@ -558,7 +558,7 @@ index 041920eca..f0b722ddc 100644
  
  const isWin = process.platform === 'win32';
 diff --git a/app/host/tests/custom-models.test.mjs b/app/host/tests/custom-models.test.mjs
-index 1beb9854d..4697a5727 100644
+index 1beb9854d28070d13a1a3ce395f735ebc29a73a8..4697a57270153247bf59a45b9d89b25a9c9c29d5 100644
 --- a/app/host/tests/custom-models.test.mjs
 +++ b/app/host/tests/custom-models.test.mjs
 @@ -191,7 +191,7 @@ test('a Hy4-Flash GGUF (terminal-only in 0.2.24) shows the checker\'s `strata la
@@ -572,7 +572,7 @@ index 1beb9854d..4697a5727 100644
  });
 diff --git a/app/host/tests/desktop-autostart-profile.test.mjs b/app/host/tests/desktop-autostart-profile.test.mjs
 new file mode 100644
-index 000000000..d735940bc
+index 0000000000000000000000000000000000000000..d735940bcfd42718e4c440d84b2fecb179a4353f
 --- /dev/null
 +++ b/app/host/tests/desktop-autostart-profile.test.mjs
 @@ -0,0 +1,249 @@
@@ -826,7 +826,7 @@ index 000000000..d735940bc
 +  assert.equal((await alive.closed).code, 1, 'a matching live owner blocks startup');
 +});
 diff --git a/app/host/tests/df2ux-0213.test.mjs b/app/host/tests/df2ux-0213.test.mjs
-index 767bf122e..2caf81844 100644
+index 767bf122e60934145cde84c040740aef6fd96d64..2caf818440018fccafd33598cef9094ba2359210 100644
 --- a/app/host/tests/df2ux-0213.test.mjs
 +++ b/app/host/tests/df2ux-0213.test.mjs
 @@ -10,6 +10,7 @@ import { EventEmitter } from 'node:events';
@@ -892,7 +892,7 @@ index 767bf122e..2caf81844 100644
    const f = fixture({ plan: planAfterFetch });
    try {
 diff --git a/app/host/tests/drafting.test.mjs b/app/host/tests/drafting.test.mjs
-index 9d207fcd4..25b6290b0 100644
+index 9d207fcd4497f0817cf71650435e5dda7b5bfb29..25b6290b052cf49fb8af93a7979a5c7b2984d86b 100644
 --- a/app/host/tests/drafting.test.mjs
 +++ b/app/host/tests/drafting.test.mjs
 @@ -139,7 +139,7 @@ test('Settings > Native engine settings hides the Drafting row where it has no c
@@ -905,7 +905,7 @@ index 9d207fcd4..25b6290b0 100644
  
  test('the DFlash2 drafter is fetched only by the Models screen own Load: a restart, a tuning run or any other load never downloads', () => {
 diff --git a/app/host/tests/fix2app-0216-a9-first-read.test.mjs b/app/host/tests/fix2app-0216-a9-first-read.test.mjs
-index b5f8d5633..176569d47 100644
+index b5f8d563321b934a862a4faaaa17abe2213b502d..176569d47293869e6942207e0d1c13b2f72cec4a 100644
 --- a/app/host/tests/fix2app-0216-a9-first-read.test.mjs
 +++ b/app/host/tests/fix2app-0216-a9-first-read.test.mjs
 @@ -15,8 +15,11 @@ test('the packaged host starts its first read of the PC when it listens, not whe
@@ -924,7 +924,7 @@ index b5f8d5633..176569d47 100644
  test('the line says it is still working after 12 seconds, and goes back when the list is here', () => {
 diff --git a/app/host/tests/free-llm-helpers.test.mjs b/app/host/tests/free-llm-helpers.test.mjs
 new file mode 100644
-index 000000000..71d70a5ad
+index 0000000000000000000000000000000000000000..364afccaad7c903fbb6be7d7e06399b6af4f43d7
 --- /dev/null
 +++ b/app/host/tests/free-llm-helpers.test.mjs
 @@ -0,0 +1,39 @@
@@ -936,11 +936,11 @@ index 000000000..71d70a5ad
 +const { availableFreeLlmHelpers, canSendToFreeLlm, isSwarmOrchestrator, selectedFreeLlmHelpers } = await import(`data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].text).toString('base64')}`);
 +
 +test('consent stays off by default and refers to exact saved anonymous models', () => {
-+  const modelId = 'prime-intellect/intellect-4:free';
++  const modelId = 'recursive/flint-v1.1:free';
 +  const connection = { id: 'allowed', kind: 'provider', provider: 'freellm', baseUrl: 'https://ai-gateway.kilo.ai/api/v1', protocol: 'openai-chat', apiKeySet: false, models: [{ id: modelId, name: 'Nemotron' }, { id: 'paid', name: 'Other' }] };
 +  const providers = { connections: [{ ...connection, id: 'loopback', baseUrl: 'http://127.0.0.1' }, { ...connection, id: 'authenticated', apiKeySet: true }, connection] };
 +  const allowed = { connectionId: 'allowed', modelId };
-+  assert.deepEqual(availableFreeLlmHelpers(providers), [{ ...allowed, name: 'INTELLECT-4', route: 'cloud' }]);
++  assert.deepEqual(availableFreeLlmHelpers(providers), [{ ...allowed, name: 'Flint v1.1', route: 'cloud' }]);
 +  assert.deepEqual(selectedFreeLlmHelpers(providers), []);
 +  assert.deepEqual(selectedFreeLlmHelpers(providers, [allowed, allowed, { connectionId: 'loopback', modelId }, { connectionId: 'allowed', modelId: 'paid' }]), [allowed]);
 +  assert.deepEqual(selectedFreeLlmHelpers(null, [allowed]), []);
@@ -950,7 +950,7 @@ index 000000000..71d70a5ad
 +  assert.equal(isSwarmOrchestrator('qwen4-35b-a3b-custom-qwen4-35b-uncensored-loop-t2-mtp-cyrillic'), true);
 +  assert.equal(isSwarmOrchestrator('qwen4-35b-a3b-custom-qwen4-35b-uncensored-loop-t2-mtp-cyrilli'), true);
 +  assert.equal(isSwarmOrchestrator('swift-1.5-iq3-s'), true);
-+  assert.equal(isSwarmOrchestrator('prime-intellect/intellect-4:free'), false);
++  assert.equal(isSwarmOrchestrator('recursive/flint-v1.1:free'), false);
 +});
 +
 +test('registered LAN models can join the same selection up to its four-model limit', () => {
@@ -969,7 +969,7 @@ index 000000000..71d70a5ad
 +});
 diff --git a/app/host/tests/freellm-consent.test.mjs b/app/host/tests/freellm-consent.test.mjs
 new file mode 100644
-index 000000000..ba7ca3af8
+index 0000000000000000000000000000000000000000..ba7ca3af851a89a5179252e808b13996f0fd18d0
 --- /dev/null
 +++ b/app/host/tests/freellm-consent.test.mjs
 @@ -0,0 +1,88 @@
@@ -1063,7 +1063,7 @@ index 000000000..ba7ca3af8
 +});
 diff --git a/app/host/tests/freellm-subagent.test.mjs b/app/host/tests/freellm-subagent.test.mjs
 new file mode 100644
-index 000000000..ff0183860
+index 0000000000000000000000000000000000000000..ff01838601c9759936f1e75089f5403be981f22c
 --- /dev/null
 +++ b/app/host/tests/freellm-subagent.test.mjs
 @@ -0,0 +1,152 @@
@@ -1221,10 +1221,10 @@ index 000000000..ff0183860
 +});
 diff --git a/app/host/tests/freellm-swarm.test.mjs b/app/host/tests/freellm-swarm.test.mjs
 new file mode 100644
-index 000000000..41ee9af48
+index 0000000000000000000000000000000000000000..73f2d304a9d685039de8c34c6169f6858c967829
 --- /dev/null
 +++ b/app/host/tests/freellm-swarm.test.mjs
-@@ -0,0 +1,171 @@
+@@ -0,0 +1,173 @@
 +import test from 'node:test';
 +import assert from 'node:assert/strict';
 +import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -1245,7 +1245,7 @@ index 000000000..41ee9af48
 +  const directory = mkdtempSync(join(tmpdir(), 'strata-swarm-replacement-'));
 +  t.after(() => rmSync(directory, { recursive: true, force: true }));
 +  const old = { id: 'nvidia/nemotron-3.5-lightning:free', name: 'Old entry', vision: true, contextMax: 123 };
-+  const free = { id: 'saved-free', kind: 'provider', provider: 'freellm', protocol: 'openai-chat', baseUrl: FREELLM_URL, apiKey: '', models: [old, {id:'reflection/beam-contributor', name:'Beam'}] };
++  const free = { id: 'saved-free', kind: 'provider', provider: 'freellm', protocol: 'openai-chat', baseUrl: FREELLM_URL, apiKey: '', models: [old, {id:'reflection/beam-contributor', name:'Beam'}, {id:'prime-intellect/intellect-4:free'}, {id:'meta/muse-ember-1.1:free'}] };
 +  const other = { id: 'custom', kind: 'custom', models: [old] };
 +  writeFileSync(join(directory, 'model-providers.json'), JSON.stringify([free, other]));
 +  const providers = createModelProviders({ directory });
@@ -1253,11 +1253,13 @@ index 000000000..41ee9af48
 +  assert.equal(saved.id, free.id);
 +  assert.equal(saved.models[0].id, 'nvidia/nemotron-3.5-super-vl:free');
 +  assert.equal(saved.models[1].id, 'upstage/solar-mini-4-5-free');
++  assert.equal(saved.models[2].id, 'recursive/flint-v1.1:free');
++  assert.equal(saved.models.length, 3);
 +  assert.equal(saved.models[0].vision, null);
 +  assert.equal(saved.models[0].contextMax, null);
 +  assert.deepEqual(custom.models, [old]);
 +  const helpers = saved.models.map(model => ({connectionId:saved.id, modelId:model.id}));
-+  assert.equal(selectSwarmHelpers(helpers, providers).length, 2);
++  assert.equal(selectSwarmHelpers(helpers, providers).length, 3);
 +});
 +
 +test('the swarm targets saved KoboldCpp LAN models without requiring Kilo', async () => {
@@ -1398,7 +1400,7 @@ index 000000000..41ee9af48
 +});
 diff --git a/app/host/tests/freellm.test.mjs b/app/host/tests/freellm.test.mjs
 new file mode 100644
-index 000000000..0c4fa44c4
+index 0000000000000000000000000000000000000000..0c4fa44c4026d8c81cdc7899c3c5d7285cf2dbd8
 --- /dev/null
 +++ b/app/host/tests/freellm.test.mjs
 @@ -0,0 +1,100 @@
@@ -1503,7 +1505,7 @@ index 000000000..0c4fa44c4
 +  assert.ok(frames.some(f => f.type === 'delta' && f.text.includes('hello')));
 +});
 diff --git a/app/host/tests/helpers/scripted-worker.mjs b/app/host/tests/helpers/scripted-worker.mjs
-index eaa799674..9fec2be33 100644
+index eaa799674127bc59bb17f0bae950329b7a02ea7a..9fec2be3348f6e9f31c49e26996f32115faf9531 100644
 --- a/app/host/tests/helpers/scripted-worker.mjs
 +++ b/app/host/tests/helpers/scripted-worker.mjs
 @@ -40,7 +40,7 @@ import { createHash } from 'node:crypto';
@@ -1536,7 +1538,7 @@ index eaa799674..9fec2be33 100644
      if (window > 0 && counted > 0 && counted > window - 64) {
        requests.at(-1).refused = counted;
 diff --git a/app/host/tests/languages-and-catalog.test.mjs b/app/host/tests/languages-and-catalog.test.mjs
-index 7dc3cc2aa..3113e6943 100644
+index 7dc3cc2aa5891d5939056e01aad8b57c399d805a..3113e69435691e3f9058fcb1cefdd9378fc8756c 100644
 --- a/app/host/tests/languages-and-catalog.test.mjs
 +++ b/app/host/tests/languages-and-catalog.test.mjs
 @@ -7,13 +7,15 @@ const catalogs=Object.fromEntries(await Promise.all(languages.map(async language
@@ -1580,7 +1582,7 @@ index 7dc3cc2aa..3113e6943 100644
   setTranslationLanguage('en');
   const raw=[family('qwen','Qwen3.8-Flash-Next',true,[size('q2_0','Q2_0')]),family('swift','Swift 1.5',false,[size('swift-iq2_xs','IQ2_XS')]),family('coder','Coder',false,[size('coder-iq1_m','IQ1_M')]),family('unsloth','Unsloth',true,[size('unsloth-ud-q4_k_xl','UD-Q4_K_XL')])];
 diff --git a/app/host/tests/ling32-family.test.mjs b/app/host/tests/ling32-family.test.mjs
-index 40ae0b10d..b12281af6 100644
+index 40ae0b10d54b0dff0c0ccc05a0548b425c58ea7e..b12281af6c98447368b3f6c9beab5d11dae3209a 100644
 --- a/app/host/tests/ling32-family.test.mjs
 +++ b/app/host/tests/ling32-family.test.mjs
 @@ -123,7 +123,7 @@ test('the fit verdict follows the memory tier: C reads part of the experts from
@@ -1593,7 +1595,7 @@ index 40ae0b10d..b12281af6 100644
    assert.equal(LING32_READY_S, 1800);
    assert.ok(LING32_DRAIN_S >= 60, 'stopping gives back about 77 GB of pinned memory: more than the 23 s the other models get');
 diff --git a/app/host/tests/live-ux-evaluation-fixes.test.mjs b/app/host/tests/live-ux-evaluation-fixes.test.mjs
-index f2622ae68..072bc473a 100644
+index f2622ae6861cc4c37a2366eddc34cc33adb70177..072bc473a718e927d60999edbd437e1fb0c08389 100644
 --- a/app/host/tests/live-ux-evaluation-fixes.test.mjs
 +++ b/app/host/tests/live-ux-evaluation-fixes.test.mjs
 @@ -17,7 +17,6 @@ const entry = `
@@ -1641,7 +1643,7 @@ index f2622ae68..072bc473a 100644
    assert.match(duoSrc, /mode-duo--chat/);
    assert.match(duoSrc, /mode-duo--manual/);
 diff --git a/app/host/tests/markdown-failed-call.test.mjs b/app/host/tests/markdown-failed-call.test.mjs
-index 703a49393..c06ea0a2e 100644
+index 703a4939331d72d37aa399cac054f562425edf8c..c06ea0a2e0ba7cc5091d61de0b4c82fcf23492d5 100644
 --- a/app/host/tests/markdown-failed-call.test.mjs
 +++ b/app/host/tests/markdown-failed-call.test.mjs
 @@ -9,7 +9,7 @@ import { build } from 'esbuild';
@@ -1655,7 +1657,7 @@ index 703a49393..c06ea0a2e 100644
      b.onResolve({ filter: /^\.\/ui$/ }, () => ({ path: 'ui', namespace: 'test-stub' }));
 diff --git a/app/host/tests/media-gateway.test.mjs b/app/host/tests/media-gateway.test.mjs
 new file mode 100644
-index 000000000..2067d716b
+index 0000000000000000000000000000000000000000..2067d716b9ab75e07c40e9d7b10ef8a93ce20772
 --- /dev/null
 +++ b/app/host/tests/media-gateway.test.mjs
 @@ -0,0 +1,37 @@
@@ -1697,7 +1699,7 @@ index 000000000..2067d716b
 +  assert.equal(result.audio.toString(), 'audio');
 +});
 diff --git a/app/host/tests/model-directory.test.mjs b/app/host/tests/model-directory.test.mjs
-index 762b6b30a..4cc1b00e9 100644
+index 762b6b30a36d0903b11dddec110a8b07c95d5bbc..4cc1b00e9a49d0dfa5d131aa839878100f2419b7 100644
 --- a/app/host/tests/model-directory.test.mjs
 +++ b/app/host/tests/model-directory.test.mjs
 @@ -21,8 +21,11 @@ test('existing flat and Strata-layout weights are found; partial, wrong-header a
@@ -1724,7 +1726,7 @@ index 762b6b30a..4cc1b00e9 100644
    assert.equal((await call('/api/models')).body.disk.modelsDir,original);
    assert.equal((await call('/api/storage/models-directory',{directory:join(home,'missing'),unload:true})).status,400);
 diff --git a/app/host/tests/model-providers.test.mjs b/app/host/tests/model-providers.test.mjs
-index eee2bc303..0f2c04047 100644
+index eee2bc3039c7fdbd5165ae127ade60615d2dcf27..0f2c0404749b075e74e77c5701f1ed635b45ebe1 100644
 --- a/app/host/tests/model-providers.test.mjs
 +++ b/app/host/tests/model-providers.test.mjs
 @@ -83,6 +83,7 @@ test('every API key preset discovers and streams with its configured protocol',
@@ -1736,7 +1738,7 @@ index eee2bc303..0f2c04047 100644
      assert.ok((await service.discover(draft)).models.length > 0, preset.name);
      const connection = service.save(draft).connections.at(-1);
 diff --git a/app/host/tests/native-gateway.test.mjs b/app/host/tests/native-gateway.test.mjs
-index 9fdae6381..b555cc0b5 100644
+index 9fdae63810364fd22c9af74d17e88817be12871a..b555cc0b5162b4ca842ca4e321c1e4c2440326b3 100644
 --- a/app/host/tests/native-gateway.test.mjs
 +++ b/app/host/tests/native-gateway.test.mjs
 @@ -1,7 +1,23 @@
@@ -1766,7 +1768,7 @@ index 9fdae6381..b555cc0b5 100644
  test('native gateway preserves all three protocols and routes exact IDs, usage, errors and cancellation',{timeout:10000},async()=>{
 diff --git a/app/host/tests/native-run-settings.test.mjs b/app/host/tests/native-run-settings.test.mjs
 new file mode 100644
-index 000000000..87e436118
+index 0000000000000000000000000000000000000000..87e43611844f0bd409518de368369e30176075a1
 --- /dev/null
 +++ b/app/host/tests/native-run-settings.test.mjs
 @@ -0,0 +1,17 @@
@@ -1788,7 +1790,7 @@ index 000000000..87e436118
 +  assert.equal(catalogIdForLocal('another', { model: 'swift-1.5-iq3-s' }), undefined);
 +});
 diff --git a/app/host/tests/nemochonk-family.test.mjs b/app/host/tests/nemochonk-family.test.mjs
-index d50a084c8..1cfcd67a8 100644
+index d50a084c87f526c367eda0e2722c25f51c760ae2..1cfcd67a86ed9a4788af9c648c93bda9f5a266e7 100644
 --- a/app/host/tests/nemochonk-family.test.mjs
 +++ b/app/host/tests/nemochonk-family.test.mjs
 @@ -258,7 +258,7 @@ test('the Models panel treats NemoChonk like Ling for the engine and the draftin
@@ -1801,7 +1803,7 @@ index d50a084c8..1cfcd67a8 100644
    assert.match(src('src/lib/native.ts'), /nemochonk\?:\{tier:'A'\|'B'\|'C'\|null;/);
    assert.match(src('src/components/EngineWarning.tsx'), /'nemochonk': 'nemochonk'/);
 diff --git a/app/host/tests/nemochonk-reserve.test.mjs b/app/host/tests/nemochonk-reserve.test.mjs
-index e0ec2c98a..1646f2b6b 100644
+index e0ec2c98a423f9f2687c0ab87fc168ca07f47d16..1646f2b6b4e7357c8a12393a582c6c66ce63a86a 100644
 --- a/app/host/tests/nemochonk-reserve.test.mjs
 +++ b/app/host/tests/nemochonk-reserve.test.mjs
 @@ -112,7 +112,7 @@ test('the Models page: Computer use is there for NemoChonk, opens on Full perfor
@@ -1814,7 +1816,7 @@ index e0ec2c98a..1646f2b6b 100644
    assert.match(models, /isQ4Selected \|\| isNemoSelected \? qwen4RamReserveHint\("performance"\)/);
    assert.equal(qwen4RamReserveHint('work'), 'Keeps 20% of memory free for other programs.');
 diff --git a/app/host/tests/packaged-control.test.mjs b/app/host/tests/packaged-control.test.mjs
-index 55aec48f9..bf8f3cc15 100644
+index 55aec48f9a32f696b2b0490234da83f6560d6751..bf8f3cc154a756b2c8012f8385a2db1e8c87b904 100644
 --- a/app/host/tests/packaged-control.test.mjs
 +++ b/app/host/tests/packaged-control.test.mjs
 @@ -90,10 +90,12 @@ test('runCli passes the arguments untouched (no shell) and reads JSON', async ()
@@ -2029,7 +2031,7 @@ index 55aec48f9..bf8f3cc15 100644
    const f = packagedFixture();
    try {
 diff --git a/app/host/tests/plain-errors.test.mjs b/app/host/tests/plain-errors.test.mjs
-index 7e8596d09..04a723c0d 100644
+index 7e8596d09951f35fc42eae5bbde701897b91f4f6..04a723c0d67b9ee2f02a3c10e5b61b19c031cb15 100644
 --- a/app/host/tests/plain-errors.test.mjs
 +++ b/app/host/tests/plain-errors.test.mjs
 @@ -32,6 +32,7 @@ const cases = [
@@ -2042,7 +2044,7 @@ index 7e8596d09..04a723c0d 100644
    ['server_exited (exit code 2): strata generate: native embedding: per_layer_token_embd.weight is Q4_1, not one of IQ4_NL, Q5_0, Q5_1, Q8_0, Q4_0, BF16', 'ple-format', /word-table shard.*format the engine cannot read/],     // #10210: a custom GGUF whose PLE shard is Q4_1
 diff --git a/app/host/tests/remote-child-resume.test.mjs b/app/host/tests/remote-child-resume.test.mjs
 new file mode 100644
-index 000000000..c6c593d28
+index 0000000000000000000000000000000000000000..c6c593d28714a2a4b9e06dbbf8ca185ef7affa66
 --- /dev/null
 +++ b/app/host/tests/remote-child-resume.test.mjs
 @@ -0,0 +1,64 @@
@@ -2111,7 +2113,7 @@ index 000000000..c6c593d28
 +  assert.equal(remote.requests.length, remoteBefore);
 +});
 diff --git a/app/host/tests/split-qa2-dialogs.test.mjs b/app/host/tests/split-qa2-dialogs.test.mjs
-index 8a53775fe..b748c0930 100644
+index 8a53775feb3b84ef10fc879fa81c4363354d07d4..b748c093003f50191336a97c9a02f4de2e91241f 100644
 --- a/app/host/tests/split-qa2-dialogs.test.mjs
 +++ b/app/host/tests/split-qa2-dialogs.test.mjs
 @@ -8,7 +8,7 @@ const read = path => readFile(new URL(path, import.meta.url), 'utf8').then(s =>
@@ -2124,7 +2126,7 @@ index 8a53775fe..b748c0930 100644
    assert.match(tree, /if \(collapsed\)\n\s+return dialogs;/, 'a closed menu still renders the dialogs');
    const side = await read('../src/app/Sidebar.tsx');
 diff --git a/app/host/tests/ui-do.test.mjs b/app/host/tests/ui-do.test.mjs
-index fe755f0e2..0eb994049 100644
+index fe755f0e203ff095c159c4d70a497493e70178b8..0eb9940494524f246f390f7fad5d5d7ab1f330b0 100644
 --- a/app/host/tests/ui-do.test.mjs
 +++ b/app/host/tests/ui-do.test.mjs
 @@ -430,7 +430,7 @@ test('#4785 quoting is wired: the menu, the selection, the box above the compose
@@ -2137,7 +2139,7 @@ index fe755f0e2..0eb994049 100644
  });
  
 diff --git a/app/host/tests/ui-r3.test.mjs b/app/host/tests/ui-r3.test.mjs
-index 97b940355..c230dfff1 100644
+index 97b940355d97b13059059a4240c13d5162e9821c..c230dfff1a28a52c7c80397d8a9fb7b8ab85b36d 100644
 --- a/app/host/tests/ui-r3.test.mjs
 +++ b/app/host/tests/ui-r3.test.mjs
 @@ -25,8 +25,8 @@ test('2: pictures are on by default; a missing reader says nothing wordy and sav
@@ -2153,7 +2155,7 @@ index 97b940355..c230dfff1 100644
    assert.match(models, /\.\.\.\(noReader \? \{ visionUnavailable: true \} : \{\}\)/);
 diff --git a/app/host/tests/windows-folder-picker.test.mjs b/app/host/tests/windows-folder-picker.test.mjs
 new file mode 100644
-index 000000000..3794d987a
+index 0000000000000000000000000000000000000000..3794d987aa4a63a13abad734c715db73fbaf2154
 --- /dev/null
 +++ b/app/host/tests/windows-folder-picker.test.mjs
 @@ -0,0 +1,125 @@

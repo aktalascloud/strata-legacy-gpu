@@ -18,7 +18,7 @@ test('an existing FreeLLM connection can use the replacement for an unavailable 
   const directory = mkdtempSync(join(tmpdir(), 'strata-swarm-replacement-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const old = { id: 'nvidia/nemotron-3.5-lightning:free', name: 'Old entry', vision: true, contextMax: 123 };
-  const free = { id: 'saved-free', kind: 'provider', provider: 'freellm', protocol: 'openai-chat', baseUrl: FREELLM_URL, apiKey: '', models: [old, {id:'reflection/beam-contributor', name:'Beam'}] };
+  const free = { id: 'saved-free', kind: 'provider', provider: 'freellm', protocol: 'openai-chat', baseUrl: FREELLM_URL, apiKey: '', models: [old, {id:'reflection/beam-contributor', name:'Beam'}, {id:'prime-intellect/intellect-4:free'}, {id:'meta/muse-ember-1.1:free'}] };
   const other = { id: 'custom', kind: 'custom', models: [old] };
   writeFileSync(join(directory, 'model-providers.json'), JSON.stringify([free, other]));
   const providers = createModelProviders({ directory });
@@ -26,11 +26,13 @@ test('an existing FreeLLM connection can use the replacement for an unavailable 
   assert.equal(saved.id, free.id);
   assert.equal(saved.models[0].id, 'nvidia/nemotron-3.5-super-vl:free');
   assert.equal(saved.models[1].id, 'upstage/solar-mini-4-5-free');
+  assert.equal(saved.models[2].id, 'recursive/flint-v1.1:free');
+  assert.equal(saved.models.length, 3);
   assert.equal(saved.models[0].vision, null);
   assert.equal(saved.models[0].contextMax, null);
   assert.deepEqual(custom.models, [old]);
   const helpers = saved.models.map(model => ({connectionId:saved.id, modelId:model.id}));
-  assert.equal(selectSwarmHelpers(helpers, providers).length, 2);
+  assert.equal(selectSwarmHelpers(helpers, providers).length, 3);
 });
 
 test('the swarm targets saved KoboldCpp LAN models without requiring Kilo', async () => {
