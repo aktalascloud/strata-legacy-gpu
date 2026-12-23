@@ -32,3 +32,5 @@
 [Desktop 06](desktop/06-rsi.patch) · Локальные уроки RSI и проверка после правок / Workspace lessons and post-edit verification.
 
 [Desktop 07](desktop/07-auto-experience.patch) · Автоматический отбор фактов, исправлений, ошибок и решений локальной моделью / Local evidence-based cross-chat learning.
+
+[Desktop 08](desktop/08-private-cloud-review.patch) · Локальная проверка ответов Роя и FreeLLM, обезличенные подсказки / Local answer review and fixed, anonymous task hints.

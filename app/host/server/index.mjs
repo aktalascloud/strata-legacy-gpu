@@ -35,6 +35,7 @@ import { findBrowser, findPlaywrightMcp } from './agent/browser-probe.mjs';
 import { createVisualBrowserManager } from './visual-browser.mjs';
 import { executeVisualBrowserTool, shouldUseVisualBrowser } from './visual-browser-tools.mjs';
 import { runVisualBrowserTurn } from './visual-agent-loop.mjs';
+import { anonymousHints, reviewAnswers } from './review-experience.mjs';
 import { learnExperience, skipLearning } from './auto-experience.mjs';
 import { createCognitiveMemoryStore, memoryToolResult } from './cognitive-memory.mjs';
 import { createWorkspaceIndexManager } from './workspace-index.mjs';
@@ -725,9 +726,11 @@ const swarmTurns = new Map();
 // Keep workspace memory out of planning, cloud requests and delegated tasks.
 async function learnLocal(instance, workspacePath, userMessage, history, signal) {
   if (!instance || signal?.aborted || process.env.STRATA_AGENT_MEMORY === '0') return [];
-  return learnExperience({
-    store: cognitiveMemoryStore, workspacePath, userMessage, history,
-    classify: async (systemPrompt, message) => {
+  return learnExperience({store: cognitiveMemoryStore, workspacePath, userMessage, history, classify: localClassifier(instance,signal)});
+}
+
+function localClassifier(instance, signal) {
+  return async (systemPrompt, message) => {
       if (native.resolveInstance(instance.id).port !== instance.port) return '[]';
       let text = '';
       const timeout = AbortSignal.timeout(18000);
@@ -739,8 +742,48 @@ async function learnLocal(instance, workspacePath, userMessage, history, signal)
         onFrame: frame => { if (frame.type === 'delta') text += frame.text; },
       });
       return text;
+  };
+}
+
+function experienceFor(chatId, workspaceId, message, onFrame, signal) {
+  const folder = chatFolders.get(chatId) ?? workspaces.find(w => w.id === workspaceId)?.path ?? WORKSPACE;
+  const enabled = !!chatId && process.env.STRATA_AGENT_MEMORY !== '0' && !skipLearning(message);
+  let hints = [];
+  if (enabled) {
+    try { hints = anonymousHints(cognitiveMemoryStore, folder, message); } catch { /* no memory on failure */ }
+  }
+  if (hints.length) onFrame({type:'rsi',action:'hints',count:hints.length});
+  let answer = '';
+  return {
+    hints: hints.join('\n'),
+    frame(frame) {
+      if (frame.type === 'delta' && typeof frame.text === 'string' && answer.length < 12000) answer += frame.text;
+      onFrame(frame);
     },
-  });
+    async finish(notes = [], history = []) {
+      if (!enabled || signal?.aborted || !answer.trim()) return;
+      try {
+        const instance = native.readyInstances().find(i => SWARM_ORCHESTRATORS.includes(i.model));
+        if (!instance) { onFrame({type:'rsi',action:'unavailable'}); return; }
+        const saved = await reviewAnswers({store:cognitiveMemoryStore, workspacePath:folder, message,
+          answers:[answer,...notes.map(n => n.answer)], classify:localClassifier(instance,signal)});
+        // Previous feedback stays on this machine. It is never a provider hint.
+        if (history.length && !skipLearning(message)) {
+          saved.push(...await learnLocal(instance,folder,message,history,signal));
+        }
+        onFrame({type:'rsi',action:'reviewed',count:saved.length});
+      } catch { if (!signal.aborted) onFrame({type:'rsi',action:'unavailable'}); }
+    },
+  };
+}
+
+function bundledPonytail() {
+  try {
+    const data=readFileSync(join(store.DATA_DIR,'skills','ponytail','SKILL.md'));
+    if (createHash('sha256').update(data).digest('hex') === 'f18008471528f0adde90a560d053f85935eed5cee26c447b7177ad24472bcf32')
+      return 'For programming tasks use Ponytail Lite:\n' + data.toString('utf8').split('# Ponytail').at(-1);
+  } catch { /* optional */ }
+  return '';
 }
 
 async function localMemoryTurn(options, raw, chatId) {
@@ -779,13 +822,8 @@ async function runSwarmTurn({ controller, chatId, instance, leader, helpers, mes
   serving.mark(entry.id, { state: 'generating' });
   try {
     const progress = (slot, role, model, state) => onFrame({ type: 'swarm', slot, role, model, state });
-    let skill = '';
-    // Never transmit a user's modified skill to a provider.
-    try {
-      const data = readFileSync(join(store.DATA_DIR, 'skills', 'ponytail', 'SKILL.md'));
-      if (createHash('sha256').update(data).digest('hex') === 'f18008471528f0adde90a560d053f85935eed5cee26c447b7177ad24472bcf32')
-        skill = 'For programming tasks use Ponytail Lite:\n' + data.toString('utf8').replace(/\r/g, '').replace(/^---\n[\s\S]*?\n---\n/, '');
-    } catch { /* Optional on unbundled hosts. */ }
+    const review = experienceFor(chatId,workspaceId,message,onFrame,signal);
+    const skill = [bundledPonytail(),review.hints].filter(Boolean).join('\n');
     const localStream = ({ message, systemPrompt, signal, onFrame, maxTokens }) => proxyCompletion({
       baseUrl: `http://127.0.0.1:${instance.port}/v1`, modelId: instance.apiModelId,
       authorization: instance.key, message, systemPrompt, signal, onFrame,
@@ -824,20 +862,21 @@ async function runSwarmTurn({ controller, chatId, instance, leader, helpers, mes
     let emitted = false;
     const result = await lead(async worker => {
       progress(-1, 'Ведущий', worker.label, 'собирает ответ');
-      const prior = primary === 0 ? history : [];
+      const prior = !leader && primary === 0 ? history : [];
       if (worker.local) return localMemoryTurn({
-        message: skill ? input + '\n\n' + skill : input, history: prior, onFrame, signal, workspaceId, nativeModelId: instance.id, useTools: false, thinking, thinkingBudget,
+        message: skill ? input + '\n\n' + skill : input, history: prior, onFrame: review.frame, signal, workspaceId, nativeModelId: instance.id, useTools: false, thinking, thinkingBudget,
       }, message, leader ? null : chatId);
       try {
         return await modelProviders.stream({
           selection: worker.selection, expectedTarget: worker.target, message: input, history: prior, thinking, systemPrompt: skill, signal,
-          onFrame: f => { if (f.type === 'delta' || f.type === 'reasoning') emitted = true; onFrame(f.type === 'start' ? { ...f, remoteModel: true } : f); },
+          onFrame: f => { if (f.type === 'delta' || f.type === 'reasoning') emitted = true; review.frame(f.type === 'start' ? { ...f, remoteModel: true } : f); },
         });
       } catch (error) {
         if (emitted && limited(error)) throw new Error('Ответ прерван после начала генерации. Частичный текст сохранён.');
         throw error;
       }
     });
+    if (!result?.error) await review.finish(notes, leader ? history : []);
     progress(-1, 'Ведущий', roster[primary].label, result?.error ? 'ошибка' : 'готово');
     serving.finish(entry.id, { durationMs: Date.now() - started, tokensOut: result?.tokensOut });
   } catch (error) {
@@ -858,7 +897,7 @@ function clientName(req) {
   return 'Local client';
 }
 
-async function runRemoteTurn({ selection, message, history, images = [], thinking, onFrame, signal, workspaceId }) {
+async function runRemoteTurn({ sessionId, selection, message, history, images = [], thinking, onFrame, signal, workspaceId }) {
   const controller = new AbortController();
   const requestSignal = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal;
   let entry;
@@ -866,15 +905,18 @@ async function runRemoteTurn({ selection, message, history, images = [], thinkin
   try {
     const { connection, model } = modelProviders.resolve(selection);
     if (connection.protocol === 'openai-chat' && (model.reasoning == null || model.contextMax == null)) await visionProbe.check(connection, model.id);
-    const appliedSkills = selectSkills(skillState, message, workspaceId);
+    const kilo = connection.provider === 'freellm';
+    const review = kilo && !images.length ? experienceFor(sessionId,workspaceId,message,onFrame,requestSignal) : null;
+    const appliedSkills = kilo ? [] : selectSkills(skillState, message, workspaceId);
     entry = serving.open({ client: 'Strata chat', endpoint: connection.protocol === 'anthropic' ? '/messages' : connection.protocol === 'openai-responses' ? '/responses' : '/chat/completions', model: `${connection.name} · ${model.name}`, cancel: () => controller.abort(new DOMException('Cancelled by the user', 'AbortError')) });
     serving.mark(entry.id, { state: 'generating' });
-    const result = await modelProviders.stream({ selection, message: withSkills(skillState, message, workspaceId), history: historyWithSkills(skillState, history, workspaceId), images, thinking, signal: requestSignal, systemPrompt: ['You are Strata, a helpful assistant. Answer clearly. Do not claim to have read files or performed actions unless their results are included in the conversation.', userRules.promptBlock()].filter(Boolean).join('\n\n'), onFrame: frame => {
+    const result = await modelProviders.stream({ selection, message: kilo ? message : withSkills(skillState, message, workspaceId), history: kilo ? [] : historyWithSkills(skillState, history, workspaceId), images, thinking, signal: requestSignal, systemPrompt: ['You are Strata, a helpful assistant. Answer clearly. Do not claim to have read files or performed actions unless their results are included in the conversation.', kilo ? bundledPonytail() : userRules.promptBlock(), review?.hints].filter(Boolean).join('\n\n'), onFrame: frame => {
       if (frame.type === 'start') noteSkillUse(appliedSkills);
       if (frame.type === 'done') serving.mark(entry.id, { tokensIn: frame.tokensIn, tokensOut: frame.tokensOut, usageSource: frame.usageSource });
-      onFrame({ ...frame, requestId: entry.id, model: model.name, contextMax: effectiveContext(model, visionProbe.knownContext(connection, model.id)) ?? model.contextMax, remoteModel: true, ...(frame.type === 'start' ? { skills: appliedSkills.map(s => s.name) } : {}) });
+      (review?.frame ?? onFrame)({ ...frame, requestId: entry.id, model: model.name, contextMax: effectiveContext(model, visionProbe.knownContext(connection, model.id)) ?? model.contextMax, remoteModel: true, ...(frame.type === 'start' ? { skills: appliedSkills.map(s => s.name) } : {}) });
     } });
     serving.mark(entry.id,{tps:result.tps??null});
+    await review?.finish([], history);
     serving.finish(entry.id, { tokensOut: result.tokensOut, durationMs: Date.now() - started });
     return result;
   } catch (err) {
@@ -979,7 +1021,7 @@ function agentWindowNoteFor(body) {
   return verdict.ok ? null : agentWindowNote(verdict);
 }
 async function runTurn({ message, history = [], onFrame, signal, client, workspaceId = null, sessionId = null, remoteModel = null, runtimeModelId = undefined, nativeModelId, images=[], useTools=false, thinking='medium', thinkingBudget=0 }) {
-  if (remoteModel) return runRemoteTurn({ selection: remoteModel, message, history, images, thinking, onFrame, signal, workspaceId });
+  if (remoteModel) return runRemoteTurn({ sessionId, selection: remoteModel, message, history, images, thinking, onFrame, signal, workspaceId });
   if(native.hasLive()||nativeModelId){
     let instance;try{instance=native.resolveInstance(nativeModelId??native.state().defaultId);}catch(e){const message=plainNoModel(e.message);onFrame({type:'error',message});return {error:message};}const started=Date.now(),cancel=new AbortController();
     const entry=serving.open({client:client??'Strata chat',endpoint:'/chat/completions',model:instance.apiModelId,instanceId:instance.id,gpuIds:instance.gpus.map(String),cancel:()=>cancel.abort()});
@@ -2798,6 +2840,7 @@ async function api(req, res, path, method, url) {
     }
     if (b?.remoteModel?.connectionId && b?.remoteModel?.modelId) {
       try {
+        if (modelProviders.resolve(b.remoteModel).connection.provider === 'freellm') return json(res, 200, {title:null});
         let collected = '';
         await modelProviders.stream({
           selection: b.remoteModel,
@@ -2930,7 +2973,9 @@ async function api(req, res, path, method, url) {
     /* Agent turn, when the component is there and this request can use it. A client that disappears
        detaches from the turn (it keeps running in the Harness); Stop is its own request. */
     const chatOnlyMode = body.mode === 'chat';
-    const agentSkip = process.env.STRATA_AGENT === 'off' ? 'The agent is turned off (STRATA_AGENT=off).'
+    // Kilo chat uses an isolated request, never a Harness session containing private workspace data.
+    const privateCloud = body.remoteModel && modelProviders.list().connections.some(c => c.id === body.remoteModel.connectionId && c.provider === 'freellm');
+    const agentSkip = privateCloud ? 'FreeLLM uses isolated chat without private workspace tools.' : process.env.STRATA_AGENT === 'off' ? 'The agent is turned off (STRATA_AGENT=off).'
       : body.agent === false || body.tools === false || chatOnlyMode ? 'This chat runs without the agent.'
       : !chatId ? 'This request did not name a chat.'
       : !(body.remoteModel || native.hasLive()) ? 'The agent needs a loaded Strata model or an API model.'

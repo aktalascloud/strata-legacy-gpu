@@ -341,7 +341,7 @@ export function createCognitiveMemoryStore({ dataDir }) {
         if (!clobberRow) { clobberRow = row; clobberBy = 'content'; }
         continue;
       }
-      if (!cleanTags.includes('experience') && rowVec.length === VECTOR_DIM && cosineInt8(vec, rowVec) >= 0.94) { duplicate = row; break; }
+      if (!cleanTags.includes('experience') && !cleanTags.includes('review-v1') && rowVec.length === VECTOR_DIM && cosineInt8(vec, rowVec) >= 0.94) { duplicate = row; break; }
     }
     if (!duplicate && clobberRow) {
       const shown = clobberRow.title.length > 72 ? `${clobberRow.title.slice(0, 72)}…` : clobberRow.title;

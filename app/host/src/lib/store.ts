@@ -2493,7 +2493,7 @@ export async function sendMessage(text: string, options: { fromLoop?: boolean; g
           /* applied through queueText above */
         } else if (type === 'rsi' || type === 'memories-used') {
           const n = type === 'rsi' ? Number(frame.count) : Array.isArray(frame.memories) ? frame.memories.length : 0;
-          const state = frame.action === 'saved' ? 'Сохранено: ' + n : frame.action === 'unavailable' ? 'Недоступна' : 'Использовано: ' + n;
+          const state = frame.action === 'reviewed' ? 'Swift проверила ответы · уроков: ' + n : frame.action === 'hints' ? 'Подсказки: ' + n : frame.action === 'saved' ? 'Сохранено: ' + n : frame.action === 'unavailable' ? 'Недоступна' : 'Использовано: ' + n;
           patchAssistant(m => ({ ...m, rsi: state }));
         } else if (type === 'swarm') {
           const key = String(frame.slot);

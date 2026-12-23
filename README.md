@@ -6,11 +6,11 @@
 
 Windows x64 · Tesla P40 24 GiB (sm_61) · CUDA 12.9 · Ivy Bridge AVX/F16C · Desktop 0.2.40 · Engine 0.1.92 (main)
 
-**Setup r2** · [Замеры / Raw data](legacy-p40/research/swift-0240-r1.json) · [Benchmark](legacy-p40/research/swift-qwen4-bench.mjs) · [17 patches](legacy-p40/patches/index.json) · [PR #8804](https://github.com/Niko1221/Strata/pull/8804)
+**Setup r3** · [Замеры / Raw data](legacy-p40/research/swift-0240-r1.json) · [Benchmark](legacy-p40/research/swift-qwen4-bench.mjs) · [19 patches](legacy-p40/patches/index.json) · [PR #8804](https://github.com/Niko1221/Strata/pull/8804)
 
 **[Сравнение / Results](legacy-p40/research/swift-0235-quants.json)** · Swift Heretic UD-IQ4_XS [GGUF 1](https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF/blob/6e756eda6afacf513878395e435ba72364288f1d/Swift-Qwen4-35B-A3B-Uncensored-Heretic-UD-IQ4_XS-00001-of-00002.gguf) · [PLE 2](https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF/blob/6e756eda6afacf513878395e435ba72364288f1d/Swift-Qwen4-35B-A3B-Uncensored-Heretic-UD-IQ4_XS-00002-of-00002.gguf)
 
-| P40 · IQ4_XS · cold | Requests | Prefill tok/s | Decode tok/s | Median decode | Seconds / request |
+| P40 · IQ4_XS · cold · r1 | Requests | Prefill tok/s | Decode tok/s | Median decode | Seconds / request |
 |---|---:|---:|---:|---:|---:|
 | 0.1.88 | 12 | 646.37 | 59.60 | 60.85 | 10.163 |
 | **0.1.92** | **16** | **665.72** | **60.12** | **60.70** | **9.898** |
@@ -21,9 +21,11 @@ Windows x64 · Tesla P40 24 GiB (sm_61) · CUDA 12.9 · Ivy Bridge AVX/F16C · D
 
 Установщик без весов. Поддерживает Swift Heretic UD-IQ4_XS и прежние варианты IQ3_XXS. Выберите папку с двумя GGUF и Loop T2. Для измеренного профиля нужны также DFlash2 и BF16 mmproj. Автозапуск при входе в Windows. На P40 все 10 240 экспертов в VRAM, PLE в ОЗУ. Резерв 200 МиБ, Vision CPU ×16, бюджет 1024 токена.
 
-**Память RSI**. В локальном чате напишите `Запомни урок [сборка]: проверяй хеши после упаковки`. Повторите с той же темой для исправления. Заметки хранятся в SQLite по проектам. Агент сохраняет краткое описание исправления после успешной проверки за правкой. Swift использует память и при сборке ответа Роя. Подзадачи формируются до добавления памяти. Веса модели не меняются.
+**Автоматическая память RSI** · Swift отбирает факты и исправления для проекта. «Сработало» и «не помогло» связываются с предыдущим способом. Агент учитывает проверки после правок. «Не запоминай» исключает сообщение из автообучения. Хранение в локальной SQLite, без изменения весов.
 
-**Рой**. Под полем ввода выберите ведущего, нажмите «Рой», отметьте до четырёх участников и сохраните. Swift может руководить или помогать Kilo. Роли и ход работы видны в чате. При лимите помощника его задачу получает другой выбранный участник. При лимите ведущего до начала ответа резерв получает текущий запрос и заметки без истории. При смене ведущего проверьте выбор заново. Только текст без вложений и инструментов. Kilo передаёт данные внешним провайдерам. Не отправляйте секреты. Для программирования подключён Ponytail.
+**FreeLLM и Рой** · Выберите ведущего под полем ввода и отметьте до четырёх помощников. При лимите задача переходит другому выбранному участнику. Swift проверяет ответы FreeLLM и Роя на этом ПК. Оценка модели может быть ошибочной. Отдельная проверка добавляет время и требует загруженной Swift.
+
+**Что уходит в облако** · Kilo получает текущий запрос, а в Рое — задания и результаты текущего хода. Из памяти допускаются только готовые общие подсказки по типу задачи. Личные записи, цитаты, история и пользовательские инструкции в них не входят. У Kilo изолированный чат без автоматического доступа к инструментам проекта. Не включайте секреты в отправляемый текст или вложения.
 
 44 холодных запроса, 815–9758 входных токенов. Все хеши ответов и рассуждений совпали для одинаковых входов. Префилл выше на 3%, медиана генерации почти не изменилась. Часть серий совпала со сборкой и тестами. Ускорение от отдельных флагов sm_61 не подтверждено. 256К — настройка окна. [Проверка DFlash2 с разными изображениями](https://github.com/Niko1221/Strata/pull/10884) прошла на P40.
 
@@ -31,13 +33,15 @@ Windows x64 · Tesla P40 24 GiB (sm_61) · CUDA 12.9 · Ivy Bridge AVX/F16C · D
 
 No weights bundled. Select a folder containing both Swift Heretic UD-IQ4_XS shards and Loop T2. Add DFlash2 and BF16 mmproj to match these tests. Legacy IQ3_XXS profiles remain supported. Windows sign-in startup, 200 MiB reserve, CPU vision ×16 with a 1024-token image budget.
 
-**Local RSI memory**. Use `Запомни урок [build]: check hashes after packaging` with a local lead. Repeat the topic to correct it. Project notes persist in SQLite. The agent records fix summaries after a successful post-edit check. Swift recalls notes for local chat and final swarm synthesis, after delegation. No weight training.
+**Automatic RSI memory** · Swift extracts project facts and corrections locally. Feedback such as “that worked” or “didn't work” is linked to the previous approach. The agent considers post-edit checks. Say “do not remember” to skip automatic learning for a turn. Local SQLite storage, no weight training.
 
-**Swarm**. Select a lead model under the input, open «Рой», check up to four helpers and save. Swift can lead or assist Kilo. The chat displays roles and progress. A rate-limited helper hands its task to another selected participant. If Kilo hits a limit before answering, its replacement receives the current request and notes without history. Review selections after switching leaders. Text only, no tools or attachments. Kilo routes data to external providers. Keep secrets out. Ponytail is included for coding.
+**FreeLLM and Swarm** · Choose a lead below the input and up to four helpers under «Рой». Another selected helper can take over a rate-limited task. Swift reviews FreeLLM and swarm answers locally. Reviews are model judgments, can be wrong, take extra time and require Swift to be loaded.
+
+**Cloud boundary** · Kilo receives the current request and, for swarms, current-turn tasks and results. Only predefined, generic task hints can cross the memory boundary. No personal notes, quotes, history or custom rules are inserted. Kilo chat runs without automatic project tools. Keep secrets out of submitted text and attachments.
 
 44 cold requests with 815–9758 input tokens. Per-prompt answer and reasoning hashes matched. Prefill rose 3%, median decode barely changed. Some rounds overlapped builds and tests. No isolated speed claim for the sm_61 switches. 256K is the configured window. [DFlash2 image identity tests](https://github.com/Niko1221/Strata/pull/10884) passed on P40.
 
-Run `node legacy-p40/research/swift-qwen4-bench.mjs local MODEL_ID` with the local Desktop API. Set STRATA_BENCH_WIDE=near for the near-limit prompt. The JSON lists changed settings, per-request timings, hashes, OCR and slower trials. Nonstandard local benchmark with unlocked clocks.
+Run `node legacy-p40/research/swift-qwen4-bench.mjs local MODEL_ID` with the local Desktop API. Set STRATA_BENCH_WIDE=near for the near-limit prompt. The JSON lists per-request timings, hashes and the tested settings. Nonstandard local benchmark with unlocked clocks.
 
 [HybridSpec on IQ3](legacy-p40/research/swift-0235-repeat.json) · [KV experiments](legacy-p40/research/swift-0235-hybridspec.json) · [Prior Pascal Grid](legacy-p40/research/swift-qwen4-20261216.json)
 

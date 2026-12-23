@@ -31,8 +31,8 @@ export function SwarmBar({ session, streaming }: { session: Session | null; stre
         <b>{p.role}</b><span>{p.model}</span><small>{!streaming && ['работает','подхватил задачу','планирует','собирает ответ'].includes(p.state) ? 'остановлен' : p.state}</small>
       </div>)}</div>
     </details>}
-    {!remote && <details className="swarm-log"><summary>Память RSI{latest?.rsi ? ' · ' + latest.rsi : ''}</summary>
-      <p>Swift автоматически отбирает важные факты, ваши поправки и результаты решений. Агент учитывает ошибки и успешные проверки. Опыт доступен в следующих чатах проекта. Фраза «не запоминай» исключает сообщение из автоматического обучения.</p>
+    {(!remote || leader >= 0) && <details className="swarm-log"><summary>Память RSI{latest?.rsi ? ' · ' + latest.rsi : ''}</summary>
+      <p>Swift автоматически отбирает важные факты, ваши поправки и результаты решений. Агент учитывает ошибки и успешные проверки. Для Kilo из памяти передаются только обезличенные подсказки по задаче из готового списка. Текст запроса уходит выбранному провайдеру. Фраза «не запоминай» исключает сообщение из автоматического обучения.</p>
     </details>}
     <select aria-label="Основная модель" disabled={streaming} value={remote && leader < 0 ? -2 : leader}
       onChange={e => change(Number(e.target.value))}>
@@ -58,7 +58,7 @@ export function SwarmBar({ session, streaming }: { session: Session | null; stre
           <span><b>{h.role}</b><small>{h.route === 'local' ? 'Этот ПК' : h.route === 'cloud' ? 'Kilo' : 'KoboldCpp'} · {h.name}</small></span>
         </label>;
       })}
-      <p className="small muted">Только текст, без инструментов. Ведущий видит историю, помощники получают подзадачи. При лимите ведущего Kilo резерв получит текущий запрос и ответы помощников без истории. Облачные провайдеры могут использовать данные для обучения. Не отправляйте секреты.</p>
+      <p className="small muted">Только текст, без инструментов. Локальный ведущий видит историю. Kilo работает без истории и личных записей. При лимите ведущего Kilo резерв получит текущий запрос и ответы помощников без истории. Облачные провайдеры могут использовать данные для обучения. Не отправляйте секреты.</p>
     </Dialog>
   </div>;
 }

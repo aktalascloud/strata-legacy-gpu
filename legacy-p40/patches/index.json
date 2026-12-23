@@ -19,7 +19,8 @@
     15,
     16,
     17,
-    18
+    18,
+    19
   ],
   "entries": [
     {
@@ -129,6 +130,12 @@
       "patch": "desktop/07-auto-experience.patch",
       "sha256": "ce4b102a46f3bb3fb2632ee70015c8d2b5bb3571b237523f4f99ce06e0c864d5",
       "files": 5
+    },
+    {
+      "id": 19,
+      "patch": "desktop/08-private-cloud-review.patch",
+      "sha256": "c5c8ab6bb4eb51e2e949db30300e357f23d258fd1f6046eea1f8bf631bd51a88",
+      "files": 6
     }
   ]
 }

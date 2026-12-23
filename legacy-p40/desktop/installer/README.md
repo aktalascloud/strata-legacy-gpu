@@ -1,4 +1,4 @@
-# Windows Setup for Tesla P40
+# Windows Setup r3 for Tesla P40
 
 The installer bundles Desktop 0.2.40, the main 0.1.92 Pascal CUDA 12.9 engines, CPU vision, Control and Harness. It uses local model files. A clean installation registers the Windows sign-in entry and restores the saved Qwen4 profile.
 
@@ -15,3 +15,5 @@ Stage with `assemble.ps1`, using the matching Desktop and Host files, verified e
 Run `Setup.exe /VERIFYONLY /D=<empty-directory>` for an extraction and component check. Validate real inference with local weights separately. The installer preserves any existing Strata startup registration.
 
 Build the Windows shell with Cargo release, tauri/custom-protocol, target-cpu=ivybridge, +avx,+f16c,-avx2,-fma and --remap-path-prefix for the checkout and user directory. Stage in a fresh directory named `payload`. Patch 08 removes machine paths from diagnostics.
+
+The r3 host includes automatic project memory and local FreeLLM/swarm answer review. The installer contains no memory database or personal configuration. Engine binaries and desktop shell match r2.
