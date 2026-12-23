@@ -6,7 +6,7 @@
 
 Windows x64 · Tesla P40 24 GiB (sm_61) · CUDA 12.9 · Ivy Bridge AVX/F16C · Desktop 0.2.40 · Engine 0.1.92 (main)
 
-**Setup r1** · [Замеры / Raw data](legacy-p40/research/swift-0240-r1.json) · [Benchmark](legacy-p40/research/swift-qwen4-bench.mjs) · [16 patches](legacy-p40/patches/index.json) · [PR #8804](https://github.com/Niko1221/Strata/pull/8804)
+**Setup r2** · [Замеры / Raw data](legacy-p40/research/swift-0240-r1.json) · [Benchmark](legacy-p40/research/swift-qwen4-bench.mjs) · [17 patches](legacy-p40/patches/index.json) · [PR #8804](https://github.com/Niko1221/Strata/pull/8804)
 
 **[Сравнение / Results](legacy-p40/research/swift-0235-quants.json)** · Swift Heretic UD-IQ4_XS [GGUF 1](https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF/blob/6e756eda6afacf513878395e435ba72364288f1d/Swift-Qwen4-35B-A3B-Uncensored-Heretic-UD-IQ4_XS-00001-of-00002.gguf) · [PLE 2](https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF/blob/6e756eda6afacf513878395e435ba72364288f1d/Swift-Qwen4-35B-A3B-Uncensored-Heretic-UD-IQ4_XS-00002-of-00002.gguf)
 
@@ -21,6 +21,8 @@ Windows x64 · Tesla P40 24 GiB (sm_61) · CUDA 12.9 · Ivy Bridge AVX/F16C · D
 
 Установщик без весов. Поддерживает Swift Heretic UD-IQ4_XS и прежние варианты IQ3_XXS. Выберите папку с двумя GGUF и Loop T2. Для измеренного профиля нужны также DFlash2 и BF16 mmproj. Автозапуск при входе в Windows. На P40 все 10 240 экспертов в VRAM, PLE в ОЗУ. Резерв 200 МиБ, Vision CPU ×16, бюджет 1024 токена.
 
+**Память RSI**. В локальном чате напишите `Запомни урок [сборка]: проверяй хеши после упаковки`. Повторите с той же темой для исправления. Заметки хранятся в SQLite по проектам. Агент сохраняет краткое описание исправления после успешной проверки за правкой. Swift использует память и при сборке ответа Роя. Подзадачи формируются до добавления памяти. Веса модели не меняются.
+
 **Рой**. Под полем ввода выберите ведущего, нажмите «Рой», отметьте до четырёх участников и сохраните. Swift может руководить или помогать Kilo. Роли и ход работы видны в чате. При лимите помощника его задачу получает другой выбранный участник. При лимите ведущего до начала ответа резерв получает текущий запрос и заметки без истории. При смене ведущего проверьте выбор заново. Только текст без вложений и инструментов. Kilo передаёт данные внешним провайдерам. Не отправляйте секреты. Для программирования подключён Ponytail.
 
 44 холодных запроса, 815–9758 входных токенов. Все хеши ответов и рассуждений совпали для одинаковых входов. Префилл выше на 3%, медиана генерации почти не изменилась. Часть серий совпала со сборкой и тестами. Ускорение от отдельных флагов sm_61 не подтверждено. 256К — настройка окна. [Проверка DFlash2 с разными изображениями](https://github.com/Niko1221/Strata/pull/10884) прошла на P40.
@@ -28,6 +30,8 @@ Windows x64 · Tesla P40 24 GiB (sm_61) · CUDA 12.9 · Ivy Bridge AVX/F16C · D
 ## English
 
 No weights bundled. Select a folder containing both Swift Heretic UD-IQ4_XS shards and Loop T2. Add DFlash2 and BF16 mmproj to match these tests. Legacy IQ3_XXS profiles remain supported. Windows sign-in startup, 200 MiB reserve, CPU vision ×16 with a 1024-token image budget.
+
+**Local RSI memory**. Use `Запомни урок [build]: check hashes after packaging` with a local lead. Repeat the topic to correct it. Project notes persist in SQLite. The agent records fix summaries after a successful post-edit check. Swift recalls notes for local chat and final swarm synthesis, after delegation. No weight training.
 
 **Swarm**. Select a lead model under the input, open «Рой», check up to four helpers and save. Swift can lead or assist Kilo. The chat displays roles and progress. A rate-limited helper hands its task to another selected participant. If Kilo hits a limit before answering, its replacement receives the current request and notes without history. Review selections after switching leaders. Text only, no tools or attachments. Kilo routes data to external providers. Keep secrets out. Ponytail is included for coding.
 

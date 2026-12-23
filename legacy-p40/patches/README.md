@@ -28,3 +28,5 @@
 [Engine 09](engine/09-dflash2-image-key.patch) · [Strata #10884](https://github.com/Niko1221/Strata/pull/10884) · Кэш DFlash2 сверяет изображения при возврате к диалогу / Match image keys when restoring the draft ring.
 
 [Desktop 05](desktop/05-swarm.patch) · Роли Роя, локальный помощник, резерв при лимите, Ponytail / Chat swarm roles, local helper, quota fallback and Ponytail.
+
+[Desktop 06](desktop/06-rsi.patch) · Локальные уроки RSI и проверка после правок / Workspace lessons and post-edit verification.

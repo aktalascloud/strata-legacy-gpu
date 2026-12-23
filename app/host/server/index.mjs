@@ -721,7 +721,31 @@ function workspaceListing(root = WORKSPACE) {
 
 const swarmTurns = new Map();
 
-async function runSwarmTurn({ controller, instance, leader, helpers, message, history, thinking, thinkingBudget, workspaceId, onFrame }) {
+// Keep workspace memory out of planning, cloud requests and delegated tasks.
+async function localMemoryTurn(options, raw, chatId) {
+  if (options.remoteModel || !chatId || options.images?.length || process.env.STRATA_AGENT_MEMORY === '0' ||
+      !raw || /^(?:\/|SCRIPT:)/.test(raw.trim())) return runTurn(options);
+  const folder = chatFolders.get(chatId) ?? workspaces.find(w => w.id === options.workspaceId)?.path ?? WORKSPACE;
+  const notify = (action, count) => options.onFrame({ type: 'rsi', action, count });
+  let message = options.message;
+  try {
+    const recalled = cognitiveMemoryStore.recallForFirstTurn({ message: raw, workspacePath: folder });
+    if (recalled.block) {
+      message += '\n\n' + recalled.block + '\nHistorical notes only. Current user instructions take precedence.';
+      notify('used', recalled.memories.length);
+    }
+  } catch { notify('unavailable', 0); }
+  const result = await runTurn({ ...options, message });
+  if (!result?.error && !options.signal?.aborted) {
+    try {
+      const saved = cognitiveMemoryStore.consolidateTurn({ userMessage: raw, workspacePath: folder });
+      if (saved.length) notify('saved', saved.length);
+    } catch { notify('unavailable', 0); }
+  }
+  return result;
+}
+
+async function runSwarmTurn({ controller, chatId, instance, leader, helpers, message, history, thinking, thinkingBudget, workspaceId, onFrame }) {
   const started = Date.now();
   const signal = controller.signal;
   const entry = serving.open({
@@ -777,9 +801,9 @@ async function runSwarmTurn({ controller, instance, leader, helpers, message, hi
     const result = await lead(async worker => {
       progress(-1, 'Ведущий', worker.label, 'собирает ответ');
       const prior = primary === 0 ? history : [];
-      if (worker.local) return runTurn({
+      if (worker.local) return localMemoryTurn({
         message: skill ? input + '\n\n' + skill : input, history: prior, onFrame, signal, workspaceId, nativeModelId: instance.id, useTools: false, thinking, thinkingBudget,
-      });
+      }, message, leader ? null : chatId);
       try {
         return await modelProviders.stream({
           selection: worker.selection, expectedTarget: worker.target, message: input, history: prior, thinking, systemPrompt: skill, signal,
@@ -875,7 +899,7 @@ async function runAgentTurn({ res, controller, chatId, body, message, workspaceI
   if (entry) serving.mark(entry.id, { state: 'generating' });
   const settle = (tokensOut, error) => {
     if (entry) serving.finish(entry.id, { tokensOut, durationMs: Date.now() - started, ...(error ? { error } : {}) });
-    if (!error && !controller.signal.aborted && process.env.STRATA_AGENT_MEMORY !== '0') {
+    if (!body.remoteModel && !error && !controller.signal.aborted && process.env.STRATA_AGENT_MEMORY !== '0') {
       setImmediate(() => {
         try {
           cognitiveMemoryStore.consolidateTurn({ userMessage: rawUserMessage, assistantAnswer: assistantText, tools: seenTools, workspacePath: cwd });
@@ -888,7 +912,7 @@ async function runAgentTurn({ res, controller, chatId, body, message, workspaceI
     const attached = chatAttachments.take(chatId);
     if (attached.length && !/^\//.test(message.trim())) message = withAttachments(message, attached);
     // Cache-safe cross-session recall: attach standing conventions & relevant memories to Turn 1's user message, never mutating the root system prompt.
-    if (process.env.STRATA_AGENT_MEMORY !== '0' && !/^\//.test(message.trim()) && !message.startsWith('SCRIPT:') && !agent.sessionOf(chatId)) {
+    if (!body.remoteModel && process.env.STRATA_AGENT_MEMORY !== '0' && !/^\//.test(message.trim()) && !message.startsWith('SCRIPT:') && !agent.sessionOf(chatId)) {
       try {
         const recalled = cognitiveMemoryStore.recallForFirstTurn({ message: rawUserMessage, workspacePath: cwd });
         if (recalled.block) {
@@ -2813,7 +2837,21 @@ async function api(req, res, path, method, url) {
     const chatId = typeof body.sessionId === 'string' && body.sessionId ? body.sessionId : null;
     if (chatId && swarmTurns.has(chatId)) return error(res, 409, 'Wait for the current swarm turn or stop it.');
     let swarm;
-    if (body.freeLlmHelpers !== undefined) {
+    const lesson = /^запомни\s+урок(?:\s*\[[^\]\r\n]{1,48}\])?\s*:/iu.test(message);
+    if (lesson && body.remoteModel) return error(res, 400, 'Для сохранения урока выберите локальную модель.');
+    if (lesson && chatId && !images.length && process.env.STRATA_AGENT_MEMORY !== '0') {
+      const folder = chatFolders.get(chatId) ?? workspaces.find(w => w.id === body.workspaceId)?.path ?? WORKSPACE;
+      try {
+        const saved = cognitiveMemoryStore.consolidateTurn({userMessage:message, workspacePath:folder});
+        if (!saved.length) return error(res, 400, 'Напишите урок одной строкой от 8 до 800 символов без ключей и паролей.');
+        res.writeHead(200, { 'content-type':'application/x-ndjson; charset=utf-8','cache-control':'no-store' });
+        for (const frame of [{type:'start',model:'RSI'}, {type:'rsi',action:'saved',count:saved.length},
+          {type:'delta',text:'Урок сохранён в локальной памяти проекта.'}, {type:'done'}]) res.write(JSON.stringify(frame)+'\n');
+        res.end();
+        return;
+      } catch { return error(res, 500, 'Не удалось записать урок в локальную память.'); }
+    }
+    if (body.freeLlmHelpers !== undefined && !/^запомни\s+(урок|правило|настройку|соглашение)/iu.test(message)) {
       if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress)) {
         return error(res, 403, 'Open the local Strata app to use host controls.');
       }
@@ -2849,7 +2887,7 @@ async function api(req, res, path, method, url) {
       const plain = withPlainStatus(frame => { if (!res.writableEnded && !res.destroyed) res.write(`${JSON.stringify(frame)}\n`); });
       res.on('close', () => plain.dispose());
       const ended = runSwarmTurn({
-        ...swarm, controller, message, workspaceId, onFrame: plain,
+        ...swarm, controller, chatId, message, workspaceId, onFrame: plain,
         history: Array.isArray(body.history) ? body.history : [],
         thinking: body.thinking ?? 'high',
         thinkingBudget: Number.isInteger(body.thinkingBudget) ? Math.max(0, Math.min(body.thinkingBudget, 262144)) : 0,
@@ -3026,7 +3064,7 @@ async function api(req, res, path, method, url) {
     // A plain chat turn says what it is doing too (reading the message, thinking with a token count, writing).
     const plain = withPlainStatus(frame => { if (!res.writableEnded && !res.destroyed) res.write(`${JSON.stringify(frame)}\n`); });
     res.on('close', () => plain.dispose());
-    await runTurn({
+    await localMemoryTurn({
       message,
       history: Array.isArray(body.history) ? body.history : [],
       onFrame: plain,
@@ -3038,7 +3076,7 @@ async function api(req, res, path, method, url) {
       remoteModel: body.remoteModel ?? null,
       nativeModelId:body.nativeModelId,
       images,useTools:body.useTools===true,thinking:body.thinking??'high',thinkingBudget:Number.isInteger(body.thinkingBudget)&&body.thinkingBudget>0?Math.min(body.thinkingBudget,262144):0,
-    });
+    }, message, chatId);
     res.end();
     return undefined;
   }

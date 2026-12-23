@@ -17,7 +17,8 @@
     13,
     14,
     15,
-    16
+    16,
+    17
   ],
   "entries": [
     {
@@ -115,6 +116,12 @@
       "patch": "desktop/05-swarm.patch",
       "sha256": "4b0a1223f02e1aa19ad5650b89ec4ac9d7609cc18f7c5aa215b6a3cfec796c57",
       "files": 12
+    },
+    {
+      "id": 17,
+      "patch": "desktop/06-rsi.patch",
+      "sha256": "cbe56900428c4df3f1521c407d17c6575216859861f1e6e708648a337719c88f",
+      "files": 6
     }
   ]
 }

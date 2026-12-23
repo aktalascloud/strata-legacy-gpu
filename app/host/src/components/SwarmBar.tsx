@@ -31,6 +31,9 @@ export function SwarmBar({ session, streaming }: { session: Session | null; stre
         <b>{p.role}</b><span>{p.model}</span><small>{!streaming && ['работает','подхватил задачу','планирует','собирает ответ'].includes(p.state) ? 'остановлен' : p.state}</small>
       </div>)}</div>
     </details>}
+    {!remote && <details className="swarm-log"><summary>Память RSI{latest?.rsi ? ' · ' + latest.rsi : ''}</summary>
+      <p>Локальная память проекта. Для сохранения или обновления напишите «Запомни урок [тема]: текст урока». Успешные исправления с проверкой сохраняет агент. Не указывайте пароли и ключи.</p>
+    </details>}
     <select aria-label="Основная модель" disabled={streaming} value={remote && leader < 0 ? -2 : leader}
       onChange={e => change(Number(e.target.value))}>
       {remote && leader < 0 && <option value={-2} disabled>{remote.modelId}</option>}

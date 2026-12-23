@@ -2491,6 +2491,10 @@ export async function sendMessage(text: string, options: { fromLoop?: boolean; g
           /* the whole plan follows in a plan frame; the live status already says which step is running */
         } else if (type === 'reasoning') {
           /* applied through queueText above */
+        } else if (type === 'rsi' || type === 'memories-used') {
+          const n = type === 'rsi' ? Number(frame.count) : Array.isArray(frame.memories) ? frame.memories.length : 0;
+          const state = frame.action === 'saved' ? 'Сохранено: ' + n : frame.action === 'unavailable' ? 'Недоступна' : 'Использовано: ' + n;
+          patchAssistant(m => ({ ...m, rsi: state }));
         } else if (type === 'swarm') {
           const key = String(frame.slot);
           patchAssistant(m => ({ ...m, swarm: { ...m.swarm, [key]: { role: String(frame.role), model: String(frame.model), state: String(frame.state) } } }));

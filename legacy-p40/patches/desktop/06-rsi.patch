@@ -1,0 +1,271 @@
+diff --git a/app/host/server/cognitive-memory.mjs b/app/host/server/cognitive-memory.mjs
+index 3856d2f53bc54416a7d0ad92c36ccf7ee6285cb0..f9bf5f353aa1c12fd629d5a7145e6d3257b5c9ce 100644
+--- a/app/host/server/cognitive-memory.mjs
++++ b/app/host/server/cognitive-memory.mjs
+@@ -350,6 +350,7 @@ export function createCognitiveMemoryStore({ dataDir }) {
+     }
+ 
+     if (duplicate) {
++      if (source === 'auto' && duplicate.source === 'user') throw new Error('Automatic learning cannot replace a user note.');
+       const mergedSource = duplicate.source === 'user' || source === 'user' ? 'user' : source === 'tool' ? 'tool' : duplicate.source;
+       stmtUpdate.run(normKind, cleanTitle, cleanContent, JSON.stringify(cleanTags), JSON.stringify(citations), mergedSource, vecBuf, now, duplicate.id);
+       stmtDeleteFts.run(duplicate.id);
+@@ -493,6 +494,7 @@ export function createCognitiveMemoryStore({ dataDir }) {
+     const seen = new Set();
+     const merged = [];
+     for (const m of [...standing, ...queryHits]) {
++      if (m.kind === 'bugfix' && m.stale) continue;
+       if (seen.has(m.id)) continue;
+       seen.add(m.id);
+       merged.push(m);
+@@ -520,7 +522,16 @@ export function createCognitiveMemoryStore({ dataDir }) {
+   function consolidateTurn({ userMessage = '', assistantAnswer = '', tools = [], workspacePath = '' } = {}) {
+     const saved = [];
+     const msg = String(userMessage ?? '').trim();
+-    const hasCredential = /(?:\bsk-[\w-]{12,}|(?:api[_ -]?key|password|bearer|пароль|ключ\s+api|токен)\s*[:=]\s*\S+)/iu;
++    const hasCredential = /(?:\b(?:sk-|gh[pousr]_|github_pat_)[\w-]{10,}|-----BEGIN [^\n]*PRIVATE KEY|(?:api[_ -]?key|password|secret|bearer|пароль|ключ\s+api|токен|token|секрет)\s*(?:[:=]\s*|\s+)\S+)/iu;
++    if (hasCredential.test(msg)) return saved;
++    // User-confirmed corrections are project-specific. An explicit topic allows an update.
++    const lesson = /^запомни урок(?:\s*\[([^\]\r\n]{1,48})\])?\s*:\s*([^\r\n]{8,800})$/iu.exec(msg);
++    if (lesson && workspacePath) {
++      const [, topic, content] = lesson;
++      return [remember({ title: 'RSI · ' + (topic || content.slice(0, 56)).trim(),
++        content: content.trim(), kind: 'decision', scope: 'workspace', workspacePath,
++        source: 'user', tags: ['rsi'] }).memory];
++    }
+     if (msg && msg.length <= 2000 && !msg.startsWith('SCRIPT:') && !hasCredential.test(msg)) {
+       const conventionPatterns = [
+         /(?:remember(?:\s+(?:our|this|the))?\s+(?:project\s+)?convention|project\s+convention|naming\s+convention|coding\s+rule)\s*[:\-–]?\s*([^\r\n]{8,280})/i,
+@@ -549,15 +560,19 @@ export function createCognitiveMemoryStore({ dataDir }) {
+       }
+     }
+ 
+-    // Episodic RSI / bugfix consolidation: if the turn modified files AND ran shell verification cleanly after >= 4 tool steps
+-    if (Array.isArray(tools) && tools.length >= 4 && workspacePath) {
++    // Episodic RSI / bugfix consolidation: if the turn modified files AND subsequently passed a recognizable verification command
++    if (Array.isArray(tools) && tools.length >= 2 && workspacePath) {
+       const editedFiles = [...new Set(
+         tools
+           .filter(t => (t?.name === 'edit' || t?.name === 'write') && t?.state === 'done' && t?.preview)
+           .map(t => String(t.preview).trim())
+           .filter(Boolean),
+       )];
+-      const ranShellOk = tools.some(t => (t?.name === 'pwsh' || t?.name === 'bash') && t?.state === 'done');
++      const lastEdit = tools.findLastIndex(t => ['edit','write'].includes(t?.name) && t.state === 'done');
++      const check = t => ['pwsh','bash'].includes(t?.name) &&
++        /(?:^|\s)(?:pytest|ctest|cargo\s+(?:test|check)|npm(?:\.cmd)?\s+(?:test|run\s+(?:test|typecheck|build))|node\s+(?:--test|test(?:\.[cm]?js)?)|go\s+test|dotnet\s+test|unittest|tsc|ruff\s+check)(?:\s|$)/i.test(t.args?.command || t.preview || '');
++      const tested = tools.slice(lastEdit + 1).filter(check);
++      const ranShellOk = tested.at(-1)?.state === 'done' && !editedFiles.some(f => hasCredential.test(f));
+       const answerSummary = String(assistantAnswer ?? '').trim();
+       if (editedFiles.length > 0 && ranShellOk && answerSummary.length >= 24 && !hasCredential.test(answerSummary) &&
+           /(?:fixed|pass|resolved|added|updated|verified|исправил|проверил|добавил|обновил)/iu.test(answerSummary)) {
+@@ -565,7 +580,7 @@ export function createCognitiveMemoryStore({ dataDir }) {
+         const res = remember({
+           title: `Updated ${editedFiles.slice(0, 2).join(', ')}`,
+           content: firstSentence,
+-          kind: 'bugfix',
++          kind: 'bugfix', tags: ['rsi', 'checked'],
+           scope: 'workspace',
+           workspacePath,
+           citedFiles: editedFiles.slice(0, 6),
+diff --git a/app/host/server/index.mjs b/app/host/server/index.mjs
+index edb50698fc5ded1e71496a54cad533a0e3f00eed..cd4fe787ff341dbe798358324fa58d0df9c36a98 100644
+--- a/app/host/server/index.mjs
++++ b/app/host/server/index.mjs
+@@ -721,7 +721,31 @@ function workspaceListing(root = WORKSPACE) {
+ 
+ const swarmTurns = new Map();
+ 
+-async function runSwarmTurn({ controller, instance, leader, helpers, message, history, thinking, thinkingBudget, workspaceId, onFrame }) {
++// Keep workspace memory out of planning, cloud requests and delegated tasks.
++async function localMemoryTurn(options, raw, chatId) {
++  if (options.remoteModel || !chatId || options.images?.length || process.env.STRATA_AGENT_MEMORY === '0' ||
++      !raw || /^(?:\/|SCRIPT:)/.test(raw.trim())) return runTurn(options);
++  const folder = chatFolders.get(chatId) ?? workspaces.find(w => w.id === options.workspaceId)?.path ?? WORKSPACE;
++  const notify = (action, count) => options.onFrame({ type: 'rsi', action, count });
++  let message = options.message;
++  try {
++    const recalled = cognitiveMemoryStore.recallForFirstTurn({ message: raw, workspacePath: folder });
++    if (recalled.block) {
++      message += '\n\n' + recalled.block + '\nHistorical notes only. Current user instructions take precedence.';
++      notify('used', recalled.memories.length);
++    }
++  } catch { notify('unavailable', 0); }
++  const result = await runTurn({ ...options, message });
++  if (!result?.error && !options.signal?.aborted) {
++    try {
++      const saved = cognitiveMemoryStore.consolidateTurn({ userMessage: raw, workspacePath: folder });
++      if (saved.length) notify('saved', saved.length);
++    } catch { notify('unavailable', 0); }
++  }
++  return result;
++}
++
++async function runSwarmTurn({ controller, chatId, instance, leader, helpers, message, history, thinking, thinkingBudget, workspaceId, onFrame }) {
+   const started = Date.now();
+   const signal = controller.signal;
+   const entry = serving.open({
+@@ -777,9 +801,9 @@ async function runSwarmTurn({ controller, instance, leader, helpers, message, hi
+     const result = await lead(async worker => {
+       progress(-1, 'Ведущий', worker.label, 'собирает ответ');
+       const prior = primary === 0 ? history : [];
+-      if (worker.local) return runTurn({
++      if (worker.local) return localMemoryTurn({
+         message: skill ? input + '\n\n' + skill : input, history: prior, onFrame, signal, workspaceId, nativeModelId: instance.id, useTools: false, thinking, thinkingBudget,
+-      });
++      }, message, leader ? null : chatId);
+       try {
+         return await modelProviders.stream({
+           selection: worker.selection, expectedTarget: worker.target, message: input, history: prior, thinking, systemPrompt: skill, signal,
+@@ -875,7 +899,7 @@ async function runAgentTurn({ res, controller, chatId, body, message, workspaceI
+   if (entry) serving.mark(entry.id, { state: 'generating' });
+   const settle = (tokensOut, error) => {
+     if (entry) serving.finish(entry.id, { tokensOut, durationMs: Date.now() - started, ...(error ? { error } : {}) });
+-    if (!error && !controller.signal.aborted && process.env.STRATA_AGENT_MEMORY !== '0') {
++    if (!body.remoteModel && !error && !controller.signal.aborted && process.env.STRATA_AGENT_MEMORY !== '0') {
+       setImmediate(() => {
+         try {
+           cognitiveMemoryStore.consolidateTurn({ userMessage: rawUserMessage, assistantAnswer: assistantText, tools: seenTools, workspacePath: cwd });
+@@ -888,7 +912,7 @@ async function runAgentTurn({ res, controller, chatId, body, message, workspaceI
+     const attached = chatAttachments.take(chatId);
+     if (attached.length && !/^\//.test(message.trim())) message = withAttachments(message, attached);
+     // Cache-safe cross-session recall: attach standing conventions & relevant memories to Turn 1's user message, never mutating the root system prompt.
+-    if (process.env.STRATA_AGENT_MEMORY !== '0' && !/^\//.test(message.trim()) && !message.startsWith('SCRIPT:') && !agent.sessionOf(chatId)) {
++    if (!body.remoteModel && process.env.STRATA_AGENT_MEMORY !== '0' && !/^\//.test(message.trim()) && !message.startsWith('SCRIPT:') && !agent.sessionOf(chatId)) {
+       try {
+         const recalled = cognitiveMemoryStore.recallForFirstTurn({ message: rawUserMessage, workspacePath: cwd });
+         if (recalled.block) {
+@@ -2813,7 +2837,21 @@ async function api(req, res, path, method, url) {
+     const chatId = typeof body.sessionId === 'string' && body.sessionId ? body.sessionId : null;
+     if (chatId && swarmTurns.has(chatId)) return error(res, 409, 'Wait for the current swarm turn or stop it.');
+     let swarm;
+-    if (body.freeLlmHelpers !== undefined) {
++    const lesson = /^запомни\s+урок(?:\s*\[[^\]\r\n]{1,48}\])?\s*:/iu.test(message);
++    if (lesson && body.remoteModel) return error(res, 400, 'Для сохранения урока выберите локальную модель.');
++    if (lesson && chatId && !images.length && process.env.STRATA_AGENT_MEMORY !== '0') {
++      const folder = chatFolders.get(chatId) ?? workspaces.find(w => w.id === body.workspaceId)?.path ?? WORKSPACE;
++      try {
++        const saved = cognitiveMemoryStore.consolidateTurn({userMessage:message, workspacePath:folder});
++        if (!saved.length) return error(res, 400, 'Напишите урок одной строкой от 8 до 800 символов без ключей и паролей.');
++        res.writeHead(200, { 'content-type':'application/x-ndjson; charset=utf-8','cache-control':'no-store' });
++        for (const frame of [{type:'start',model:'RSI'}, {type:'rsi',action:'saved',count:saved.length},
++          {type:'delta',text:'Урок сохранён в локальной памяти проекта.'}, {type:'done'}]) res.write(JSON.stringify(frame)+'\n');
++        res.end();
++        return;
++      } catch { return error(res, 500, 'Не удалось записать урок в локальную память.'); }
++    }
++    if (body.freeLlmHelpers !== undefined && !/^запомни\s+(урок|правило|настройку|соглашение)/iu.test(message)) {
+       if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress)) {
+         return error(res, 403, 'Open the local Strata app to use host controls.');
+       }
+@@ -2849,7 +2887,7 @@ async function api(req, res, path, method, url) {
+       const plain = withPlainStatus(frame => { if (!res.writableEnded && !res.destroyed) res.write(`${JSON.stringify(frame)}\n`); });
+       res.on('close', () => plain.dispose());
+       const ended = runSwarmTurn({
+-        ...swarm, controller, message, workspaceId, onFrame: plain,
++        ...swarm, controller, chatId, message, workspaceId, onFrame: plain,
+         history: Array.isArray(body.history) ? body.history : [],
+         thinking: body.thinking ?? 'high',
+         thinkingBudget: Number.isInteger(body.thinkingBudget) ? Math.max(0, Math.min(body.thinkingBudget, 262144)) : 0,
+@@ -3026,7 +3064,7 @@ async function api(req, res, path, method, url) {
+     // A plain chat turn says what it is doing too (reading the message, thinking with a token count, writing).
+     const plain = withPlainStatus(frame => { if (!res.writableEnded && !res.destroyed) res.write(`${JSON.stringify(frame)}\n`); });
+     res.on('close', () => plain.dispose());
+-    await runTurn({
++    await localMemoryTurn({
+       message,
+       history: Array.isArray(body.history) ? body.history : [],
+       onFrame: plain,
+@@ -3038,7 +3076,7 @@ async function api(req, res, path, method, url) {
+       remoteModel: body.remoteModel ?? null,
+       nativeModelId:body.nativeModelId,
+       images,useTools:body.useTools===true,thinking:body.thinking??'high',thinkingBudget:Number.isInteger(body.thinkingBudget)&&body.thinkingBudget>0?Math.min(body.thinkingBudget,262144):0,
+-    });
++    }, message, chatId);
+     res.end();
+     return undefined;
+   }
+diff --git a/app/host/src/components/SwarmBar.tsx b/app/host/src/components/SwarmBar.tsx
+index 6a769eacdc04fd14cf191d0006863dbd48707e73..df29d326b7bd4b33b64ddafadb3bc1c3c694d41b 100644
+--- a/app/host/src/components/SwarmBar.tsx
++++ b/app/host/src/components/SwarmBar.tsx
+@@ -31,6 +31,9 @@ export function SwarmBar({ session, streaming }: { session: Session | null; stre
+         <b>{p.role}</b><span>{p.model}</span><small>{!streaming && ['работает','подхватил задачу','планирует','собирает ответ'].includes(p.state) ? 'остановлен' : p.state}</small>
+       </div>)}</div>
+     </details>}
++    {!remote && <details className="swarm-log"><summary>Память RSI{latest?.rsi ? ' · ' + latest.rsi : ''}</summary>
++      <p>Локальная память проекта. Для сохранения или обновления напишите «Запомни урок [тема]: текст урока». Успешные исправления с проверкой сохраняет агент. Не указывайте пароли и ключи.</p>
++    </details>}
+     <select aria-label="Основная модель" disabled={streaming} value={remote && leader < 0 ? -2 : leader}
+       onChange={e => change(Number(e.target.value))}>
+       {remote && leader < 0 && <option value={-2} disabled>{remote.modelId}</option>}
+diff --git a/app/host/src/lib/store.ts b/app/host/src/lib/store.ts
+index 5b5b106b43ecd7349557a28b97491cab211b680a..8fff7e53b37ef5b5ec58e7824991db6c7fb410a1 100644
+--- a/app/host/src/lib/store.ts
++++ b/app/host/src/lib/store.ts
+@@ -2491,6 +2491,10 @@ export async function sendMessage(text: string, options: { fromLoop?: boolean; g
+           /* the whole plan follows in a plan frame; the live status already says which step is running */
+         } else if (type === 'reasoning') {
+           /* applied through queueText above */
++        } else if (type === 'rsi' || type === 'memories-used') {
++          const n = type === 'rsi' ? Number(frame.count) : Array.isArray(frame.memories) ? frame.memories.length : 0;
++          const state = frame.action === 'saved' ? 'Сохранено: ' + n : frame.action === 'unavailable' ? 'Недоступна' : 'Использовано: ' + n;
++          patchAssistant(m => ({ ...m, rsi: state }));
+         } else if (type === 'swarm') {
+           const key = String(frame.slot);
+           patchAssistant(m => ({ ...m, swarm: { ...m.swarm, [key]: { role: String(frame.role), model: String(frame.model), state: String(frame.state) } } }));
+diff --git a/app/host/src/lib/types.ts b/app/host/src/lib/types.ts
+index 864bbff1920f891c78aacf1251f17af83cd03162..c7107e934c3886df64ae45422e68a72da3d90686 100644
+--- a/app/host/src/lib/types.ts
++++ b/app/host/src/lib/types.ts
+@@ -329,6 +329,7 @@ export interface MonitorState {
+ }
+ 
+ export interface ChatMessage {
++  rsi?: string;
+   swarm?: Record<string, { role: string; model: string; state: string }>;
+   /** Durable, human-readable activity records. Unlike the live status line these remain after the turn ends. */
+   activity?: { text: string; at: number }[];
+diff --git a/app/host/tests/cognitive-memory-conventions.test.mjs b/app/host/tests/cognitive-memory-conventions.test.mjs
+index 0d140327409ee30d7fdbf9b75e3d44c702e50de3..a8c75923b837ee5c5c0cb99b429e09a2a417bdb7 100644
+--- a/app/host/tests/cognitive-memory-conventions.test.mjs
++++ b/app/host/tests/cognitive-memory-conventions.test.mjs
+@@ -31,3 +31,38 @@ test('Russian conventions persist across restarts and credentials are not learne
+     restarted.close();
+   }
+ });
++test('RSI corrects a topic across restarts, isolates workspaces and rejects secrets', t => {
++  const dataDir = mkdtempSync(join(tmpdir(), 'strata-rsi-'));
++  t.after(() => rmSync(dataDir, { recursive: true, force: true }));
++  const workspacePath = join(dataDir, 'one');
++  const store = createCognitiveMemoryStore({ dataDir });
++  const save = text => store.consolidateTurn({ userMessage: 'Запомни урок [логистика]: ' + text, workspacePath });
++  const initial = save('Цвет фургона оранжевый.');
++  const next = save('Цвет фургона фиолетовый.');
++  assert.equal(initial[0].id, next[0].id);
++  assert.deepEqual(save('Bearer secret-value-12345'), []);
++  store.close();
++  const reopened = createCognitiveMemoryStore({ dataDir });
++  try {
++    const message = 'логистика цвет фургона';
++    const {block} = reopened.recallForFirstTurn({message,workspacePath});
++    assert.match(block,/фиолетовый/);
++    assert.doesNotMatch(block,/оранжевый/);
++    assert.equal(reopened.recallForFirstTurn({message,workspacePath:join(dataDir,'two')}).block,'');
++  } finally { reopened.close(); }
++});
++
++test('RSI requires a passed check after the last edit before storing a fix', t => {
++  const dataDir = mkdtempSync(join(tmpdir(), 'strata-rsi-tools-'));
++  t.after(() => rmSync(dataDir, { recursive: true, force: true }));
++  const store = createCognitiveMemoryStore({ dataDir });
++  const check = {name:'pwsh',state:'done',args:{command:'npm test'}};
++  const edit = {name:'edit',state:'done',preview:'test.mjs'};
++  const learn = tools => store.consolidateTurn({workspacePath:dataDir,userMessage:'Почини тест',assistantAnswer:'Исправила порядок событий и проверила тесты.',tools});
++  try {
++    assert.deepEqual(learn([check,edit]),[]);
++    assert.deepEqual(learn([edit,{...check,args:{command:'pwd'}}]),[]);
++    assert.deepEqual(learn([edit,check,{...check,state:'error'}]),[]);
++    assert.equal(learn([{...check,state:'error'},edit,check])[0].kind,'bugfix');
++  } finally {store.close();}
++});

@@ -350,6 +350,7 @@ export function createCognitiveMemoryStore({ dataDir }) {
     }
 
     if (duplicate) {
+      if (source === 'auto' && duplicate.source === 'user') throw new Error('Automatic learning cannot replace a user note.');
       const mergedSource = duplicate.source === 'user' || source === 'user' ? 'user' : source === 'tool' ? 'tool' : duplicate.source;
       stmtUpdate.run(normKind, cleanTitle, cleanContent, JSON.stringify(cleanTags), JSON.stringify(citations), mergedSource, vecBuf, now, duplicate.id);
       stmtDeleteFts.run(duplicate.id);
@@ -493,6 +494,7 @@ export function createCognitiveMemoryStore({ dataDir }) {
     const seen = new Set();
     const merged = [];
     for (const m of [...standing, ...queryHits]) {
+      if (m.kind === 'bugfix' && m.stale) continue;
       if (seen.has(m.id)) continue;
       seen.add(m.id);
       merged.push(m);
@@ -520,7 +522,16 @@ export function createCognitiveMemoryStore({ dataDir }) {
   function consolidateTurn({ userMessage = '', assistantAnswer = '', tools = [], workspacePath = '' } = {}) {
     const saved = [];
     const msg = String(userMessage ?? '').trim();
-    const hasCredential = /(?:\bsk-[\w-]{12,}|(?:api[_ -]?key|password|bearer|пароль|ключ\s+api|токен)\s*[:=]\s*\S+)/iu;
+    const hasCredential = /(?:\b(?:sk-|gh[pousr]_|github_pat_)[\w-]{10,}|-----BEGIN [^\n]*PRIVATE KEY|(?:api[_ -]?key|password|secret|bearer|пароль|ключ\s+api|токен|token|секрет)\s*(?:[:=]\s*|\s+)\S+)/iu;
+    if (hasCredential.test(msg)) return saved;
+    // User-confirmed corrections are project-specific. An explicit topic allows an update.
+    const lesson = /^запомни урок(?:\s*\[([^\]\r\n]{1,48})\])?\s*:\s*([^\r\n]{8,800})$/iu.exec(msg);
+    if (lesson && workspacePath) {
+      const [, topic, content] = lesson;
+      return [remember({ title: 'RSI · ' + (topic || content.slice(0, 56)).trim(),
+        content: content.trim(), kind: 'decision', scope: 'workspace', workspacePath,
+        source: 'user', tags: ['rsi'] }).memory];
+    }
     if (msg && msg.length <= 2000 && !msg.startsWith('SCRIPT:') && !hasCredential.test(msg)) {
       const conventionPatterns = [
         /(?:remember(?:\s+(?:our|this|the))?\s+(?:project\s+)?convention|project\s+convention|naming\s+convention|coding\s+rule)\s*[:\-–]?\s*([^\r\n]{8,280})/i,
@@ -549,15 +560,19 @@ export function createCognitiveMemoryStore({ dataDir }) {
       }
     }
 
-    // Episodic RSI / bugfix consolidation: if the turn modified files AND ran shell verification cleanly after >= 4 tool steps
-    if (Array.isArray(tools) && tools.length >= 4 && workspacePath) {
+    // Episodic RSI / bugfix consolidation: if the turn modified files AND subsequently passed a recognizable verification command
+    if (Array.isArray(tools) && tools.length >= 2 && workspacePath) {
       const editedFiles = [...new Set(
         tools
           .filter(t => (t?.name === 'edit' || t?.name === 'write') && t?.state === 'done' && t?.preview)
           .map(t => String(t.preview).trim())
           .filter(Boolean),
       )];
-      const ranShellOk = tools.some(t => (t?.name === 'pwsh' || t?.name === 'bash') && t?.state === 'done');
+      const lastEdit = tools.findLastIndex(t => ['edit','write'].includes(t?.name) && t.state === 'done');
+      const check = t => ['pwsh','bash'].includes(t?.name) &&
+        /(?:^|\s)(?:pytest|ctest|cargo\s+(?:test|check)|npm(?:\.cmd)?\s+(?:test|run\s+(?:test|typecheck|build))|node\s+(?:--test|test(?:\.[cm]?js)?)|go\s+test|dotnet\s+test|unittest|tsc|ruff\s+check)(?:\s|$)/i.test(t.args?.command || t.preview || '');
+      const tested = tools.slice(lastEdit + 1).filter(check);
+      const ranShellOk = tested.at(-1)?.state === 'done' && !editedFiles.some(f => hasCredential.test(f));
       const answerSummary = String(assistantAnswer ?? '').trim();
       if (editedFiles.length > 0 && ranShellOk && answerSummary.length >= 24 && !hasCredential.test(answerSummary) &&
           /(?:fixed|pass|resolved|added|updated|verified|исправил|проверил|добавил|обновил)/iu.test(answerSummary)) {
@@ -565,7 +580,7 @@ export function createCognitiveMemoryStore({ dataDir }) {
         const res = remember({
           title: `Updated ${editedFiles.slice(0, 2).join(', ')}`,
           content: firstSentence,
-          kind: 'bugfix',
+          kind: 'bugfix', tags: ['rsi', 'checked'],
           scope: 'workspace',
           workspacePath,
           citedFiles: editedFiles.slice(0, 6),

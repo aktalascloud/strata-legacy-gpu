@@ -329,6 +329,7 @@ export interface MonitorState {
 }
 
 export interface ChatMessage {
+  rsi?: string;
   swarm?: Record<string, { role: string; model: string; state: string }>;
   /** Durable, human-readable activity records. Unlike the live status line these remain after the turn ends. */
   activity?: { text: string; at: number }[];
