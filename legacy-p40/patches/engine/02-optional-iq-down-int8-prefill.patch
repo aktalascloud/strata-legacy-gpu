@@ -1,39 +1,8 @@
-diff --git a/engine/src/kernels/cuda/i8_expert.cuh b/engine/src/kernels/cuda/i8_expert.cuh
-index d2381c1fd..c33a3db64 100644
---- a/engine/src/kernels/cuda/i8_expert.cuh
-+++ b/engine/src/kernels/cuda/i8_expert.cuh
-@@ -60,9 +60,9 @@ __host__ __device__ constexpr bool i8_wide_scale(int t) { return t == 23; }   //
- __host__ __device__ constexpr bool i8_sign_type(int t) { return t == 16 || t == 17 || t == 18 || t == 21 || t == 22; }
- __host__ __device__ constexpr bool i8_gu_type(int t) { return t == 16 || t == 17 || t == 18 || t == 19 || t == 21 || t == 22 || t == 23 || t == 29 || t == 42 || t == 12 || t == 13 || t == 14 || t == 8; }   // (42: the Q2_0 pack gate/up; 8: Q8_0 gate/up of the Qwen3.6 Q8_0 set and the one Q8_0 layer of UD-Q6_K_XL)
- #ifdef STRATA_Q4_OPT   // qwen4-opt: Q4_K down (type 12, UD-IQ4_XS / UD-IQ4_NL of Qwen4-35B-A3B) in the q4_lite build only
--__host__ __device__ constexpr bool i8_d_type(int t) { return t == 12 || t == 20 || t == 42 || t == 6 || t == 8 || t == 7 || t == 13 || t == 14; }
-+__host__ __device__ constexpr bool i8_d_type(int t) { return t == 12 || t == 20 || t == 42 || t == 6 || t == 8 || t == 7 || t == 13 || t == 14 || t == 16 || t == 17 || t == 18 || t == 21 || t == 22 || t == 23; }   // + the i-quant downs (IQ2_XXS / IQ2_XS / IQ2_S / IQ3_XXS / IQ3_S / IQ4_XS)
- #else
--__host__ __device__ constexpr bool i8_d_type(int t) { return t == 20 || t == 42 || t == 6 || t == 8 || t == 7 || t == 13 || t == 14; }
-+__host__ __device__ constexpr bool i8_d_type(int t) { return t == 20 || t == 42 || t == 6 || t == 8 || t == 7 || t == 13 || t == 14 || t == 16 || t == 17 || t == 18 || t == 21 || t == 22 || t == 23; }   // + the i-quant downs (IQ2_XXS / IQ2_XS / IQ2_S / IQ3_XXS / IQ3_S / IQ4_XS)
- #endif   // (13, 14: Q5_K / Q6_K down of UD-Q4_K_XL; n_ff must be a whole number of 256-value super-blocks, native_expert_i8_supported)
- // Third wave: the K-quants Q4_K (12), Q5_K (13), Q6_K (14) as gate/up and Q5_1 (7) as down.  Q4_K / Q5_K / Q5_1 have a per-32-value minimum: w = base * s * q + min, so
- // sum w x = d_x (base s sum(q a) + min sum(a)): the kernel keeps d_x * sum(a) of every activation block in shared memory (s_as, summed with dp4a when the block is staged) and
-@@ -1241,10 +1241,12 @@ size_t i8_smem_bytes(int gu, int dt, int tm, bool gg = false) {
-                      gu == 8 ? i8_sm<8>(tm, gg) : i8_sm<22>(tm, gg);
- #ifdef STRATA_Q4_OPT
-     const size_t b = dt == 20 ? i8_sm<20>(tm, gg) : dt == 6 ? i8_sm<6>(tm, gg) : dt == 8 ? i8_sm<8>(tm, gg) : dt == 7 ? i8_sm<7>(tm, gg) : dt == 12 ? i8_sm<12>(tm, gg) : dt == 13 ? i8_sm<13>(tm, gg) :
--                     dt == 14 ? i8_sm<14>(tm, gg) : i8_sm<42>(tm, gg);
-+                     dt == 14 ? i8_sm<14>(tm, gg) : dt == 16 ? i8_sm<16>(tm, gg) : dt == 17 ? i8_sm<17>(tm, gg) : dt == 18 ? i8_sm<18>(tm, gg) :
-+                     dt == 21 ? i8_sm<21>(tm, gg) : dt == 22 ? i8_sm<22>(tm, gg) : dt == 23 ? i8_sm<23>(tm, gg) : i8_sm<42>(tm, gg);   // (the i-quant downs)
- #else
-     const size_t b = dt == 20 ? i8_sm<20>(tm, gg) : dt == 6 ? i8_sm<6>(tm, gg) : dt == 8 ? i8_sm<8>(tm, gg) : dt == 7 ? i8_sm<7>(tm, gg) : dt == 13 ? i8_sm<13>(tm, gg) :
--                     dt == 14 ? i8_sm<14>(tm, gg) : i8_sm<42>(tm, gg);
-+                     dt == 14 ? i8_sm<14>(tm, gg) : dt == 16 ? i8_sm<16>(tm, gg) : dt == 17 ? i8_sm<17>(tm, gg) : dt == 18 ? i8_sm<18>(tm, gg) :
-+                     dt == 21 ? i8_sm<21>(tm, gg) : dt == 22 ? i8_sm<22>(tm, gg) : dt == 23 ? i8_sm<23>(tm, gg) : i8_sm<42>(tm, gg);   // (the i-quant downs)
- #endif
-     return a > b ? a : b;
- }
 diff --git a/engine/src/kernels/cuda/iq_kernels.cu b/engine/src/kernels/cuda/iq_kernels.cu
-index ffca5c00c..cdcc26e5a 100644
+index 66520dea03c86df9fbf5a2bdb4c52f8e4f35d1fa..95284a4db8b0b0db349ea38eb20077c81c3297d5 100644
 --- a/engine/src/kernels/cuda/iq_kernels.cu
 +++ b/engine/src/kernels/cuda/iq_kernels.cu
-@@ -8424,6 +8424,10 @@ size_t native_expert_i8_scratch_bytes(int64_t cap_entries, int64_t cap_groups, i
+@@ -8817,6 +8817,10 @@ size_t native_expert_i8_scratch_bytes(int64_t cap_entries, int64_t cap_groups, i
  }
  
  bool native_expert_i8_supported(const NativeExpertLayout& L) noexcept {
@@ -44,34 +13,8 @@ index ffca5c00c..cdcc26e5a 100644
  #ifdef STRATA_Q4_OPT   // qwen4-opt: Q4_K (type 12) as the down type, needs a whole number of 256-value super-blocks like Q5_K / Q6_K, and STRATA_Q4_OPT != 0
  #if defined(__HIPCC__)
      static const bool explicit_q4_opt = std::getenv("STRATA_Q4_OPT") != nullptr;
-@@ -8433,10 +8437,10 @@ bool native_expert_i8_supported(const NativeExpertLayout& L) noexcept {
-     const bool q4_d12_ok = strata::core::q4_opt_lossy();
- #endif
-     return i8_gu_type(L.gu_type) && i8_d_type(L.d_type) && (L.d_type != 12 || q4_d12_ok) && !L.gu_nib && L.tail_off == 0 && L.had_block == 0 && L.n_embd % 256 == 0 &&
--           L.n_ff % 128 == 0 && ((L.d_type != 12 && L.d_type != 13 && L.d_type != 14) || L.n_ff % 256 == 0) && L.n_embd % 64 == 0 && L.bytes < ((size_t) 1 << 32) &&   // 32-bit byte offsets inside one expert's blob
-+           L.n_ff % 128 == 0 && (i8_block_vals(L.d_type) != 256 || L.n_ff % 256 == 0) && L.n_embd % 64 == 0 && L.bytes < ((size_t) 1 << 32) &&   // 32-bit byte offsets inside one expert's blob
- #else
-     return i8_gu_type(L.gu_type) && i8_d_type(L.d_type) && !L.gu_nib && L.tail_off == 0 && L.had_block == 0 && L.n_embd % 256 == 0 &&
--           L.n_ff % 128 == 0 && ((L.d_type != 13 && L.d_type != 14) || L.n_ff % 256 == 0) && L.n_embd % 64 == 0 && L.bytes < ((size_t) 1 << 32) &&   // 32-bit byte offsets inside one expert's blob
-+           L.n_ff % 128 == 0 && (i8_block_vals(L.d_type) != 256 || L.n_ff % 256 == 0) && L.n_embd % 64 == 0 && L.bytes < ((size_t) 1 << 32) &&   // 32-bit byte offsets inside one expert's blob
- #endif
-            i8_smem_bytes(L.gu_type, L.d_type, 2) <= i8_smem_limit();                  // the smallest tile fits the device's shared memory per block
- }
-@@ -8557,6 +8561,12 @@ void native_expert_i8(const NativeExpertLayout& L, const unsigned long long* grp
- #endif
-     else if (L.d_type == 13) i8_launch<13, false>(tm, a, s);
-     else if (L.d_type == 14) i8_launch<14, false>(tm, a, s);
-+    else if (L.d_type == 16) i8_launch<16, false>(tm, a, s);   // the i-quant downs (mixed-type builds such as IST-DASLab GSQ-RCO, Unsloth UD-IQ3_S)
-+    else if (L.d_type == 17) i8_launch<17, false>(tm, a, s);
-+    else if (L.d_type == 18) i8_launch<18, false>(tm, a, s);
-+    else if (L.d_type == 21) i8_launch<21, false>(tm, a, s);
-+    else if (L.d_type == 22) i8_launch<22, false>(tm, a, s);
-+    else if (L.d_type == 23) i8_launch<23, false>(tm, a, s);
-     else i8_launch<42, false>(tm, a, s);
-     check("native_expert_i8/down");
- }
 diff --git a/engine/src/prefill/gemm_f32_parity.cu b/engine/src/prefill/gemm_f32_parity.cu
-index ee4eb87d6..f0b147e8e 100644
+index e7b6195ce209f838467e0e3d947a024415b30830..934716afb588ccceb650e9adb6ce03a363ad2082 100644
 --- a/engine/src/prefill/gemm_f32_parity.cu
 +++ b/engine/src/prefill/gemm_f32_parity.cu
 @@ -3,7 +3,7 @@
@@ -110,15 +53,15 @@ index ee4eb87d6..f0b147e8e 100644
      }
      int dev = 0, maj = 0, min = 0;
      cudaGetDevice(&dev);
-@@ -59,7 +69,6 @@ int main(int argc, char** argv) {
-     // the shapes the route takes and its first T for each (gemm.cu, dense_f32_min_t)
-     const Shape shapes[] = {{"gdn qkv", 10240, 2560, 256}, {"qsa query", 12288, 2560, 256}, {"gdn gate", 6144, 2560, 512},
-                             {"gdn out", 2560, 6144, 4096}, {"qsa out", 2560, 4096, 4096}};
+@@ -61,7 +71,6 @@ int main(int argc, char** argv) {
+                             {"gdn out", 2560, 6144, 4096}, {"qsa out", 2560, 4096, 4096},
+                             // Qwen4-35B-A3B (q4_lite, n_embd 2048): the shapes dense_f32_min_t now lists
+                             {"qwen4 qkv", 8192, 2048, 2048}, {"qwen4 gate", 4096, 2048, 4096}};
 -    const int64_t TMAX = 8192;
      unsigned* cnt = nullptr;
      if (!ok(cudaMalloc((void**) &cnt, 4), "counter")) return 1;
      cudaEvent_t e0, e1;
-@@ -67,6 +76,7 @@ int main(int argc, char** argv) {
+@@ -69,6 +78,7 @@ int main(int argc, char** argv) {
      cudaEventCreate(&e1);
      long long cases = 0, bad_cases = 0;
      for (const Shape& s : shapes) {
@@ -126,7 +69,7 @@ index ee4eb87d6..f0b147e8e 100644
          const int64_t N = s.N, K = s.K;
          uint16_t *W = nullptr, *X = nullptr;
          float *Ya = nullptr, *Yb = nullptr;
-@@ -79,9 +89,9 @@ int main(int argc, char** argv) {
+@@ -81,9 +91,9 @@ int main(int argc, char** argv) {
          for (int64_t t = s.t_min; t <= TMAX; t += step) ts.insert(t);
          ts.insert(s.t_min); ts.insert(TMAX);
          if (!quick) {
@@ -138,7 +81,7 @@ index ee4eb87d6..f0b147e8e 100644
          }
          long long bad = 0, bad_outputs = 0;
          int64_t first_bad = 0;
-@@ -104,7 +114,7 @@ int main(int argc, char** argv) {
+@@ -106,7 +116,7 @@ int main(int argc, char** argv) {
          bad_cases += bad;
          if (bench) {
              for (int64_t T : {(int64_t) 560, (int64_t) 2048, (int64_t) 4096, (int64_t) 7040, (int64_t) 7041}) {

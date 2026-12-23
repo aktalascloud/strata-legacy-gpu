@@ -47,6 +47,9 @@ test('FreeLLM discovers only eligible free models and refreshes live limits with
   assert.equal(service.list().connections[0].models[0].name, 'My model');
   await service.stream({ selection: { connectionId: connection.id, modelId: FREELLM_MODELS[0] }, message: 'test', thinking: 'max', onFrame() {} });
   assert.deepEqual(JSON.parse(calls.at(-1).options.body).reasoning, { effort: 'high' });
+  await service.stream({ selection: { connectionId: connection.id, modelId: 'recursive/flint-v1.1:free' }, message: 'test', thinking: 'off', signal: AbortSignal.timeout(5000), onFrame() {} });
+  assert.equal(JSON.parse(calls.at(-1).options.body).reasoning, undefined);
+
   available = false;
   const before = calls.length;
   await assert.rejects(service.stream({ selection: { connectionId: connection.id, modelId: FREELLM_MODELS[0] }, message: 'test', onFrame() {} }), /unavailable/);

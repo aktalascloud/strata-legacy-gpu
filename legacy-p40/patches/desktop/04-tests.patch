@@ -1221,10 +1221,10 @@ index 0000000000000000000000000000000000000000..ff01838601c9759936f1e75089f5403b
 +});
 diff --git a/app/host/tests/freellm-swarm.test.mjs b/app/host/tests/freellm-swarm.test.mjs
 new file mode 100644
-index 0000000000000000000000000000000000000000..73f2d304a9d685039de8c34c6169f6858c967829
+index 0000000000000000000000000000000000000000..d3a59025d5e65aa971259145cbd703be87988b3a
 --- /dev/null
 +++ b/app/host/tests/freellm-swarm.test.mjs
-@@ -0,0 +1,173 @@
+@@ -0,0 +1,175 @@
 +import test from 'node:test';
 +import assert from 'node:assert/strict';
 +import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -1235,11 +1235,13 @@ index 0000000000000000000000000000000000000000..73f2d304a9d685039de8c34c6169f685
 +import { isLanKobold } from '../server/lan-kobold.mjs';
 +import { createModelProviders } from '../server/model-providers.mjs';
 +
-+const selection = FREELLM_MODELS.map(modelId => ({ connectionId: 'kilo', modelId }));
++const allFree = FREELLM_MODELS.map(modelId => ({ connectionId: 'kilo', modelId }));
 +const resolve = row => ({
 +  connection: { kind: 'provider', provider: 'freellm', protocol: 'openai-chat', baseUrl: FREELLM_URL },
 +  model: { id: row.modelId, name: row.modelId },
 +});
++
++const selection = allFree.slice(0, 3);
 +
 +test('an existing FreeLLM connection can use the replacement for an unavailable model', t => {
 +  const directory = mkdtempSync(join(tmpdir(), 'strata-swarm-replacement-'));
@@ -1338,7 +1340,7 @@ index 0000000000000000000000000000000000000000..73f2d304a9d685039de8c34c6169f685
 +});
 +
 +test('swarm accepts distinct saved FreeLLM models at the official endpoint only', () => {
-+  assert.equal(selectSwarmHelpers(selection, { resolve }).length, 3);
++  assert.equal(selectSwarmHelpers(allFree, { resolve }).length, 4);
 +  assert.throws(() => selectSwarmHelpers([selection[0], selection[0]], { resolve }), /distinct/);
 +  assert.throws(() => selectSwarmHelpers([{ connectionId: 'kilo', modelId: 'paid' }], { resolve }), /distinct/);
 +  for (const fields of [{ provider: 'custom' }, { baseUrl: 'http://example.test' }, { apiKey: 'key' }]) {
@@ -1803,10 +1805,19 @@ index d50a084c87f526c367eda0e2722c25f51c760ae2..1cfcd67a86ed9a4788af9c648c93bda9
    assert.match(src('src/lib/native.ts'), /nemochonk\?:\{tier:'A'\|'B'\|'C'\|null;/);
    assert.match(src('src/components/EngineWarning.tsx'), /'nemochonk': 'nemochonk'/);
 diff --git a/app/host/tests/nemochonk-reserve.test.mjs b/app/host/tests/nemochonk-reserve.test.mjs
-index e0ec2c98a423f9f2687c0ab87fc168ca07f47d16..1646f2b6b4e7357c8a12393a582c6c66ce63a86a 100644
+index b5bde4a4619b85410c5c801b201a0d11d36b08b2..ffe4ecd835142530d75da0d75f78fd7e6f5f2084 100644
 --- a/app/host/tests/nemochonk-reserve.test.mjs
 +++ b/app/host/tests/nemochonk-reserve.test.mjs
-@@ -112,7 +112,7 @@ test('the Models page: Computer use is there for NemoChonk, opens on Full perfor
+@@ -98,7 +98,7 @@ test('video memory holds display-aware reserve on Leave room for my work (#10666
+ 
+ test('the Computer use choice reaches the engine start as STRATA_RAM_KEEP_GIB (the key Qwen4 and Flash-Next use), and the person\'s own choice stays', () => {
+   const control = src('server/native-control.mjs');
+-  assert.match(control, /const launch=withRamReserve\(cfg,ramReserve\(\)\.gib\);\n  if\(isNemochonk\(cfg\)&&!nemochonkOwnRamKeep\(cfg\)\)Object\.assign\(launch,withRamReserve\(cfg,nemochonkRamKeepGib\(args\.resourceProfile,snapshot\.hardware\?\.ram_gb,ramReserve\(\)\.gib\)\)\);/);
++  assert.match(control, /const launch=withRamReserve\(cfg,ramReserve\(\)\.gib\);\r?\n  if\(isNemochonk\(cfg\)&&!nemochonkOwnRamKeep\(cfg\)\)Object\.assign\(launch,withRamReserve\(cfg,nemochonkRamKeepGib\(args\.resourceProfile,snapshot\.hardware\?\.ram_gb,ramReserve\(\)\.gib\)\)\);/);
+   for (const [profile, ram, want] of [['performance', 64, '2'], [undefined, 64, '2'], ['work', 64, '8'], ['work', 32, '7'], ['work', 16, '5']]) {
+     const launch = withRamReserve(cfg(), nemochonkRamKeepGib(profile, ram, null));
+     assert.equal(launch.env.STRATA_RAM_KEEP_GIB, want, `${profile} ${ram}`);
+@@ -118,7 +118,7 @@ test('the Models page: Computer use is there for NemoChonk, opens on Full perfor
    assert.match(models, /\[nemoProfile, setNemoProfile\] = useKept<'work' \| 'performance'>\('models\.profile\.nemochonk', 'performance'\)/, 'its own remembered choice, default Full performance');
    assert.match(models, /resourceProfile = isNemoSelected \? nemoProfile : resourceProfileAny, setResourceProfile = isNemoSelected \? setNemoProfile : setResourceProfileAny/);
    assert.match(models, /useKept<'work' \| 'performance'>\('models\.profile', 'work'\)/, 'the other models keep theirs');

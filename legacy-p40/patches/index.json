@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "upstream": "69332f62ec804194c8c32070e49c8bf4610a96a8",
+  "upstream": "715c2c3b1d19d4b87b1a930e20a3286d25765d11",
   "application_order": [
     1,
     2,
@@ -15,92 +15,106 @@
     11,
     12,
     13,
-    14
+    14,
+    15,
+    16
   ],
   "entries": [
     {
       "id": 1,
       "patch": "control/01-split-gguf-cache-budget.patch",
-      "sha256": "890b1a2a1abd6e270731597a9600fd3d69af17544f05db43f69699814ab4e0df",
+      "sha256": "546f7b4bde67b8c0652440229cf29668e3ec7bd5c54bff962e27d7b4af91c621",
       "files": 2
     },
     {
       "id": 2,
       "patch": "control/02-qwen4-loop-drafting.patch",
-      "sha256": "3124b22804177f42376d7ff07f6f73676f80c756b9321f15a31666d79c4cf3a3",
+      "sha256": "d45fe9e7fd4e5b08e62d6fbc62cf7b314ff6b80f1ca32b8bffc6dedce99b2346",
       "files": 2
     },
     {
       "id": 3,
       "patch": "desktop/01-windows-shell.patch",
-      "sha256": "713ede64751e0438ee1f0d310429e6881a38729dd42ed30248ba2f103b2ea5a3",
+      "sha256": "a28eb5304f7ec9acde85f20e202b55a3a7fab4f0e4945d0c9e6a881433f15084",
       "files": 8
     },
     {
       "id": 4,
       "patch": "desktop/02-host.patch",
-      "sha256": "4a942d85ac1c5cb0f353c63d4e34acc30ceeae7c1af043e5ec00fe6607edf8fc",
+      "sha256": "b42c24fcf4ce4c7d598c270b211eee42209e88585074075be9274e6ac5ff92d5",
       "files": 28
     },
     {
       "id": 5,
       "patch": "desktop/03-ui.patch",
-      "sha256": "a20a1600992aa28832c9b51f70d0ac394294de366cd560b8480590e38d756566",
+      "sha256": "78105a9a6429d68c12be7301199af854c4f276610a786c10cbd6ce2d559a681e",
       "files": 32
     },
     {
       "id": 6,
       "patch": "desktop/04-tests.patch",
-      "sha256": "82296c4e5a1e9ade6ccd16e5c3f6f3c772c94b22afe3c9046eca59c36fcf463c",
+      "sha256": "d5f0ecd72dc58710922f4239080162b68485f913e5ebe6153f3c4ad790367bc3",
       "files": 41
     },
     {
       "id": 7,
       "patch": "engine/01-sm61-prefill-dp4a.patch",
-      "sha256": "503240349d2473bec4b4124731478c5fb7c8d26fee883fbd7e198c6e495ceab2",
+      "sha256": "92a69be2eb9cb3cbdce4994d477c58db62c29bbe58acdd56833ed5cc42396f7b",
       "files": 4
     },
     {
       "id": 8,
       "patch": "engine/02-optional-iq-down-int8-prefill.patch",
-      "sha256": "3c788799515288a49fd6e0dccd094b60711b7fff1c53265ece0607fa0f0bc808",
-      "files": 3
+      "sha256": "d237102fef0499450312e59617287c51f385d8ade19cb0e5f6402a4ca07e4e39",
+      "files": 2
     },
     {
       "id": 9,
       "patch": "engine/03-p40-hc-wide.patch",
-      "sha256": "9c359f0b806d4e8089b97766a78fc8863e5f87ce4b24a9517c8fe48189a3388c",
+      "sha256": "437eaada687a0874d6777ad81d9d084f813ec2c433dddf3d653da03cc6d0bf03",
       "files": 1
     },
     {
       "id": 10,
       "patch": "engine/04-qwen4-system-root.patch",
-      "sha256": "ab5cedaaec07b26fd3de39c88cff5b5c65b54a07ff9516087242ab9eda1cbedc",
+      "sha256": "40cfb2af848ab5821d1ea37e8cc0023390528f9d6db162f8c6438dcb16c89be1",
       "files": 6
     },
     {
       "id": 11,
       "patch": "engine/05-hybridspec.patch",
-      "sha256": "983f703295b148ac7553eb16f1c98e3564806fc3779ce45982b9aae4c4364fc4",
+      "sha256": "f7a84d208c6681dc4e39b25d92092695d219d4e4218551900d404f5e7372e896",
       "files": 4
     },
     {
       "id": 12,
       "patch": "engine/06-help-percent.patch",
-      "sha256": "a30e103e6d217b65a74a327f17c6b82a3dbdc031354719fbaac8133775f94f16",
+      "sha256": "4c3c462e1a4d904cdc44c8ad1395425be6a40d3b8f22c41db20de955a6dc50bc",
       "files": 1
     },
     {
       "id": 13,
       "patch": "engine/07-iq4-prefill-threshold.patch",
-      "sha256": "3901cb65f9d544e4d4293c05b095872f86ff430d2aad5b289178af63378df0b2",
+      "sha256": "c919ee3df5b9bcbb6625e7552e2737bc5d155664a3c1ae903dd31117b0935bf7",
       "files": 3
     },
     {
       "id": 14,
       "patch": "engine/08-portable-diagnostics.patch",
-      "sha256": "1f34ea52c61e97978a5e7bd5f8218bd087bc9e5f890223528a1aa7b7ab1b597e",
+      "sha256": "24f37a9790669bb8b0900fd4ebc5a4522c4d1cd5f21cb8d271b35078e699a8db",
       "files": 2
+    },
+    {
+      "id": 15,
+      "patch": "engine/09-dflash2-image-key.patch",
+      "sha256": "49744d2d0b55eb56f0f36e476b09dc30fd67219f9471631567704bf0526ba5aa",
+      "files": 7
+    },
+    {
+      "id": 16,
+      "patch": "desktop/05-swarm.patch",
+      "sha256": "4b0a1223f02e1aa19ad5650b89ec4ac9d7609cc18f7c5aa215b6a3cfec796c57",
+      "files": 12
     }
   ]
 }

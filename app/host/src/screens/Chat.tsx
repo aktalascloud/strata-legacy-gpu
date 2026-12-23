@@ -6,6 +6,7 @@ import { UsageDashboard } from '../components/UsageDashboard';
 import { lazyScreen } from '../lib/lazy-screen';
 import { measureFrame } from '../lib/overlay-place';
 import { timeSkipPrompt, timeSkipTabId, type TimeSkipRun } from '../lib/time-skip';
+import { SwarmBar } from '../components/SwarmBar';
 import { ChatToolbar } from '../components/ChatToolbar';
 import { canSendToFreeLlm } from '../lib/free-llm-helpers';
 import { ArtifactCard } from '../components/ArtifactCard';
@@ -1030,6 +1031,7 @@ function Composer({ composerRef, loaded, streaming, onSubmit, onKey, session, on
                 handleSend();
             }
         }}/>
+          <SwarmBar session={session} streaming={streaming}/>
           <div className="st-composer__bar">
             <ComposerControls draft={draft} onDraft={setDraft} session={session} onPreview={onPreview} streaming={streaming} onSlash={() => { setSlashDismissed(false); setSlashOpen(true); requestAnimationFrame(() => textareaRef.current?.focus()); }} onError={setFileError} onAttach={(name, text) => { setAttachedFiles(prev => [...prev, { id: crypto.randomUUID(), name, kind: 'text', content: text }]); requestAnimationFrame(() => textareaRef.current?.focus()); }} onAttachFile={(file) => { setAttachedFiles(prev => [...prev, { id: crypto.randomUUID(), ...file }]); requestAnimationFrame(() => textareaRef.current?.focus()); }}/>
             {streaming ? <>

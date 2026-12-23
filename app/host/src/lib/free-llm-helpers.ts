@@ -24,3 +24,18 @@ export function canSendToFreeLlm(message: string, { direct, hasQuotes = false, h
   const text = message.trim();
   return direct && !!text && !text.startsWith('/') && !hasQuotes && !hasImages && !/^Attached [^\r\n]+$/m.test(text);
 }
+
+type Local = { id: string; model: string; label: string; status: string };
+export const sameModel = (a: RemoteModelSelection, b?: RemoteModelSelection | null) =>
+  a.connectionId === b?.connectionId && a.modelId === b.modelId;
+
+export function swarmChoices(providers: ModelProviders | null, remote: RemoteModelSelection | null | undefined, local?: Local) {
+  const saved = availableFreeLlmHelpers(providers);
+  const cloud = saved.filter(h => h.route === 'cloud');
+  const kilo = cloud.some(h => sameModel(h, remote));
+  const ready = local?.status === 'ready' && isSwarmOrchestrator(local.model);
+  const choices = saved.filter(h => !sameModel(h, remote)).map(h => ({ ...h, role: h.route === 'lan' ? 'Эксперт LAN' :
+    ['Критик','Аналитик','Проверяющий','Архитектор'][catalog.models.findIndex(m => m.id === h.modelId)] }));
+  const machine = ready && local ? [{connectionId:'@local', modelId:local.model, name:local.label, role:'Локальный эксперт', route:'local'}] : [];
+  return { cloud, helpers: kilo ? [...machine, ...choices] : !remote && ready ? choices : [] };
+}

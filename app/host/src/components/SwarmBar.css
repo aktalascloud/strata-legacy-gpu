@@ -1,0 +1,10 @@
+.swarm-bar {display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:4px 10px 8px;min-width:0}
+.swarm-bar select {min-width:0;flex:1;max-width:340px;overflow:hidden;text-overflow:ellipsis;background:transparent;color:inherit;border:1px solid #84969355;padding:6px 10px;border-radius:10px;font:inherit;font-size:12px}
+.swarm-bar option,.swarm-bar optgroup {color:CanvasText;background:Canvas}
+.swarm-log {flex:1 0 100%;font-size:12px;max-height:155px;overflow:auto}
+.swarm-log summary {cursor:pointer;padding:4px 0}
+.swarm-status {display:grid;grid-template-columns:minmax(80px,1fr) 2fr auto;gap:8px;padding:4px 0;overflow-wrap:anywhere}
+.swarm-row {display:flex;gap:12px;align-items:center;cursor:pointer;padding:10px;border-radius:10px}
+.swarm-row:has(:checked) {background:#21ab881c}
+.swarm-row input {accent-color:#129a76;width:17px;height:17px;flex:none}
+.swarm-row small {display:block;opacity:.78;overflow-wrap:anywhere;margin-top:3px}

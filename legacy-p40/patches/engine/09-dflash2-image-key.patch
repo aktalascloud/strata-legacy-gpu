@@ -1,0 +1,366 @@
+diff --git a/engine/include/strata/core/conversation_cache.hpp b/engine/include/strata/core/conversation_cache.hpp
+index f4829701a4e337ff9fe040dfa2675c5058f23cd4..6d44c8aebf8b69fadc695299e3d0f10c18ab2f5f 100644
+--- a/engine/include/strata/core/conversation_cache.hpp
++++ b/engine/include/strata/core/conversation_cache.hpp
+@@ -4,6 +4,7 @@
+ 
+ #include "strata/core/ckpt_cow.hpp"
+ #include "strata/core/conversation_buffer.hpp"
++#include "strata/core/conversation_image_key.hpp"
+ 
+ #include <algorithm>
+ #include <array>
+@@ -51,12 +52,6 @@ inline bool conv_cache_gdsf_env() noexcept {
+     return v != nullptr && v[0] == '1' && v[1] == '\0';
+ }
+ 
+-struct ConversationImageKey {
+-    int64_t start = 0;
+-    uint64_t hash = 0;
+-    bool operator==(const ConversationImageKey&) const = default;
+-};
+-
+ struct ConversationCheckpoint {
+     std::vector<int32_t> ids;
+     std::vector<ConversationImageKey> imgs;
+diff --git a/engine/include/strata/core/conversation_image_key.hpp b/engine/include/strata/core/conversation_image_key.hpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..d7c77f216787fcbd61a1b481550c934fb2a35bd0
+--- /dev/null
++++ b/engine/include/strata/core/conversation_image_key.hpp
+@@ -0,0 +1,36 @@
++// Image identity for cached conversation and draft prefixes.
++#pragma once
++
++#include <algorithm>
++#include <cstdint>
++#include <vector>
++
++namespace strata::core {
++
++struct ConversationImageKey {
++    int64_t start = 0;
++    uint64_t hash = 0;
++    bool operator==(const ConversationImageKey&) const = default;
++};
++
++// Request keys are ordered by token position. An image starting at the cut belongs to the suffix.
++inline auto conversation_image_cut(const std::vector<ConversationImageKey>& images, int64_t cut) {
++    return std::lower_bound(images.begin(), images.end(), cut,
++                            [](const ConversationImageKey& key, int64_t pos) { return key.start < pos; });
++}
++
++// Equal placeholder IDs can stand for different pixels. Limit a token match to the first changed image.
++inline int64_t conversation_image_lcp(const std::vector<ConversationImageKey>& a,
++                                      const std::vector<ConversationImageKey>& b, int64_t limit) {
++    auto i = a.begin();
++    auto j = b.begin();
++    while (i != a.end() && j != b.end() && i->start < limit && *i == *j) {
++        ++i;
++        ++j;
++    }
++    if (i != a.end()) limit = std::min(limit, i->start);
++    if (j != b.end()) limit = std::min(limit, j->start);
++    return limit;
++}
++
++} // namespace strata::core
+diff --git a/engine/include/strata/core/dflash2.hpp b/engine/include/strata/core/dflash2.hpp
+index e970ffc36e29fd23b562cc3cbe5176370d4ca499..529cd07e4d8aa2a359789067c177183cab9385c9 100644
+--- a/engine/include/strata/core/dflash2.hpp
++++ b/engine/include/strata/core/dflash2.hpp
+@@ -16,6 +16,7 @@
+ #pragma once
+ #include <cstdlib>
+ #include "strata/core/tap_pages.hpp"
++#include "strata/core/conversation_image_key.hpp"
+ 
+ #include "strata/core/session.hpp"
+ #include "strata/kernels/dflash2.hpp"
+@@ -112,12 +113,13 @@ public:
+     /// Serve: a request starts with prompt `ids` (n tokens) and the session continues at `resume`.  The drafter keeps the token history of the rows its ring
+     /// was filled for, and (RING LOG, below) the activation rows those K/V rows were made from.  The window the first draft will read is the n - 2047 ... n - 1
+     /// positions; the part of it below `resume` is not read again by the prompt, so it must already be in the ring:
+-    ///   - the live lineage's history agrees with ids[0, resume) (a conversation going on, a repeated or rewound prefix): the ring slots a later, longer turn
++    ///   - the live lineage's token and image history agrees through [0, resume) (a conversation going on, a repeated or rewound prefix): the ring slots a later, longer turn
+     ///     overwrote (the ring wraps every 2064 positions) are rebuilt from the log;
+     ///   - a parked lineage (kept in the stash when another conversation took over) agrees: it is swapped in and the window rebuilt from its log;
+     ///   - neither: the ring starts over and `*cold` is set (the drafts are poor for the first rounds, never wrong: the verify decides).
+     /// `*cold` is also set when some of the window's rows could not be rebuilt (never logged).
+-    bool begin_request(const int32_t* ids, int64_t n, int64_t resume, bool* cold);
++    bool begin_request(const int32_t* ids, int64_t n, int64_t resume, bool* cold,
++                       const std::vector<ConversationImageKey>& images = {});
+     /// RING LOG (STRATA_DF2_RING_LOG=0 turns it off, which restores the pre-log behaviour for A/Bs).  Every context update copies the activation rows the K/V of all
+     /// layers are computed from (the int8 codes and block scales after hidden_norm)
+     /// into a host log of the lineage; a rebuild runs the layers' K/V projections, norms, rope and ring writes over the logged rows, with the same kernels, so the
+@@ -141,7 +143,8 @@ public:
+     uint64_t ring_stash_bytes() const;   ///< host bytes of the parked lineages
+     uint64_t ring_scratch_bytes() const { return rb_bytes_; }   ///< VRAM of the rebuild scratch (0 until the first rebuild)
+     /// Serve: rows [pos0, pos0 + n) were committed with these tokens (a prompt chunk, a prompt window, a decode window's accepted rows).
+-    void note_rows(const int32_t* toks, int64_t n, int64_t pos0);
++    void note_rows(const int32_t* toks, int64_t n, int64_t pos0,
++                   const std::vector<ConversationImageKey>& images = {});
+     /// Dynamic draft-vocab shortlist: clear live context tokens (new request) or append unseen prompt/output tokens (up to 1,024).
+     void shortlist_reset_live();
+     void shortlist_observe_tokens(const int32_t* toks, int64_t n);
+@@ -411,6 +414,7 @@ private:
+     static constexpr int kLogChunk = 256;   ///< positions per log chunk (allocated on first use: a window logged near the end of a long prompt costs 8 chunks)
+     struct LogChunk { std::vector<int8_t> q; std::vector<float> d; std::vector<uint8_t> ok; };   ///< codes [kLogChunk][N_], scales [kLogChunk][N_ / 32], row logged
+     struct Lineage {
++        std::vector<ConversationImageKey> images;       ///< image starts in the committed token prefix
+         std::vector<int32_t> hist;                        ///< the token of every position the ring was filled for (serve)
+         std::vector<std::shared_ptr<LogChunk>> chunks;    ///< the activation rows by position / 256 (copy on write: a stashed copy shares them)
+         bool logged(int64_t pos) const;
+diff --git a/engine/src/core/conversation_cache_test.cpp b/engine/src/core/conversation_cache_test.cpp
+index 1860d9c044ae2db6b2778d8b1a4a0f39bbd4ce64..a70e8c9deb5b7fe3a0660f00a4f44ba9c9701c44 100644
+--- a/engine/src/core/conversation_cache_test.cpp
++++ b/engine/src/core/conversation_cache_test.cpp
+@@ -717,7 +717,28 @@ void gdsf_eviction_policy() {
+ }
+ }
+ 
++static void image_prefix_identity() {
++    const std::vector<ConversationImageKey> xy{{73, 11}, {860, 22}};
++    const std::vector<ConversationImageKey> yx{{73, 22}, {860, 11}};
++    check(conversation_image_lcp({}, {}, 1661) == 1661, "text prefixes keep the token match");
++    check(conversation_image_lcp(xy, xy, 1661) == 1661, "same images");
++    check(conversation_image_lcp(xy, yx, 1661) == 73, "reordered images");
++    check(conversation_image_lcp(xy, {}, 1661) == 73, "missing first image");
++    check(conversation_image_lcp({}, xy, 1661) == 73, "new first image");
++    check(conversation_image_lcp(xy, yx, 70) == 70, "earlier token mismatch wins");
++    check(conversation_image_lcp(xy, {{73, 11}, {860, 33}}, 1661) == 860, "changed second image");
++    check(conversation_image_lcp(xy, {{73, 11}, {859, 22}}, 1661) == 859, "image moved earlier");
++    check(conversation_image_lcp(xy, {{73, 11}}, 860) == 860, "suffix image excluded");
++    check(conversation_image_lcp(xy, {{73, 11}}, 861) == 860, "prefix image required");
++    auto branch = xy;
++    branch.erase(conversation_image_cut(branch, 860), branch.end());
++    branch.insert(branch.end(), conversation_image_cut(yx, 860), conversation_image_cut(yx, 1661));
++    check(branch.size() == 2 && branch[0] == xy[0] && branch[1] == yx[1], "rewind then append new image");
++    check(conversation_image_lcp(xy, branch, 1661) == 860, "parked branch retained its own image");
++}
++
+ int main() {
++    image_prefix_identity();
+     publication_allocation_failures();
+     pool_reclaim_allocation_failure();
+     {
+diff --git a/engine/src/core/dflash2.cpp b/engine/src/core/dflash2.cpp
+index 66a3aa271a2a23d10d080240a79964041544e0e1..a7c4bee6dc77a8ce6c29f186caae8390e8411f55 100644
+--- a/engine/src/core/dflash2.cpp
++++ b/engine/src/core/dflash2.cpp
+@@ -1814,7 +1814,7 @@ bool Dflash2Drafter::Lineage::logged(int64_t pos) const {
+ }
+ 
+ uint64_t Dflash2Drafter::Lineage::bytes() const {
+-    uint64_t b = (uint64_t) hist.capacity() * 4;
++    uint64_t b = hist.capacity() * sizeof(int32_t) + images.capacity() * sizeof(ConversationImageKey);
+     for (const auto& c : chunks)
+         if (c) b += c->q.size() + c->d.size() * 4 + c->ok.size();
+     return b;
+@@ -1836,6 +1836,7 @@ Dflash2Drafter::LogChunk& Dflash2Drafter::Lineage::writable(size_t chunk, int wi
+ 
+ void Dflash2Drafter::Lineage::truncate(int64_t keep, int width) {
+     keep = std::max<int64_t>(0, keep);
++    images.erase(conversation_image_cut(images, keep), images.end());
+     const size_t c0 = (size_t) (keep / kLogChunk);
+     for (size_t c = c0 + 1; c < chunks.size(); ++c) chunks[c].reset();
+     if (chunks.size() > c0 + 1) chunks.resize(c0 + 1);
+@@ -1943,8 +1944,7 @@ void Dflash2Drafter::copy_log_state_from(const Dflash2Drafter& src) {
+     if (this != &src && log_on_ && !cur_.chunks.empty()) {
+         stash_push(std::move(cur_));
+     }
+-    cur_.hist = src.cur_.hist;
+-    cur_.chunks = src.cur_.chunks;
++    cur_ = src.cur_;
+     std::memcpy(slot_pos_, src.slot_pos_, sizeof(slot_pos_));
+     epoch_ = src.epoch_;
+     ring_hi_ = src.ring_hi_;
+@@ -2139,7 +2139,8 @@ bool Dflash2Drafter::rebuild(int64_t lo, int64_t hi, int64_t* rebuilt, int64_t*
+     return true;
+ }
+ 
+-bool Dflash2Drafter::begin_request(const int32_t* ids, int64_t n, int64_t resume, bool* cold) {
++bool Dflash2Drafter::begin_request(const int32_t* ids, int64_t n, int64_t resume, bool* cold,
++                                    const std::vector<ConversationImageKey>& images) {
+     resume = std::max<int64_t>(0, std::min(resume, n));
+     if (cold) *cold = false;
+     ++ring_stats.requests;
+@@ -2152,27 +2153,29 @@ bool Dflash2Drafter::begin_request(const int32_t* ids, int64_t n, int64_t resume
+ #endif
+     (void) context_wait(err);
+     const Clock::time_point t0 = Clock::now();
+-    auto lcp_of = [&](const std::vector<int32_t>& h) {
++    auto lcp_of = [&](const Lineage& lineage) {
++        const auto& h = lineage.hist;
+         int64_t l = 0;
+         const int64_t lim = std::min<int64_t>((int64_t) h.size(), resume);
+         while (l < lim && h[(size_t) l] == ids[l]) ++l;
+-        return l;
++        return conversation_image_lcp(lineage.images, images, l);
+     };
+     if (!log_on_) {   // the pre-log rule: a history that does not cover the resumed prefix starts the ring over
+-        const int64_t lcp = lcp_of(cur_.hist);
++        const int64_t lcp = lcp_of(cur_);
+         const bool stale = ring_hi_ > lcp && lcp < resume;
+         if (stale) { ++epoch_; ring_hi_ = 0; }
+         if (cold) *cold = stale;
+         cur_.hist.assign(ids, ids + resume);
++        cur_.images.assign(images.begin(), conversation_image_cut(images, resume));
+         shortlist_reset_live();
+         shortlist_observe_tokens(ids, n);
+         return true;
+     }
+-    bool covered = lcp_of(cur_.hist) >= resume;
++    bool covered = lcp_of(cur_) >= resume;
+     bool swapped = false;
+     if (!covered) {   // a parked lineage may be the one this request resumes
+         for (size_t i = stash_.size(); i-- > 0;) {
+-            if (lcp_of(stash_[i].hist) < resume) continue;
++            if (lcp_of(stash_[i]) < resume) continue;
+             Lineage got = std::move(stash_[i]);
+             stash_.erase(stash_.begin() + (std::ptrdiff_t) i);
+             stash_push(std::move(cur_));
+@@ -2190,13 +2193,13 @@ bool Dflash2Drafter::begin_request(const int32_t* ids, int64_t n, int64_t resume
+         ++ring_stats.cold_starts;
+     } else if ((int64_t) cur_.hist.size() >= resume + 128) {
+         // the rows past `resume` are about to be rewritten (a rewound or branching request): keep the old branch as it is, sharing the log's chunks
+-        Lineage copy;
+-        copy.hist = cur_.hist;
+-        copy.chunks = cur_.chunks;
+-        stash_push(std::move(copy));
++        stash_push(Lineage(cur_));
+     }
+     if ((int64_t) cur_.hist.size() > resume) { cur_.hist.resize((size_t) resume); cur_.truncate(resume, N_); }
+-    if (!covered) cur_.hist.assign(ids, ids + resume);
++    if (!covered) {
++        cur_.hist.assign(ids, ids + resume);
++        cur_.images.assign(images.begin(), conversation_image_cut(images, resume));
++    }
+     // the window the first draft reads, below `resume` (the prompt's own taps cover [resume, n)): every slot that does not hold its row is rebuilt from the log
+     int64_t rebuilt = 0, missing = 0;
+     const int64_t lo = std::max<int64_t>(0, n - (window_ - 1)), hi = resume;
+@@ -2229,11 +2232,16 @@ bool Dflash2Drafter::begin_request(const int32_t* ids, int64_t n, int64_t resume
+     return true;
+ }
+ 
+-void Dflash2Drafter::note_rows(const int32_t* toks, int64_t n, int64_t pos0) {
++void Dflash2Drafter::note_rows(const int32_t* toks, int64_t n, int64_t pos0,
++                                const std::vector<ConversationImageKey>& images) {
+     if (pos0 < 0) return;
+-    if ((int64_t) cur_.hist.size() > pos0) { cur_.hist.resize((size_t) pos0); if (log_on_) cur_.truncate(pos0, N_); }
++    if ((int64_t) cur_.hist.size() > pos0) { cur_.hist.resize((size_t) pos0); cur_.truncate(pos0, N_); }
+     if ((int64_t) cur_.hist.size() < pos0) return;   // a gap: the history stops being a prefix, so it stays where it is (the next begin_request starts over)
+     cur_.hist.insert(cur_.hist.end(), toks, toks + n);
++    if (!images.empty()) {
++        cur_.images.insert(cur_.images.end(), conversation_image_cut(images, pos0),
++                           conversation_image_cut(images, pos0 + n));
++    }
+     shortlist_observe_tokens(toks, n);
+ }
+ 
+diff --git a/engine/src/core/dflash2_ring_test.cpp b/engine/src/core/dflash2_ring_test.cpp
+index 08a982ab5b55d6e149e8f13253f16af8353d3e32..d183e057e10beeb050f7f93f1d6efbe61b912d5a 100644
+--- a/engine/src/core/dflash2_ring_test.cpp
++++ b/engine/src/core/dflash2_ring_test.cpp
+@@ -51,7 +51,8 @@ float tap_value(uint32_t lineage, int64_t pos, int i) {
+ // feeds the rows [from, to) of `lineage` (tokens: token_of(lineage, pos)) as context updates, 256 rows a call, and notes the tokens
+ int32_t token_of(uint32_t lineage, int64_t pos) { return (int32_t) (1000 + ((uint32_t) pos * 7919u + lineage * 104729u) % 50000u); }
+ 
+-bool feed(Dflash2Drafter& d, float* dev, uint32_t lineage, int64_t from, int64_t to, std::string& err) {
++bool feed(Dflash2Drafter& d, float* dev, uint32_t lineage, int64_t from, int64_t to, std::string& err,
++          const std::vector<strata::core::ConversationImageKey>& images = {}) {
+     const int tap_w = d.n_taps() * d.n_embd();
+     std::vector<float> h((size_t) 256 * (size_t) tap_w);
+     for (int64_t p0 = from; p0 < to; p0 += 256) {
+@@ -61,8 +62,8 @@ bool feed(Dflash2Drafter& d, float* dev, uint32_t lineage, int64_t from, int64_t
+         if (cudaMemcpy(dev, h.data(), (size_t) n * (size_t) tap_w * 4, cudaMemcpyHostToDevice) != cudaSuccess) { err = "upload"; return false; }
+         if (!d.context(dev, n, p0, err)) return false;
+         std::vector<int32_t> tk((size_t) n);
+-        for (int64_t r = 0; r < n; ++r) tk[(size_t) r] = token_of(lineage, p0 + r);
+-        d.note_rows(tk.data(), n, p0);
++        for (int64_t r = 0; r < n; ++r) tk[(size_t) r] = token_of(images.empty() ? lineage : 1, p0 + r);
++        d.note_rows(tk.data(), n, p0, images);
+     }
+     return true;
+ }
+@@ -146,6 +147,20 @@ int main(int argc, char** argv) {
+         // the ring must go on working: feed the prompt's remaining rows and a decode row, no stray tags
+         if (!feed(d, dev, 1, P, N, err)) return 2;
+     }
++    {   // Identical placeholder tokens, different image order. Keep the token and tap inputs fixed to isolate history selection.
++        Dflash2Drafter d;
++        if (!fresh(d)) return 2;
++        const std::vector<strata::core::ConversationImageKey> xy{{73, 11}, {860, 22}}, yx{{73, 22}, {860, 11}};
++        const auto ids = ids_of(1, 1665);
++        if (!feed(d, dev, 1, 0, 1661, err, xy)) return 2;
++        bool cold = false;
++        d.begin_request(ids.data(), 1665, 1661, &cold, yx);
++        check(cold && !d.last_swapped, "a live image mismatch cannot reuse the old rows");
++        if (!log_off_run) {
++            d.begin_request(ids.data(), 1665, 1661, &cold, xy);
++            check(!cold && d.last_swapped && d.last_rebuilt == 1661, "the matching image lineage is restored");
++        }
++    }
+     if (log_off_run) {
+         std::printf(g_fail == 0 ? "dflash2_ring_test: ok\n" : "dflash2_ring_test: FAILED\n");
+         return g_fail == 0 ? 0 : 1;
+@@ -197,6 +212,28 @@ int main(int argc, char** argv) {
+         check(bad == 0, "the old branch's rows are bitwise the original update's, not the new branch's");
+         check(!cold, "not cold");
+     }
++    {   // Park two histories with the same IDs but distinct images and tap rows. Skip the newer wrong one.
++        Dflash2Drafter d;
++        if (!fresh(d)) return 2;
++        const std::vector<strata::core::ConversationImageKey> xy{{73, 11}, {860, 22}}, yx{{73, 22}, {860, 11}};
++        const auto ids = ids_of(1, 1665);
++        bool cold = false;
++        if (!feed(d, dev, 1, 0, 1661, err, xy)) return 2;
++        std::vector<float> original;
++        std::vector<int64_t> tags;
++        if (!d.debug_ring(original, tags, err)) return 2;
++        d.begin_request(ids.data(), 1665, 0, &cold, yx);
++        if (!feed(d, dev, 2, 0, 1661, err, yx)) return 2;
++        d.begin_request(ids.data(), 1665, 0, &cold);
++        if (!feed(d, dev, 3, 0, 256, err)) return 2;
++        d.begin_request(ids.data(), 1665, 1661, &cold, xy);
++        int wrong = 0;
++        check(!cold && d.last_swapped && d.last_rebuilt == 1661, "skip the newer image history with equal IDs");
++        check(count_bad(d, original, 0, 1661, &wrong) == 0, "all restored image K/V rows match the original bits");
++        d.reset();
++        d.begin_request(ids.data(), 1665, 1661, &cold, xy);
++        check(cold && !d.last_swapped, "reset discards image history");
++    }
+     {   // ---- 5 evicted
+         std::printf("5 evicted (stash budget 0)\n");
+         set_env_var("STRATA_DF2_LOG_MIB", "0");
+diff --git a/engine/src/program/generate.cpp b/engine/src/program/generate.cpp
+index 5eb0fd6dabb11709d228a84f0ab4a257eb5c4c07..29d97aa5d10f9fbfc00a22c8a9e87e81b567ae5d 100644
+--- a/engine/src/program/generate.cpp
++++ b/engine/src/program/generate.cpp
+@@ -19556,7 +19556,7 @@ int main(int argc, char** argv) {
+             if (use_df2) {
+                 std::vector<int32_t> tk((size_t) T);
+                 for (int64_t t = 0; t < T; ++t) tk[(size_t) t] = (int32_t) cur[(size_t) (p0 + t)];
+-                df2.note_rows(tk.data(), T, p0);
++                df2.note_rows(tk.data(), T, p0, req_imgs);
+             }
+ #endif
+             if (use_mtp && ::strata::program::RuntimeConfig::value("STRATA_SNAPSHOT_VERIFY") != nullptr)
+@@ -29177,7 +29177,7 @@ int main(int argc, char** argv) {
+             if (use_df2) {   // the drafter's ring goes on from the live conversation, or starts over (a parked or edited one)
+                 std::vector<int32_t> idv(ids.begin(), ids.end());
+                 bool cold = false;
+-                df2.begin_request(idv.data(), (int64_t) idv.size(), reread_to > 0 ? 0 : resume, &cold);
++                df2.begin_request(idv.data(), (int64_t) idv.size(), reread_to > 0 ? 0 : resume, &cold, req_imgs);
+                 if (df2.last_rebuilt > 0)
+                     std::fprintf(stderr, "strata serve: DFlash2: %s%lld context rows of the window rebuilt from the drafter's log in %.1f ms%s\n",
+                                  df2.last_swapped ? "a parked conversation came back: " : "", (long long) df2.last_rebuilt, df2.last_ms,
+@@ -29548,7 +29548,7 @@ int main(int argc, char** argv) {
+                     if (use_df2) {
+                         const float* tp = df2_win_taps((int) T, e);
+                         if (tp == nullptr || !df2.context(tp, T, q, e)) return false;
+-                        df2.note_rows(win.data(), T, q);
++                        df2.note_rows(win.data(), T, q, req_imgs);
+                     }
+ #endif
+                     q += T;

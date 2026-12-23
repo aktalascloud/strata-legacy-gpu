@@ -1,5 +1,5 @@
 diff --git a/app/host/server/agent/agent-bridge.mjs b/app/host/server/agent/agent-bridge.mjs
-index 0827dfa761956792fbc51f586167a66e5a7110e0..21a6b8e07dcf163e6a1b3962e93fab9bba1fc5c1 100644
+index f87b4a692914e20f0b1d9f6b79bf75fe3e86537e..4ee53fd72fdcd042262de7b323255b076c50f784 100644
 --- a/app/host/server/agent/agent-bridge.mjs
 +++ b/app/host/server/agent/agent-bridge.mjs
 @@ -158,7 +158,7 @@ const deferred = () => { let resolve; const promise = new Promise(r => { resolve
@@ -40,7 +40,7 @@ index 0827dfa761956792fbc51f586167a66e5a7110e0..21a6b8e07dcf163e6a1b3962e93fab9b
    /** TOOLCALL-B: replies whose tool call could not run, as the forwarding endpoint read them, until a turn takes one (tool-fix.mjs). */
    const toolMarkers = new MarkerStore();
    const forwardAlways = env.STRATA_AGENT_FORWARD !== '0';
-@@ -693,7 +699,9 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir =
+@@ -695,7 +701,9 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir =
          emit({ type: 'error', message: text, key: FIT_TEXT.tooLarge, values, code: 'CONTEXT_MESSAGE_TOO_LARGE', tokens: fit.tokens, window: fit.window });
          return { error: text };
        }
@@ -51,7 +51,7 @@ index 0827dfa761956792fbc51f586167a66e5a7110e0..21a6b8e07dcf163e6a1b3962e93fab9b
          reporter.set({ phase: 'compacting', code: 'compacting', text: FIT_TEXT.summarizing, key: FIT_TEXT.summarizing, values: [] });
          const done = await beforeAbort(() => compactChat(runtime, sessionId, setupSignal), setupSignal);
          reporter.clear();
-@@ -708,7 +716,7 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir =
+@@ -710,7 +718,7 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir =
      guard = goal ? new GoalGuard() : new TurnGuard({ plan: !!planTask });
      projector.onStatus = update => { if (!turn?.parentOpen && turn?.children.size && [...turn.children.values()].some(h => !h.done) && update.phase === 'waiting') return; reporter.set(update); };
      const turn = {
@@ -60,7 +60,7 @@ index 0827dfa761956792fbc51f586167a66e5a7110e0..21a6b8e07dcf163e6a1b3962e93fab9b
        ended: deferred(), follow: null, snapshot: deferred(), finished: false, prompted: false, stopBeforePrompt: false,
        abortFromRuntime: reason => finishTurn(reason), finish: failure => finishTurn(failure),
        // Helper agents (subagents) the Harness started for this chat, and the state of the run around them.
-@@ -874,7 +882,7 @@ ${note.text}`, key: note.key, values: note.values, noteReason: 'cut' });
+@@ -876,7 +884,7 @@ ${note.text}`, key: note.key, values: note.values, noteReason: 'cut' });
        notifyIdle();
        // The Harness recovers from actual context refusal, and the next prompt
        // checks fit before it is sent. Avoid a second, unsolicited summary here.
@@ -69,7 +69,7 @@ index 0827dfa761956792fbc51f586167a66e5a7110e0..21a6b8e07dcf163e6a1b3962e93fab9b
      }
  
      emit({ type: 'start', model: route.name, contextMax: route.contextWindow, demo: false, remoteModel: route.kind === 'api', agent: true, mode: appliedMode, sessionId, requestId, skills: [], ...(planTask ? { planning: true } : {}) });
-@@ -1991,7 +1999,7 @@ ${note.text}
+@@ -1993,7 +2001,7 @@ ${note.text}
      // Where the Harness starts summarising by itself on this window (profile.mjs: the reply keeps its room, then the headroom;
      // STRATA_COMPACTION_THRESHOLD_RATIO moves the pressure fraction the same way the generated profile tells the Harness to).
      const reply = localOutputBudget(window);
@@ -135,7 +135,7 @@ index 0000000000000000000000000000000000000000..85d31c6a644c9b163e3a08b85b8ffabf
 +  return { start, end: nodes[last] };
 +}
 diff --git a/app/host/server/agent/llm-shape.mjs b/app/host/server/agent/llm-shape.mjs
-index f61a1ad8d8f60f36ea91e6a6aeaf7b0f19c479b4..f45627bebe46e3e885294ace51e8e532cbf1f1bc 100644
+index 3a24a09a2434ac0d4e1a1e2f82a68f9147280b1b..5ca610f6350cb11852b6ca5ec7f53593823cf1b7 100644
 --- a/app/host/server/agent/llm-shape.mjs
 +++ b/app/host/server/agent/llm-shape.mjs
 @@ -14,6 +14,7 @@
@@ -146,7 +146,7 @@ index f61a1ad8d8f60f36ea91e6a6aeaf7b0f19c479b4..f45627bebe46e3e885294ace51e8e532
  
  /** The thinking budgets the composer offers (0 = no limit is not a budget). */
  export const BUDGETS = Object.freeze([2048, 8192, 32768]);
-@@ -278,25 +279,40 @@ export function createLlmProxy({ targetOf, samplingNow, onMarker = null }) {
+@@ -279,25 +280,40 @@ export function createLlmProxy({ targetOf, samplingNow, onMarker = null }) {
    return function handle(req, res, key, rest) {
      const remote = req.socket?.remoteAddress ?? '';
      if (!/^(::1|127\.|::ffff:127\.)/.test(remote)) { res.writeHead(403, { 'content-type': 'application/json' }); res.end(JSON.stringify({ error: 'This endpoint is for the assistant on this computer only.' })); return; }
@@ -362,7 +362,7 @@ index 9704e147fa20d51bd46e17fb241a780b70108d50..e7595a422dd3f6c079fe56457fa9f315
      },
      {
 diff --git a/app/host/server/agent/profile.mjs b/app/host/server/agent/profile.mjs
-index 9bc1864898e855d74c0cda04d19414d3f52cd9c2..660fd1c3b57ec7d49490a1a8f6f43fa3b3bdf461 100644
+index e59617a303bb368095a548e9695d8d596d247ceb..0298654e6c7b0e2f1e7815b1d24c0941deaa826d 100644
 --- a/app/host/server/agent/profile.mjs
 +++ b/app/host/server/agent/profile.mjs
 @@ -20,11 +20,13 @@
@@ -388,7 +388,7 @@ index 9bc1864898e855d74c0cda04d19414d3f52cd9c2..660fd1c3b57ec7d49490a1a8f6f43fa3
  export const MODELS_PLUGIN = fileURLToPath(new URL('./plugins/strata-models.mjs', import.meta.url));
  const QUESTIONS_PLUGIN = fileURLToPath(new URL('./plugins/strata-questions.mjs', import.meta.url));
  export const SEARCH_PLUGIN = fileURLToPath(new URL('./plugins/strata-search.mjs', import.meta.url));
-@@ -253,12 +256,13 @@ export const OPENROUTER_EFFORTS = Object.freeze({ off: 'none', low: 'low', mediu
+@@ -257,12 +260,13 @@ export const OPENROUTER_EFFORTS = Object.freeze({ off: 'none', low: 'low', mediu
  export const DEEPSEEK_EFFORTS = Object.freeze({ off: 'none', low: 'low', medium: 'high', high: 'high', max: 'max' });
  const EFFORT_API_LEVELS = Object.freeze({ ...LOCAL_EFFORTS, off: 'none' });
  export const REASONING_FORMATS = Object.freeze(['auto', 'default', 'strata', 'deepseek', 'effort']);
@@ -403,16 +403,16 @@ index 9bc1864898e855d74c0cda04d19414d3f52cd9c2..660fd1c3b57ec7d49490a1a8f6f43fa3
    if (conn.provider === 'deepseek') return 'deepseek';
    return 'effort';
  }
-@@ -269,7 +273,7 @@ export function connectionReasoningEfforts(conn, model) {
+@@ -273,7 +277,7 @@ export function connectionReasoningEfforts(conn, model) {
    if (/^hy4-flash/i.test(String(model?.id ?? '')) && (format === 'strata' || format === 'effort')) return HY4_LOCAL_EFFORTS;
    switch (format) {
-     case 'strata': return LOCAL_EFFORTS;
+     case 'strata': return isQwen4ModelId(model.id) ? QWEN4_LOCAL_EFFORTS : LOCAL_EFFORTS;
 -    case 'openrouter': return OPENROUTER_EFFORTS;
 +    case 'openrouter': return conn.provider === 'freellm' ? FREELLM_EFFORTS : OPENROUTER_EFFORTS;
      case 'deepseek': return DEEPSEEK_EFFORTS;
      case 'effort': return EFFORT_API_LEVELS;
      default: return null;
-@@ -336,9 +340,11 @@ function hasEnabledSkills(skillsDir) {
+@@ -340,9 +344,11 @@ function hasEnabledSkills(skillsDir) {
    }
  }
  
@@ -425,7 +425,7 @@ index 9bc1864898e855d74c0cda04d19414d3f52cd9c2..660fd1c3b57ec7d49490a1a8f6f43fa3
    const routes = [];
    const mcpEnv = {};
    // Helper agents: at least as many as the engine has request slots (a local model); API models take the Harness's own limit.
-@@ -348,11 +354,12 @@ export function buildProfile({ local = [], connections = [], gate = true, tools
+@@ -352,11 +358,12 @@ export function buildProfile({ local = [], connections = [], gate = true, tools
    /** Where pressure compaction starts for each route and model, in tokens (read by plugins/strata-compaction.mjs, which leaves a range alone when a summary could not bring the conversation under it). */
    const compactionLimits = {};
    const addCompaction = (provider, model, window, out) => {
@@ -440,7 +440,7 @@ index 9bc1864898e855d74c0cda04d19414d3f52cd9c2..660fd1c3b57ec7d49490a1a8f6f43fa3
    function addShaped(route, def, realBase) {
      if (!proxyBase) return null;
      const keys = {};
-@@ -412,13 +419,22 @@ export function buildProfile({ local = [], connections = [], gate = true, tools
+@@ -418,13 +425,22 @@ export function buildProfile({ local = [], connections = [], gate = true, tools
      // A model server on this network that wants no key (llama.cpp, LM Studio, another Strata) still needs some value: the OpenAI-style client
      // refuses to send anything without one, and the person saw "the model rejected the credentials".
      const keyless = !conn.apiKey && protocol === 'openai-completions';
@@ -464,7 +464,7 @@ index 9bc1864898e855d74c0cda04d19414d3f52cd9c2..660fd1c3b57ec7d49490a1a8f6f43fa3
      // A model server on this computer or network has a window of its own size like a local model: the reply keeps half of it, so the Harness can compact the conversation
      // before the window is full (with nearly all of it reserved for the reply a long task ended with "the prompt leaves no room to answer").
      const reply = m => (ownServer && Number.isFinite(m.contextMax) && m.contextMax > 0 && !m.maxOutput ? localOutputBudget(m.contextMax) : outputBudget(m.contextMax ?? ASSUMED_API_CONTEXT, m.maxOutput));
-@@ -517,7 +533,8 @@ export function buildProfile({ local = [], connections = [], gate = true, tools
+@@ -523,7 +539,8 @@ export function buildProfile({ local = [], connections = [], gate = true, tools
      : [{ id: 'web', config: { searchProvider: keyed ?? DDG_PROVIDER_ID, fetchProvider: 'http' } }, { id: 'web-search-deepseek', disabled: true },
        { insert: [{ id: 'strata-web-search', name: SEARCH_PLUGIN, config: { provider: keyed ?? 'duckduckgo', keyEnv: 'STRATA_SEARCH_KEY', ...(searchMock ? { mock: searchMock } : {}) } }] }];
    /** The models a helper agent may be started on: the table the model-choice plugin and the Harness's allow-list are written from. */
@@ -474,7 +474,7 @@ index 9bc1864898e855d74c0cda04d19414d3f52cd9c2..660fd1c3b57ec7d49490a1a8f6f43fa3
    const entries = [
      ...(defaultRoute ? [{ id: 'agent-default-model', name: '@deepseek-ai/dsh-agent-default-model', config: { provider: defaultRoute.route, model: defaultRoute.modelId } }] : []),
      { id: 'llm-pi-ai', name: '@deepseek-ai/dsh-llm-pi-ai', config: { providers } },
-@@ -536,11 +553,11 @@ export function buildProfile({ local = [], connections = [], gate = true, tools
+@@ -542,11 +559,11 @@ export function buildProfile({ local = [], connections = [], gate = true, tools
      ...(!tools.off.has('questions') ? [{ insert: [{ id: 'strata-questions', name: QUESTIONS_PLUGIN, config: {} }] }] : []),
      // Helper agents on a model the person names: every model the app can reach is allowed, and the plugin makes the choice forgiving (plugins/strata-models.mjs).
      ...(subagentRoutes.length ? [{ id: 'subagent-model-selection-settings', config: { enabled: true, allowedModels: subagentRoutes.map(r => ({ provider: r.provider, model: r.model })) } }] : []),
@@ -488,7 +488,7 @@ index 9bc1864898e855d74c0cda04d19414d3f52cd9c2..660fd1c3b57ec7d49490a1a8f6f43fa3
      // Strata names its chats itself; the Harness's own title request would be an extra model call on
      // every first prompt (and, for an API route, an unrequested one).
      { id: 'session-title-llm', disabled: true },
-@@ -559,7 +576,7 @@ export function buildProfile({ local = [], connections = [], gate = true, tools
+@@ -565,7 +582,7 @@ export function buildProfile({ local = [], connections = [], gate = true, tools
    // The approval gate's own settings are in it too (the blocked folders, the search service it names, whether web needs no question): the gate reads them once, when the
    // Harness starts, so a change in Settings -> Tools reaches the next message only if it restarts the Harness (SAFETY: a blocked folder was not enforced until the host restarted).
    const gateEntry = entries.find(e => e.insert?.some(x => x.id === 'strata-gate')) ?? null;
@@ -557,10 +557,10 @@ index ed2697222411420e7e80b2826caa63565e400577..bfa9d792828de661a4cbabe53371c420
      procs = out.split(/\r?\n/).map(l => /^(\d+)\t(.*)$/.exec(l)).filter(Boolean).map(m => ({ pid: Number(m[1]), command: m[2] }));
      if (!procs.length) {   // no PowerShell answer: at least the pids
 diff --git a/app/host/server/cognitive-memory.mjs b/app/host/server/cognitive-memory.mjs
-index 30ac929c216597bf5090a295699bf4af1495d6aa..03ded1411560c40765ef6077bb4dc89658c9e433 100644
+index 5802f260ade38dd7f4033379eb9b07c8dc65764e..3856d2f53bc54416a7d0ad92c36ccf7ee6285cb0 100644
 --- a/app/host/server/cognitive-memory.mjs
 +++ b/app/host/server/cognitive-memory.mjs
-@@ -483,10 +483,12 @@ export function createCognitiveMemoryStore({ dataDir }) {
+@@ -520,10 +520,12 @@ export function createCognitiveMemoryStore({ dataDir }) {
    function consolidateTurn({ userMessage = '', assistantAnswer = '', tools = [], workspacePath = '' } = {}) {
      const saved = [];
      const msg = String(userMessage ?? '').trim();
@@ -574,7 +574,7 @@ index 30ac929c216597bf5090a295699bf4af1495d6aa..03ded1411560c40765ef6077bb4dc896
        ];
        for (const re of conventionPatterns) {
          const m = re.exec(msg);
-@@ -520,7 +522,8 @@ export function createCognitiveMemoryStore({ dataDir }) {
+@@ -557,7 +559,8 @@ export function createCognitiveMemoryStore({ dataDir }) {
        )];
        const ranShellOk = tools.some(t => (t?.name === 'pwsh' || t?.name === 'bash') && t?.state === 'done');
        const answerSummary = String(assistantAnswer ?? '').trim();
@@ -845,16 +845,17 @@ index cc293416c4880ba317b58a3f06d062f2e76a2fa6..65f96db56d0ccc7c2b8e6e35b7169462
        const { stdout } = await run('osascript', ['-e', MAC_SCRIPT(prompt)]);
 diff --git a/app/host/server/freellm-catalog.json b/app/host/server/freellm-catalog.json
 new file mode 100644
-index 0000000000000000000000000000000000000000..0222435a0b832c070ee82be8ec2035c57b27eb0b
+index 0000000000000000000000000000000000000000..926586d34c41e779ec826c3d1af0d508514d028c
 --- /dev/null
 +++ b/app/host/server/freellm-catalog.json
-@@ -0,0 +1,13 @@
+@@ -0,0 +1,14 @@
 +{
 +  "url": "https://ai-gateway.kilo.ai/api/v1",
 +  "models": [
 +    { "id": "recursive/flint-v1.1:free", "name": "Flint v1.1", "replaces": ["meta/muse-ember-1.1:free", "prime-intellect/intellect-4:free"] },
 +    { "id": "upstage/solar-mini-4-5-free", "name": "Solar Mini 4.5 · AA 23", "replaces": "reflection/beam-contributor" },
-+    { "id": "nvidia/nemotron-3.5-super-vl:free", "name": "Nemotron 3.5 Super VL · AA 13", "replaces": "nvidia/nemotron-3.5-lightning:free" }
++    { "id": "nvidia/nemotron-3.5-super-vl:free", "name": "Nemotron 3.5 Super VL · AA 13", "replaces": "nvidia/nemotron-3.5-lightning:free" },
++    { "id": "nvidia/nemotron-3-ultra-550b-a55b:free", "name": "Nemotron 3 Ultra 550B" }
 +  ],
 +  "orchestrators": [
 +    "swift-1.5-iq3-s",
@@ -950,7 +951,7 @@ index d53889e996df22f70d7af587551fef3b16454239..c92c9902d5afb6b935a4e6bb3944f47d
  
    const hw = {
 diff --git a/app/host/server/index.mjs b/app/host/server/index.mjs
-index 0a20c4caf44f5e48404124543e1d28a0a25c9b9b..9b2c6a6d61c4f9f4653470892bdc9e50f38dd3fd 100644
+index 401cf146fb2ea56dae85f66f5d7086cf63357a51..fead4fcd9ba2effb98e45768725bb5eac0a1f3e1 100644
 --- a/app/host/server/index.mjs
 +++ b/app/host/server/index.mjs
 @@ -18,12 +18,17 @@ import { migrateSetup } from './setup.mjs';
@@ -971,7 +972,7 @@ index 0a20c4caf44f5e48404124543e1d28a0a25c9b9b..9b2c6a6d61c4f9f4653470892bdc9e50
  import { createAgentTools } from './agent/tools-settings.mjs';
  import { withPlainStatus } from './agent/status.mjs';
  import { findBrowser, findPlaywrightMcp } from './agent/browser-probe.mjs';
-@@ -102,7 +107,7 @@ import { nativeGateway } from './native-gateway.mjs';
+@@ -104,7 +109,7 @@ import { nativeGateway } from './native-gateway.mjs';
  import { nativeModelEntries } from './native-models.mjs';
  import { proxyCompletion } from './inference.mjs';
  import { apiPath } from './api-paths.mjs';
@@ -980,7 +981,7 @@ index 0a20c4caf44f5e48404124543e1d28a0a25c9b9b..9b2c6a6d61c4f9f4653470892bdc9e50
  import { copyTree } from './copy-tree.mjs';
  import { validateChatImages } from './chat-images.mjs';
  import { createTimeSkip, measureFolder, timeskipRevisionMessage, imageTypeOf, forgetTrial } from './timeskip.mjs';
-@@ -123,6 +128,11 @@ const DIST = process.env.STRATA_DIST
+@@ -125,6 +130,11 @@ const DIST = process.env.STRATA_DIST
      : join(ROOT, 'dist');
  const PORT = Number(process.env.STRATA_PORT ?? 8791);
  const HOST = process.env.STRATA_BIND ?? '127.0.0.1';
@@ -992,7 +993,7 @@ index 0a20c4caf44f5e48404124543e1d28a0a25c9b9b..9b2c6a6d61c4f9f4653470892bdc9e50
  /* The folder chats work in when nothing else is chosen. It is never the app's own folder (the host is started inside its install
     directory, so `process.cwd()` was "host" in the sidebar and the agent could read and write the app): the person's own
     Documents\Strata\Workspace (the models folder is next to it, not in it), created on first use, unless STRATA_WORKSPACE names one. */
-@@ -160,7 +170,7 @@ const control = createControl({ control: CONTROL, log: line => console.log(line)
+@@ -162,7 +172,7 @@ const control = createControl({ control: CONTROL, log: line => console.log(line)
  // Files a run as administrator made in Strata's own folders (owner Administrators) are given back to the user at every start; best effort, never blocks.
  if (control && process.platform === 'win32' && !process.env.STRATA_NO_REPAIR_ACCESS) void control.repairAccess().catch(() => {});
  /* Which window shows the page (the app window or, when that cannot run, a browser tab) and what only the app window can do: app-ui.mjs. */
@@ -1001,7 +1002,7 @@ index 0a20c4caf44f5e48404124543e1d28a0a25c9b9b..9b2c6a6d61c4f9f4653470892bdc9e50
  /* The app's version has one source: the desktop shell passes it (STRATA_APP_VERSION, from app/desktop/src-tauri/Cargo.toml). Outside the app it is read from the same file in a checkout, else 'dev'. */
  function appVersion() { return appVersionFrom({ env: process.env, here: HERE }); }
  const appUpdater = appUi.updater;
-@@ -298,6 +308,7 @@ function executeCognitiveMemoryTool(name, args = {}, fallbackWorkspace = WORKSPA
+@@ -300,6 +310,7 @@ function executeCognitiveMemoryTool(name, args = {}, fallbackWorkspace = WORKSPA
  
  const agent = createAgentBridge({
    contextOptimizer: optimizerSettings,
@@ -1009,7 +1010,7 @@ index 0a20c4caf44f5e48404124543e1d28a0a25c9b9b..9b2c6a6d61c4f9f4653470892bdc9e50
    tools: () => agentTools.profileView(),
    skillsDir: () => AGENT_SKILLS,
    visualBrowser: () => (visualBrowser.available().found
-@@ -706,6 +717,47 @@ function workspaceListing(root = WORKSPACE) {
+@@ -708,6 +719,47 @@ function workspaceListing(root = WORKSPACE) {
  
  /* ----------------------------------------------------------------- chat io --- */
  
@@ -1057,7 +1058,7 @@ index 0a20c4caf44f5e48404124543e1d28a0a25c9b9b..9b2c6a6d61c4f9f4653470892bdc9e50
  function clientName(req) {
    const ua = req.headers['user-agent'] ?? '';
    const header = req.headers['x-strata-client'];
-@@ -765,6 +817,8 @@ async function runAgentTurn({ res, controller, chatId, body, message, workspaceI
+@@ -767,6 +819,8 @@ async function runAgentTurn({ res, controller, chatId, body, message, workspaceI
    let choice, instance = null;
    if (body.remoteModel) {
      choice = { connectionId: String(body.remoteModel.connectionId), modelId: String(body.remoteModel.modelId) };
@@ -1066,7 +1067,7 @@ index 0a20c4caf44f5e48404124543e1d28a0a25c9b9b..9b2c6a6d61c4f9f4653470892bdc9e50
      // Does this server read pictures? Asked before the agent is built, so a picture is never sent to one that cannot.
      const own = modelProviders.withSecrets().find(c => c.id === choice.connectionId);
      if (own && own.protocol === 'openai-chat') await visionProbe.check(own, choice.modelId);
-@@ -1142,9 +1196,15 @@ taskTimer.unref();
+@@ -1144,9 +1198,15 @@ taskTimer.unref();
  // The share and tunnel listeners take a free port (the next ones above the host's own) instead of a fixed PORT+1 / PORT+2 that Docker, WSL or Hyper-V may hold or reserve.
  // The probe listens on the loopback address only: a probe on 0.0.0.0 made Windows Defender Firewall ask "Allow Node.js to communicate on these networks?" on the
  // first start of every new install path (QA 0213). Reserved or taken ports are caught on any address; the share listener itself binds 0.0.0.0 only when the person turns sharing on.
@@ -1084,7 +1085,7 @@ index 0a20c4caf44f5e48404124543e1d28a0a25c9b9b..9b2c6a6d61c4f9f4653470892bdc9e50
  const tunnelOrigin = createLocalShare({ handle: (req, res, path, method) => openai(req, res, path, method, 'tunnel'), hasKey: () => !!store.get().serving?.apiKey, host: '127.0.0.1', port: tunnelPort });
  const connector = createConnectorInstaller({ directory: join(store.HOME, 'engine', 'cloudflare'), componentDirectory: join(componentsDirectory(), 'cloudflared') });
  const cloudflare = createCloudflare({ origin: tunnelOrigin, originUrl: `http://127.0.0.1:${tunnelPort}`, hasKey: () => !!store.get().serving?.apiKey, changed: serving.setTunnel, locate: connector.locate, prepareConnector: connector.ensure, connectorInfo: connector.connector, findRunning: findRunningConnector });
-@@ -1481,7 +1541,10 @@ async function api(req, res, path, method, url) {
+@@ -1483,7 +1543,10 @@ async function api(req, res, path, method, url) {
    // Credentials are handled only on the host. Responses and events expose a key-set flag.
    return error(res,404,'Unknown native control action.');}catch(e){return error(res,/Finish|Unload|running|current operation/.test(e.message)?409:400,e.message,{...(e.code&&typeof e.code==='string'?{code:e.code}:{}),...(e.details?{details:String(e.details)}:{})});}}
  
@@ -1096,7 +1097,7 @@ index 0a20c4caf44f5e48404124543e1d28a0a25c9b9b..9b2c6a6d61c4f9f4653470892bdc9e50
    if (path === '/api/model-providers/discover' && method === 'POST') {
      const body = await readBody(req);
      const controller = new AbortController();
-@@ -1496,6 +1559,35 @@ async function api(req, res, path, method, url) {
+@@ -1498,6 +1561,35 @@ async function api(req, res, path, method, url) {
    const providerMatch = /^\/api\/model-providers\/([a-zA-Z0-9-]+)$/.exec(path);
    if (providerMatch && method === 'DELETE') return json(res, 200, withPictureAnswers(modelProviders.remove(providerMatch[1])));
  
@@ -1132,7 +1133,7 @@ index 0a20c4caf44f5e48404124543e1d28a0a25c9b9b..9b2c6a6d61c4f9f4653470892bdc9e50
    if(path === '/api/artifacts/open' && method === 'POST') {
      const body=await readBody(req, 30*1024*1024);
      try { return json(res,200,await openArtifact(body,{examplesDir:join(ROOT,'public','examples'),previewsDir:join(store.HOME,'previews')})); }
-@@ -1767,7 +1859,7 @@ async function api(req, res, path, method, url) {
+@@ -1769,7 +1861,7 @@ async function api(req, res, path, method, url) {
    if (path === '/api/control/shutdown' && method === 'POST') {
      if (!fromShell()) return error(res, 403, 'Not allowed.');
      json(res, 202, { stopping: true });
@@ -1141,7 +1142,7 @@ index 0a20c4caf44f5e48404124543e1d28a0a25c9b9b..9b2c6a6d61c4f9f4653470892bdc9e50
      return;
    }
  
-@@ -1795,6 +1887,7 @@ async function api(req, res, path, method, url) {
+@@ -1797,6 +1889,7 @@ async function api(req, res, path, method, url) {
      return json(res, status, body);
    }
    if ((path === '/api/engines/use' || path === '/api/engines/remove') && method === 'POST') {
@@ -1149,7 +1150,7 @@ index 0a20c4caf44f5e48404124543e1d28a0a25c9b9b..9b2c6a6d61c4f9f4653470892bdc9e50
      const { status, body } = await changeEngine(control, path.endsWith('/use') ? 'use' : 'remove', await readBody(req), { modelsRunning: () => native.state().instances.length > 0 });
      if (status === 200) Promise.resolve(native.refresh?.(true)).catch(() => { /* the next poll reads it */ });
      return json(res, status, body);
-@@ -2550,6 +2643,14 @@ async function api(req, res, path, method, url) {
+@@ -2552,6 +2645,14 @@ async function api(req, res, path, method, url) {
      catch (e) { return error(res, e.code === 'approval-gone' ? 409 : 400, e.message); }
    }
    /* The desktop shell's own choices (#3402, #3477): the port it asks for, the tray, and a desktop notification through the shell. */
@@ -1164,7 +1165,7 @@ index 0a20c4caf44f5e48404124543e1d28a0a25c9b9b..9b2c6a6d61c4f9f4653470892bdc9e50
    if (path === '/api/locale' && method === 'GET') return json(res, 200, systemLocale());
    if (path === '/api/shell' && method === 'GET') return json(res, 200, shellState());
    if (path === '/api/shell/prefs' && method === 'POST') {
-@@ -2646,6 +2747,12 @@ async function api(req, res, path, method, url) {
+@@ -2648,6 +2749,12 @@ async function api(req, res, path, method, url) {
    if (path === '/api/chat/stop' && method === 'POST') {
      const b = await readBody(req);
      if (typeof b.sessionId !== 'string') return error(res, 400, 'sessionId is required');
@@ -1177,7 +1178,7 @@ index 0a20c4caf44f5e48404124543e1d28a0a25c9b9b..9b2c6a6d61c4f9f4653470892bdc9e50
      // A Time-skip trial of this chat is stopped by the same Stop button (and cleans up its copies).
      const trialId = trialByChat.get(b.sessionId);
      if (trialId) return json(res, 200, { stopped: await stopTrial(trialId), ended: 'time-skip' });
-@@ -2662,6 +2769,23 @@ async function api(req, res, path, method, url) {
+@@ -2664,6 +2771,23 @@ async function api(req, res, path, method, url) {
      // The goal bar's Resume has no words of its own: it is the same turn as "/goal resume".
      const message = body.goalAction === 'resume' ? '/goal resume' : String(body.message ?? '').trim();
      if (!message) return error(res, 400, 'message is required');
@@ -1201,7 +1202,7 @@ index 0a20c4caf44f5e48404124543e1d28a0a25c9b9b..9b2c6a6d61c4f9f4653470892bdc9e50
      /* Which workspace the caller is in, so a skill narrowed to one project
         does not fire in another. */
      const workspaceId = typeof body.workspaceId === 'string' ? body.workspaceId : null;
-@@ -2675,9 +2799,23 @@ async function api(req, res, path, method, url) {
+@@ -2677,9 +2801,23 @@ async function api(req, res, path, method, url) {
      const controller = new AbortController();
      res.on('close', () => { if (!res.writableEnded) controller.abort(); });
  
@@ -1226,7 +1227,7 @@ index 0a20c4caf44f5e48404124543e1d28a0a25c9b9b..9b2c6a6d61c4f9f4653470892bdc9e50
      const chatOnlyMode = body.mode === 'chat';
      const agentSkip = process.env.STRATA_AGENT === 'off' ? 'The agent is turned off (STRATA_AGENT=off).'
        : body.agent === false || body.tools === false || chatOnlyMode ? 'This chat runs without the agent.'
-@@ -3107,24 +3245,71 @@ server.on('error', error => {
+@@ -3120,24 +3258,71 @@ server.on('error', error => {
    }
    process.exit(1);
  });
@@ -1301,7 +1302,7 @@ index 0a20c4caf44f5e48404124543e1d28a0a25c9b9b..9b2c6a6d61c4f9f4653470892bdc9e50
    const timeout=setTimeout(()=>process.exit(0),control?45000:10000);timeout.unref();   // stopping an engine through Control: drained (15 s), then ended; the shell's deadline is longer
    server.close();
    // #6661: drain any in-flight or queued chat saves to disk before tearing down sockets and exiting.
-@@ -3134,10 +3319,11 @@ const shutdown = async () => {
+@@ -3147,10 +3332,11 @@ const shutdown = async () => {
    cognitiveMemoryStore.close();
    workspaceIndexManager.close();
    await drainChatStore(chatStore, { timeoutMs: 1000 });
@@ -1314,7 +1315,7 @@ index 0a20c4caf44f5e48404124543e1d28a0a25c9b9b..9b2c6a6d61c4f9f4653470892bdc9e50
  // Started by the desktop shell: when the shell is gone (killed, crashed, logged off) stop what this app started and leave.
  // POSIX re-parents us (ppid changes); Windows keeps the old ppid, so the pid is probed (signal 0 never signals).
  if (process.env.STRATA_EXIT_WITH_PARENT === '1') {
-@@ -3146,7 +3332,7 @@ if (process.env.STRATA_EXIT_WITH_PARENT === '1') {
+@@ -3159,7 +3345,7 @@ if (process.env.STRATA_EXIT_WITH_PARENT === '1') {
      if (process.ppid !== parent) return true;
      try { process.kill(parent, 0); return false; } catch (e) { return e.code === 'ESRCH'; }
    };
@@ -1429,14 +1430,14 @@ index 0000000000000000000000000000000000000000..8ebb43a39e2cda7d2eb6bd9d5fb9e524
 +  return { type, audio };
 +}
 diff --git a/app/host/server/model-providers.mjs b/app/host/server/model-providers.mjs
-index ea9e5f32f4b80e22c12d31bcf3801dc7e334f6af..a78fb9e72b4ce57a6d8ab89a0d4cb3d2f000e49f 100644
+index 5cfab39fb855bbd9a1e5449030fbb9dfc1933ef7..4beea04d5225e731b82b860c7f482c93dfcfa26f 100644
 --- a/app/host/server/model-providers.mjs
 +++ b/app/host/server/model-providers.mjs
 @@ -1,3 +1,4 @@
 +import { modelContextMax } from './announced-context.mjs';
  /** Saved API connections. Secrets never leave the host's private credentials file. */
  import { contextOfRow, modelReadsPictures, modelSupportsReasoning } from './vision-probe.mjs';
- import { connectionReasoningEfforts, connectionReasoningFormat, REASONING_FORMATS } from './agent/profile.mjs';
+ import { connectionReasoningEfforts, connectionReasoningFormat, isQwen4ModelId, QWEN4_LOCAL_EFFORTS, REASONING_FORMATS } from './agent/profile.mjs';
 @@ -7,6 +8,8 @@ import { join } from 'node:path';
  import { randomUUID } from 'node:crypto';
  import { makePrivate } from './private-file.mjs';
@@ -1558,22 +1559,25 @@ index ea9e5f32f4b80e22c12d31bcf3801dc7e334f6af..a78fb9e72b4ce57a6d8ab89a0d4cb3d2
      const started = Date.now();
      // Pictures only go to OpenAI-style servers (the one protocol every local server shares); other protocols keep the text.
      const pics = connection.protocol === 'openai-chat' ? images : [];
-@@ -204,9 +259,12 @@ export function createModelProviders({ directory, changed = () => {}, fetchImpl
+@@ -204,12 +259,12 @@ export function createModelProviders({ directory, changed = () => {}, fetchImpl
        : protocol === 'openai-responses'
          ? { model: model.id, input: messages, instructions: systemPrompt, stream: true, store: false }
          : { model: model.id, messages: [...(systemPrompt ? [{ role: 'system', content: systemPrompt }] : []), ...messages], stream: true, ...(['openai', 'deepseek', 'openrouter', 'google', 'moonshotai'].includes(connection.provider) ? { stream_options: { include_usage: true } } : {}) };
 -    // Match the native composer's effort names. Unknown support and other protocols keep provider defaults.
-     const choice = typeof thinking === 'string' ? thinking.toLowerCase() : '';
--    const efforts = connectionReasoningEfforts(connection, { reasoning: model.reasoning ?? knownThinks(connection, model.id) });
+-    const efforts = connectionReasoningEfforts(connection, {
+-      id: isQwen4ModelId(model.id) ? model.id : undefined,
+-      reasoning: model.reasoning ?? knownThinks(connection, model.id),
+-    });
+     const requested = typeof thinking === 'string' ? thinking.toLowerCase() : '';
 +    const lanKobold = isLanKobold(connection);
 +    if ((connection.provider === 'freellm' || lanKobold) && Number.isInteger(maxTokens) && maxTokens > 0) {
 +      payload.max_tokens = Math.min(maxTokens, model.maxOutput > 0 ? model.maxOutput : maxTokens);
 +    }
-+    const efforts = connectionReasoningEfforts(connection, { reasoning: model.reasoning ?? knownThinks(connection, model.id) ?? (lanKobold && choice === 'off' ? true : undefined) });
++    const efforts = connectionReasoningEfforts(connection, { id: isQwen4ModelId(model.id) ? model.id : undefined, reasoning: model.reasoning ?? knownThinks(connection, model.id) ?? (lanKobold && requested === 'off' ? true : undefined) });
+     const choice = efforts === QWEN4_LOCAL_EFFORTS && /^x-?high$/.test(requested) ? 'max' : requested;
      if (efforts && Object.hasOwn(efforts, choice)) {
        const effort = efforts[choice];
-       switch (connectionReasoningFormat(connection)) {
-@@ -292,5 +350,5 @@ export function createModelProviders({ directory, changed = () => {}, fetchImpl
+@@ -296,5 +351,5 @@ export function createModelProviders({ directory, changed = () => {}, fetchImpl
    }
    /** Connections WITH their keys, for the host's own agent bridge only; never serialised to a client. */
    function withSecrets() { return connections.map(c => ({ ...c, models: c.models.map(m => ({ ...m })) })); }
@@ -1581,10 +1585,10 @@ index ea9e5f32f4b80e22c12d31bcf3801dc7e334f6af..a78fb9e72b4ce57a6d8ab89a0d4cb3d2
 +  return { list, save, remove, discover, discoverPendingLan, resolve, refresh, stream, withSecrets };
  }
 diff --git a/app/host/server/native-control.mjs b/app/host/server/native-control.mjs
-index 1d5906c9ca4b3f01636385f798a9cc4218c90f89..23ff5b528f46f7820ae87a3222ee3cd66ac35be3 100644
+index f02065a49606583d602e981d5cc2cf91c930cbe3..c3b6a362029f6148eb38336f355a4cb5c1273436 100644
 --- a/app/host/server/native-control.mjs
 +++ b/app/host/server/native-control.mjs
-@@ -8,6 +8,8 @@ import { nemochonkRamKeepGib, nemochonkOwnRamKeep, nemochonkVisionSync, nemochon
+@@ -10,6 +10,8 @@ import { isDsv41, DSV41_ARCH, DSV41_DSPARK_KEY, DSV41_DSPARK_FILE, DSV41_VISION_
  import { isQwen4, isQwen4Family, QWEN4_ARCH, QWEN4_MTP_KEY, QWEN4_MTP_FILE, QWEN4_MTP_MODE_KEY, qwen4MtpChoice, qwen4MtpPatch, qwen4EffortChoice, qwen4EffortPatch, qwen4LoopChoice, qwen4LoopPath, qwen4WithLoop, qwen4WithoutStaleLoop, QWEN4_LOOP_CHOICES, qwen4LoopReadyFor, qwen4ParallelFor, qwen4MtpReadyFor, qwen4VisionReadyFor, withoutQwen4Vision, QWEN4_LOOP_MISSING, QWEN4_READY_S, QWEN4_DRAIN_S, qwen4RamReserveArgs, qwen4VramReserveArgs } from './qwen4.mjs';
  import { isNativeStrata, isNativeStrataFamily, nativeStrataVisionShard, withoutNativeStrataVision } from './native-strata.mjs';
  import { metricsPowerW, noteEnginePower } from './energy-meter.mjs';
@@ -1593,7 +1597,7 @@ index 1d5906c9ca4b3f01636385f798a9cc4218c90f89..23ff5b528f46f7820ae87a3222ee3cd6
  import { spawn } from 'node:child_process';
  import {chooseParallel,applyParallel,withoutParallel,FALLBACK_NOTE} from './native-parallel.mjs';
  import { randomBytes, randomUUID, createHash } from 'node:crypto';
-@@ -129,10 +131,22 @@ export function markLocalFilesOnDisk(catalog,folder){
+@@ -131,10 +133,22 @@ export function markLocalFilesOnDisk(catalog,folder){
  
  /** The plain words for "no usable engine": the model still downloads, but loading needs the engine (owner decision 2026-10-18). */
  export const ENGINE_NOT_RECOGNISED='Strata didn’t recognise an engine for this computer. The model is downloaded, but it can’t run until the right engine is installed. Open Settings → About.';
@@ -1617,7 +1621,7 @@ index 1d5906c9ca4b3f01636385f798a9cc4218c90f89..23ff5b528f46f7820ae87a3222ee3cd6
   function ramReserve(){
    const value=preferences.ramReserveGiB;
    return {gib:validRamReserve(value)?value:null};
-@@ -332,7 +346,7 @@ export function createNativeControl({directory,requests=()=>[],changed=()=>{},sp
+@@ -334,7 +348,7 @@ export function createNativeControl({directory,requests=()=>[],changed=()=>{},sp
   /* Every folder that holds run configs. Also run before a component job (the engine update test-starts an installed model with its run config) and before a load:
      an AppImage's Control lives in /tmp/.mount_<random>, a new name at every start, so a path setup wrote there is gone after the app restarts (QAGUI-LIN 0213). */
   function repairAllControlPaths(){try{for(const dir of [preferences.installDir,packagedInstall,installRoot()])repairControlPaths(dir);}catch{/* the read that follows reports a bad folder */}}
@@ -1626,7 +1630,7 @@ index 1d5906c9ca4b3f01636385f798a9cc4218c90f89..23ff5b528f46f7820ae87a3222ee3cd6
   function installRoot(){const found=[preferences.installDir].find(d=>d&&existsSync(d));if(found)return realpathSync(found);mkdirSync(defaultInstall(),{recursive:true});return realpathSync(defaultInstall());}
   /* The settings file Strata Control and the installer read (control-runtime.mjs sets STRATA_SETTINGS_FILE to it): the app's data folder is written there. */
   function controlSettingsFile(){return process.env.STRATA_SETTINGS_FILE||join(dirname(componentsDirectory()),'app-settings.json');}
-@@ -393,6 +407,7 @@ export function createNativeControl({directory,requests=()=>[],changed=()=>{},sp
+@@ -395,6 +409,7 @@ export function createNativeControl({directory,requests=()=>[],changed=()=>{},sp
    if(ready)await ready.catch(()=>{});
    if(closing)return state();
    const maybeResumeAfterUpdate=()=>{
@@ -1634,7 +1638,7 @@ index 1d5906c9ca4b3f01636385f798a9cc4218c90f89..23ff5b528f46f7820ae87a3222ee3cd6
     if(updateResumeTriggered||!existsSync(resumePath))return false;
     if(!snapshot.available||instances.size||externalRunning().length||[...jobs.values()].some(j=>j.state==='running'))return false;
     updateResumeTriggered=true;
-@@ -403,6 +418,7 @@ export function createNativeControl({directory,requests=()=>[],changed=()=>{},sp
+@@ -405,6 +420,7 @@ export function createNativeControl({directory,requests=()=>[],changed=()=>{},sp
     return true;
    };
    const maybeAutoLoadLastModel=()=>{
@@ -1642,15 +1646,15 @@ index 1d5906c9ca4b3f01636385f798a9cc4218c90f89..23ff5b528f46f7820ae87a3222ee3cd6
     if(maybeResumeAfterUpdate())return true;
     if(autoLoadTriggered||preferences.autoLoadLastModel!==true)return false;
     const last=preferences.lastLoaded;
-@@ -427,10 +443,25 @@ export function createNativeControl({directory,requests=()=>[],changed=()=>{},sp
+@@ -429,10 +445,25 @@ export function createNativeControl({directory,requests=()=>[],changed=()=>{},sp
   async function openSettingsFile(model,options={}){const info=settingsFile(model);await openTextFile(info.path,options);return info;}
   /* A mistake in the file holds the start back with the line, instead of an engine that dies on it. Warnings (an unknown key) never do. */
   function checkedSettingsConfig(text){const check=checkAndParseRunConfig(text);if(!check.ok)throw new Error(`The settings file for this model has a mistake, so the model was not started. ${describeIssues(check.issues,'error').join(' ')}`);return check.config;}
-- function settings(model){const {entry,config}=record(model);const values=Object.fromEntries(NATIVE_FIELDS.map(f=>[f.id,config[f.id]??null]));if(typeof values.aliases==='string')values.aliases=values.aliases.split(',').map(v=>v.trim()).filter(Boolean);if(isNemochonk(config)){values.ling_mtp=nemochonkMtpChoice(config);values.mtp=null;values.nemo_effort=nemochonkEffortChoice(config);}if(isLing32(config)){values.ling_mtp=ling32MtpChoice(config);values.ling_skip=ling32SkipChoice(config);values.mtp=null;values.thinking=config.thinking??'off';}if(isQwen4(config)){values.q4_mtp=qwen4MtpChoice(config);values.mtp=null;values.effort=qwen4EffortChoice(config);values.q4_loop=qwen4LoopChoice(config);}/* Ling-3.2-Air: the switch shows what the saved model does (its sidecar named and not switched off), and thinking is off unless the file says on */values.sampling=config.sampling??{};values.args=config.args??[];values.env=publicNativeEnv(config.env??{});return {model,values,mcp:publicMcpServers(config.mcp_servers??config.mcpServers??{}),restartNeeded:true,speedSwitches:speedSwitchRows(config.env??{},{deepseek:retiredDeepSeek(config),arch:config.arch??null,vision:!!config.vision,backend:config.backend??entry?.backend??snapshot.installed?.engine?.backend??null,gpus:snapshot.hardware?.gpus??[]})};}
+- function settings(model){const {entry,config}=record(model);const values=Object.fromEntries(NATIVE_FIELDS.map(f=>[f.id,config[f.id]??null]));if(typeof values.aliases==='string')values.aliases=values.aliases.split(',').map(v=>v.trim()).filter(Boolean);if(isNemochonk(config)){values.ling_mtp=nemochonkMtpChoice(config);values.mtp=null;values.nemo_effort=nemochonkEffortChoice(config);}if(isGlimmer(config)){values.ling_mtp=glimmerMtpChoice(config);values.mtp=null;values.glimmer_effort=glimmerEffortChoice(config);}if(isDsv41(config)){values.ling_mtp=dsv41MtpChoice(config);values.mtp=null;values.dsv41_effort=dsv41EffortChoice(config);}if(isLing32(config)){values.ling_mtp=ling32MtpChoice(config);values.ling_skip=ling32SkipChoice(config);values.mtp=null;values.thinking=config.thinking??'off';}if(isQwen4(config)){values.q4_mtp=qwen4MtpChoice(config);values.mtp=null;values.effort=qwen4EffortChoice(config);values.q4_loop=qwen4LoopChoice(config);}/* Ling-3.2-Air: the switch shows what the saved model does (its sidecar named and not switched off), and thinking is off unless the file says on */values.sampling=config.sampling??{};values.args=config.args??[];values.env=publicNativeEnv(config.env??{});return {model,values,mcp:publicMcpServers(config.mcp_servers??config.mcpServers??{}),restartNeeded:true,speedSwitches:speedSwitchRows(config.env??{},{deepseek:retiredDeepSeek(config),arch:config.arch??null,vision:!!config.vision,backend:config.backend??entry?.backend??snapshot.installed?.engine?.backend??null,gpus:snapshot.hardware?.gpus??[]})};}
 + function settings(model){
 +  const {entry,config}=record(model),local=legacyProfile?.model===model;
 +  const values=Object.fromEntries(NATIVE_FIELDS.map(f=>[f.id,config[f.id]??null]));
-+  if(typeof values.aliases==='string')values.aliases=values.aliases.split(',').map(v=>v.trim()).filter(Boolean);if(isNemochonk(config)){values.ling_mtp=nemochonkMtpChoice(config);values.mtp=null;values.nemo_effort=nemochonkEffortChoice(config);}if(isLing32(config)){values.ling_mtp=ling32MtpChoice(config);values.ling_skip=ling32SkipChoice(config);values.mtp=null;values.thinking=config.thinking??'off';}
++  if(typeof values.aliases==='string')values.aliases=values.aliases.split(',').map(v=>v.trim()).filter(Boolean);if(isNemochonk(config)){values.ling_mtp=nemochonkMtpChoice(config);values.mtp=null;values.nemo_effort=nemochonkEffortChoice(config);}if(isGlimmer(config)){values.ling_mtp=glimmerMtpChoice(config);values.mtp=null;values.glimmer_effort=glimmerEffortChoice(config);}if(isDsv41(config)){values.ling_mtp=dsv41MtpChoice(config);values.mtp=null;values.dsv41_effort=dsv41EffortChoice(config);}if(isLing32(config)){values.ling_mtp=ling32MtpChoice(config);values.ling_skip=ling32SkipChoice(config);values.mtp=null;values.thinking=config.thinking??'off';}
 +  if(isQwen4(config)){values.q4_mtp=qwen4MtpChoice(config);values.mtp=null;values.effort=qwen4EffortChoice(config);values.q4_loop=qwen4LoopChoice(config);}/* Ling-3.2-Air: the switch shows what the saved model does (its sidecar named and not switched off), and thinking is off unless the file says on */values.sampling=config.sampling??{};
 +  values.args=local?effectiveArgs(config):config.args??[];
 +  values.env=publicNativeEnv(config.env??{});
@@ -1663,14 +1667,14 @@ index 1d5906c9ca4b3f01636385f798a9cc4218c90f89..23ff5b528f46f7820ae87a3222ee3cd6
 + }
   /* The Drafting hint of this model's settings: the size of the drafter DFlash2 would fetch for it (Control's plan with the choice DFlash2); the generic hint when Control does not say. */
   async function settingsHints(model){try{const {path,config}=record(model);if(isHy4(config))return {drafting:'DFly2 is Hy4-Flash’s built-in speculative drafter (on by default). Off disables speculative drafting.'};if(isNemochonk(config))return {ling_mtp:'DMTP5 is NemoChonk-Nano-95B-A7B’s drafter: a 1.00 GB file (NemoChonk-Nano-95B-A7B-DMTP5.strata) that setup downloads beside the model and the engine loads at the start. Auto and On draft with it, Off never loads it.',vram_reserve_mib:'The model gets the card’s memory less this number, for other apps. Empty (the default) gives it all of the card.'};if(isInkling(config))return {drafting:'DFlash 2 is Inkling-2-Mini’s drafter: a 0.55 GB file (dflash2.safetensors) that setup downloads beside the model. Without the file the model runs with no drafter. Off disables speculative drafting.'};if(!packaged||typeof control.draftingPlan!=='function')return {};const d=await control.draftingPlan({configPath:path,mode:'dflash2'});return Number(d?.drafter_gb)>0?{drafting:draftingHint(d.drafter_gb)}:{};}catch{return {};}}
-- function save(model,{values,mcp,base}){if([...jobs.values()].some(j=>j.state==='running'))throw new Error('Finish the current operation before saving native settings.');const {path,config}=record(model);if(busy(requests().filter(r=>instances.get(r.instanceId)?.model===model)))throw new Error('Finish this model’s requests before saving its settings.');const patch=validateNativeSettings(values??{});let next={...config},lingSkip,q4Loop;/* #6772: the panel sends the values it loaded as `base`: only what the person changed in it is written, and an entry added to the file by hand since (an env flag, an argument) stays. Without a base the whole form is written, as before. */let baseValues=null;try{if(base&&typeof base==='object'&&!Array.isArray(base))baseValues=validateNativeSettings(base);}catch{baseValues=null;}const changed=key=>!baseValues||!(key in baseValues)||JSON.stringify(patch[key])!==JSON.stringify(baseValues[key]);for(const field of nativeFields())if(field.supported===false&&patch[field.id]!=null&&JSON.stringify(patch[field.id])!==JSON.stringify(config[field.id]))throw new Error(`${field.label} needs a newer native Strata installation. Update it in Settings → About.`);for(const [key,value] of Object.entries(patch)){if(!changed(key))continue;if(key==='env')next.env=restoreNativeEnv(baseValues?mergeEnvChanges(value,baseValues.env??{},config.env??{}):value,config.env??{});else if(key==='ling_skip'){lingSkip=value??'off';}else if(key==='q4_loop'){q4Loop=value??'off';}else if(key==='nemo_effort'){if(isNemochonk(next)){for(const [k,v] of Object.entries(nemochonkEffortPatch(value??'high'))){if(v===null)delete next[k];else next[k]=v;}}}else if(key==='ling_mtp'){for(const [k,v] of Object.entries(isNemochonk(next)?nemochonkMtpPatch(value):ling32MtpPatch(value))){if(v===null)delete next[k];else next[k]=v;}}else if(key==='effort'&&isQwen4(next)){for(const [k,v] of Object.entries(qwen4EffortPatch(value))){if(v===null)delete next[k];else next[k]=v;}}else if(key==='q4_mtp'){if(isQwen4(next)){for(const [k,v] of Object.entries(qwen4MtpPatch(value??'auto'))){if(v===null)delete next[k];else next[k]=v;}if((value??'auto')!=='dflash2'&&next.drafting==='dflash2')next.drafting='off';}}else if(value===null)delete next[key];else next[key]=value;}if('vram_reserve_mib' in patch&&changed('vram_reserve_mib')&&!isNemochonk(next)){const base=captureUserArgs(next);const mine=setUserFlag(base,'--vram-reserve-mib',patch.vram_reserve_mib);if(mine.length)next[USER_KEY]=mine;else delete next[USER_KEY];next.args=mine.length&&patch.vram_reserve_mib!==null?mergeUserArgs(next.args??[],mine):setUserFlag(next.args??[],'--vram-reserve-mib',null);delete next.ui_reserve_applied;if(Array.isArray(next.args_written))next.args_written=[...next.args];}if(q4Loop!==undefined&&isQwen4(next)&&QWEN4_LOOP_CHOICES.includes(q4Loop)){const path=qwen4LoopPath(next,repo());if(q4Loop==='on'&&!path)throw new Error(QWEN4_LOOP_MISSING);next=qwen4WithLoop(next,q4Loop,path);}if(lingSkip!==undefined&&isLing32(next))next=ling32WithSkip(next,lingSkip);/* Expert skip: the pair `--skip-tau 0.05` in the args and in user_args (ling32.mjs), nothing at all for Off */if(mcp!==undefined){next.mcp_servers=validateMcpServers(mcp,config.mcp_servers??config.mcpServers??{});delete next.mcpServers;}if(isNemochonk(next))next=nemochonkNormalized(next);copyFileSync(path,path+'.bak');chmodSync(path+'.bak',0o600);const temp=path+'.ui-tmp';writeFileSync(temp,JSON.stringify(next,null,2)+'\n',{mode:0o600});renameSync(temp,path);return settings(model);}
-+ function save(model,{values,mcp,base}){if([...jobs.values()].some(j=>j.state==='running'))throw new Error('Finish the current operation before saving native settings.');const {path,config}=record(model),local=legacyProfile?.model===model;if(busy(requests().filter(r=>instances.get(r.instanceId)?.model===model)))throw new Error('Finish this model’s requests before saving its settings.');const patch=validateNativeSettings(values??{},{local});let next={...config},lingSkip,q4Loop;/* #6772: the panel sends the values it loaded as `base`: only what the person changed in it is written, and an entry added to the file by hand since (an env flag, an argument) stays. Without a base the whole form is written, as before. */let baseValues=null;try{if(base&&typeof base==='object'&&!Array.isArray(base))baseValues=validateNativeSettings(base,{local});}catch{baseValues=null;}const changed=key=>!baseValues||!(key in baseValues)||JSON.stringify(patch[key])!==JSON.stringify(baseValues[key]);for(const field of nativeFields())if(field.supported===false&&patch[field.id]!=null&&JSON.stringify(patch[field.id])!==JSON.stringify(config[field.id]))throw new Error(`${field.label} needs a newer native Strata installation. Update it in Settings → About.`);for(const [key,value] of Object.entries(patch)){if(!changed(key)||local&&LOCAL_RUN_FIELDS.some(f=>f.id===key))continue;if(key==='env')next.env=restoreNativeEnv(baseValues?mergeEnvChanges(value,baseValues.env??{},config.env??{}):value,config.env??{});else if(key==='ling_skip'){lingSkip=value??'off';}else if(key==='q4_loop'){q4Loop=value??'off';}else if(key==='nemo_effort'){if(isNemochonk(next)){for(const [k,v] of Object.entries(nemochonkEffortPatch(value??'high'))){if(v===null)delete next[k];else next[k]=v;}}}else if(key==='ling_mtp'){for(const [k,v] of Object.entries(isNemochonk(next)?nemochonkMtpPatch(value):ling32MtpPatch(value))){if(v===null)delete next[k];else next[k]=v;}}else if(key==='effort'&&isQwen4(next)){for(const [k,v] of Object.entries(qwen4EffortPatch(value))){if(v===null)delete next[k];else next[k]=v;}}else if(key==='q4_mtp'){if(isQwen4(next)){for(const [k,v] of Object.entries(qwen4MtpPatch(value??'auto'))){if(v===null)delete next[k];else next[k]=v;}if((value??'auto')!=='dflash2'&&next.drafting==='dflash2')next.drafting='off';}}else if(value===null)delete next[key];else next[key]=value;}if(local){const edits=Object.fromEntries(Object.entries(patch).filter(([key])=>changed(key)));if(edits.args||LOCAL_RUN_FIELDS.some(f=>f.id in edits))setLocalArgs(next,config,edits);}
+- function save(model,{values,mcp,base}){if([...jobs.values()].some(j=>j.state==='running'))throw new Error('Finish the current operation before saving native settings.');const {path,config}=record(model);if(busy(requests().filter(r=>instances.get(r.instanceId)?.model===model)))throw new Error('Finish this model’s requests before saving its settings.');const patch=validateNativeSettings(values??{});let next={...config},lingSkip,q4Loop;/* #6772: the panel sends the values it loaded as `base`: only what the person changed in it is written, and an entry added to the file by hand since (an env flag, an argument) stays. Without a base the whole form is written, as before. */let baseValues=null;try{if(base&&typeof base==='object'&&!Array.isArray(base))baseValues=validateNativeSettings(base);}catch{baseValues=null;}const changed=key=>!baseValues||!(key in baseValues)||JSON.stringify(patch[key])!==JSON.stringify(baseValues[key]);for(const field of nativeFields())if(field.supported===false&&patch[field.id]!=null&&JSON.stringify(patch[field.id])!==JSON.stringify(config[field.id]))throw new Error(`${field.label} needs a newer native Strata installation. Update it in Settings → About.`);for(const [key,value] of Object.entries(patch)){if(!changed(key))continue;if(key==='env')next.env=restoreNativeEnv(baseValues?mergeEnvChanges(value,baseValues.env??{},config.env??{}):value,config.env??{});else if(key==='ling_skip'){lingSkip=value??'off';}else if(key==='q4_loop'){q4Loop=value??'off';}else if(key==='nemo_effort'){if(isNemochonk(next)){for(const [k,v] of Object.entries(nemochonkEffortPatch(value??'high'))){if(v===null)delete next[k];else next[k]=v;}}}else if(key==='glimmer_effort'){if(isGlimmer(next)){for(const [k,v] of Object.entries(glimmerEffortPatch(value??'xhigh'))){if(v===null)delete next[k];else next[k]=v;}}}else if(key==='dsv41_effort'){if(isDsv41(next)){for(const [k,v] of Object.entries(dsv41EffortPatch(value??'high'))){if(v===null)delete next[k];else next[k]=v;}}}else if(key==='ling_mtp'){for(const [k,v] of Object.entries(isGlimmer(next)?glimmerMtpPatch(value):isNemochonk(next)?nemochonkMtpPatch(value):ling32MtpPatch(value))){if(v===null)delete next[k];else next[k]=v;}}else if(key==='effort'&&isQwen4(next)){for(const [k,v] of Object.entries(qwen4EffortPatch(value))){if(v===null)delete next[k];else next[k]=v;}}else if(key==='q4_mtp'){if(isQwen4(next)){for(const [k,v] of Object.entries(qwen4MtpPatch(value??'auto'))){if(v===null)delete next[k];else next[k]=v;}if((value??'auto')!=='dflash2'&&next.drafting==='dflash2')next.drafting='off';}}else if(value===null)delete next[key];else next[key]=value;}if('vram_reserve_mib' in patch&&changed('vram_reserve_mib')&&!isNemochonk(next)){const base=captureUserArgs(next);const mine=setUserFlag(base,'--vram-reserve-mib',patch.vram_reserve_mib);if(mine.length)next[USER_KEY]=mine;else delete next[USER_KEY];next.args=mine.length&&patch.vram_reserve_mib!==null?mergeUserArgs(next.args??[],mine):setUserFlag(next.args??[],'--vram-reserve-mib',null);delete next.ui_reserve_applied;if(Array.isArray(next.args_written))next.args_written=[...next.args];}if(q4Loop!==undefined&&isQwen4(next)&&QWEN4_LOOP_CHOICES.includes(q4Loop)){const path=qwen4LoopPath(next,repo());if(q4Loop==='on'&&!path)throw new Error(QWEN4_LOOP_MISSING);next=qwen4WithLoop(next,q4Loop,path);}if(lingSkip!==undefined&&isLing32(next))next=ling32WithSkip(next,lingSkip);/* Expert skip: the pair `--skip-tau 0.05` in the args and in user_args (ling32.mjs), nothing at all for Off */if(mcp!==undefined){next.mcp_servers=validateMcpServers(mcp,config.mcp_servers??config.mcpServers??{});delete next.mcpServers;}if(isNemochonk(next))next=nemochonkNormalized(next);copyFileSync(path,path+'.bak');chmodSync(path+'.bak',0o600);const temp=path+'.ui-tmp';writeFileSync(temp,JSON.stringify(next,null,2)+'\n',{mode:0o600});renameSync(temp,path);return settings(model);}
++ function save(model,{values,mcp,base}){if([...jobs.values()].some(j=>j.state==='running'))throw new Error('Finish the current operation before saving native settings.');const {path,config}=record(model),local=legacyProfile?.model===model;if(busy(requests().filter(r=>instances.get(r.instanceId)?.model===model)))throw new Error('Finish this model’s requests before saving its settings.');const patch=validateNativeSettings(values??{},{local});let next={...config},lingSkip,q4Loop;/* #6772: the panel sends the values it loaded as `base`: only what the person changed in it is written, and an entry added to the file by hand since (an env flag, an argument) stays. Without a base the whole form is written, as before. */let baseValues=null;try{if(base&&typeof base==='object'&&!Array.isArray(base))baseValues=validateNativeSettings(base,{local});}catch{baseValues=null;}const changed=key=>!baseValues||!(key in baseValues)||JSON.stringify(patch[key])!==JSON.stringify(baseValues[key]);for(const field of nativeFields())if(field.supported===false&&patch[field.id]!=null&&JSON.stringify(patch[field.id])!==JSON.stringify(config[field.id]))throw new Error(`${field.label} needs a newer native Strata installation. Update it in Settings → About.`);for(const [key,value] of Object.entries(patch)){if(!changed(key)||local&&LOCAL_RUN_FIELDS.some(f=>f.id===key))continue;if(key==='env')next.env=restoreNativeEnv(baseValues?mergeEnvChanges(value,baseValues.env??{},config.env??{}):value,config.env??{});else if(key==='ling_skip'){lingSkip=value??'off';}else if(key==='q4_loop'){q4Loop=value??'off';}else if(key==='nemo_effort'){if(isNemochonk(next)){for(const [k,v] of Object.entries(nemochonkEffortPatch(value??'high'))){if(v===null)delete next[k];else next[k]=v;}}}else if(key==='glimmer_effort'){if(isGlimmer(next)){for(const [k,v] of Object.entries(glimmerEffortPatch(value??'xhigh'))){if(v===null)delete next[k];else next[k]=v;}}}else if(key==='dsv41_effort'){if(isDsv41(next)){for(const [k,v] of Object.entries(dsv41EffortPatch(value??'high'))){if(v===null)delete next[k];else next[k]=v;}}}else if(key==='ling_mtp'){for(const [k,v] of Object.entries(isGlimmer(next)?glimmerMtpPatch(value):isNemochonk(next)?nemochonkMtpPatch(value):ling32MtpPatch(value))){if(v===null)delete next[k];else next[k]=v;}}else if(key==='effort'&&isQwen4(next)){for(const [k,v] of Object.entries(qwen4EffortPatch(value))){if(v===null)delete next[k];else next[k]=v;}}else if(key==='q4_mtp'){if(isQwen4(next)){for(const [k,v] of Object.entries(qwen4MtpPatch(value??'auto'))){if(v===null)delete next[k];else next[k]=v;}if((value??'auto')!=='dflash2'&&next.drafting==='dflash2')next.drafting='off';}}else if(value===null)delete next[key];else next[key]=value;}if(local){const edits=Object.fromEntries(Object.entries(patch).filter(([key])=>changed(key)));if(edits.args||LOCAL_RUN_FIELDS.some(f=>f.id in edits))setLocalArgs(next,config,edits);}
 + for(const [field,key] of [['vision_tokens','max_tokens'],['vision_min_tokens','min_tokens']])if(field in patch&&changed(field)&&next.vision){next.vision={...next.vision};if(patch[field]===null)delete next.vision[key];else next.vision[key]=patch[field];}
 + if('vram_reserve_mib' in patch&&changed('vram_reserve_mib')&&!isNemochonk(next)){const base=captureUserArgs(next);const mine=setUserFlag(base,'--vram-reserve-mib',patch.vram_reserve_mib);if(mine.length)next[USER_KEY]=mine;else delete next[USER_KEY];next.args=mine.length&&patch.vram_reserve_mib!==null?mergeUserArgs(next.args??[],mine):setUserFlag(next.args??[],'--vram-reserve-mib',null);delete next.ui_reserve_applied;if(Array.isArray(next.args_written))next.args_written=[...next.args];}if(q4Loop!==undefined&&isQwen4(next)&&QWEN4_LOOP_CHOICES.includes(q4Loop)){const path=qwen4LoopPath(next,repo());if(q4Loop==='on'&&!path)throw new Error(QWEN4_LOOP_MISSING);next=qwen4WithLoop(next,q4Loop,path);}if(lingSkip!==undefined&&isLing32(next))next=ling32WithSkip(next,lingSkip);/* Expert skip: the pair `--skip-tau 0.05` in the args and in user_args (ling32.mjs), nothing at all for Off */if(mcp!==undefined){next.mcp_servers=validateMcpServers(mcp,config.mcp_servers??config.mcpServers??{});delete next.mcpServers;}if(isNemochonk(next))next=nemochonkNormalized(next);copyFileSync(path,path+'.bak');chmodSync(path+'.bak',0o600);const temp=path+'.ui-tmp';writeFileSync(temp,JSON.stringify(next,null,2)+'\n',{mode:0o600});renameSync(temp,path);return settings(model);}
   function previousEngine(){if(packaged)return !!snapshot.engine?.previous;try{const data=snapshot.installed?.data_dir??snapshot.installed?.data_folder;return [join(repo(),'engine/.previous'),data&&join(data,'engine/.previous')].filter(Boolean).some(existsSync)&&readFileSync(join(repo(),'setup.py'),'utf8').includes('--rollback-engine');}catch{return false;}}
   /* Re-prepare the selected custom build from its original file or folder. The source path is part of Control's run id. */
   function customModelArgs(args){
-@@ -464,12 +495,13 @@ export function createNativeControl({directory,requests=()=>[],changed=()=>{},sp
+@@ -466,12 +497,13 @@ export function createNativeControl({directory,requests=()=>[],changed=()=>{},sp
   function ownFilesDataFolder(candidate,args){if(!candidate||args.data_dir!==undefined||!args.gguf_dir)return candidate;const same=(a,b)=>{const x=resolve(a),y=resolve(b);return process.platform==='win32'?x.toLowerCase()===y.toLowerCase():x===y;};const inside=(a,b)=>{const rel=relative(resolve(b),resolve(a));return rel===''||(!!rel&&!rel.startsWith('..')&&!isAbsolute(rel));};if(!same(candidate,args.gguf_dir)&&!inside(candidate,args.gguf_dir))return candidate;const models=dirname(resolve(args.gguf_dir)),top=dirname(models);return basename(models).toLowerCase()==='models'&&/strata/i.test(basename(top))?top:undefined;}
   function installArgs(args,confirm){const allowed=['family','model','context','vision','kv','gpu','gpus','backend','low_ram','port','gguf_dir','gguf_files','prepared_beside','drafter','mtp','tier'];/* The word table (PLE) of a Qwen4 kquants build or GSQ-RCO-IQ3_S: default or bf16 (Control's setup --ple; any other word is dropped here). */if(isQwen4Family(args.family)&&['default','bf16'].includes(String(args.ple??'')))allowed.push('ple');/* A custom build (the person's own fine-tune or quantization, named by them): the name is cleaned to a short printable string, never a path, and the build is never matched to the official install of the same size (its own run config is written). */const custom=customLabel(args.custom_label);args={...args,custom_label:custom};if(custom)allowed.push('custom_label');if(isQwen4Family(args.family)&&args.loop==='on'&&!custom)allowed.push('loop');/* A Hy4-Flash GGUF build (AngelSlim's, NVIDIA only): its drafter is the built-in MTP, so the only choice that reaches setup is Off; and a context the person did not pick is left to the engine's own fit (128K, or the largest step the card holds). */const hy4Gguf=args.family==='hy4-flash'&&isHy4GgufModel(args.model);if(hy4Gguf){const off=[args.drafting,args.drafter,args.mtp].some(v=>String(v??'').toLowerCase()==='off');args={...args,drafting:undefined,drafter:off?'off':undefined,mtp:off?'off':undefined,...(args.contextChosen===true?{}:{context:undefined})};}/* One drafter per run: when the choice means DFlash2 the installer does not fetch the MTP layer's ~5 GB (the drafter is fetched by the load); choosing the MTP later fetches the layer once. *//* Ling-3.2-Air: no Qwen draft pack or DFlash 2; its draft layer is the MTP sidecar, and the only choice that reaches setup is `--mtp on|off` (nothing = the family default: on, except on a card of 12 GB or less); a context the person did not pick is the family's 128K. */const ling=isLing32Family(args.family)||isNemochonkFamily(args.family)||isQwen4Family(args.family);if(ling){const word=[args.mtp,args.drafting,args.drafter].map(v=>String(v??'').toLowerCase()).find(v=>v==='on'||v==='off'||v==='mtp');args={...args,drafting:undefined,drafter:undefined,mtp:word==='off'?'off':word?'on':undefined};}if(!hy4Gguf&&!ling&&(args.drafter===undefined&&args.drafting!==undefined||args.drafter===undefined&&dflash2Served===true)){const d=resolveDrafter(args.drafting,args.family,dflash2Served,dflash2Split);if(d==='dflash2')args={...args,drafter:'dflash2'};else if(d==='off'&&args.mtp===undefined)args={...args,mtp:'off'};}/* Drafting Off: setup is told `--mtp off`, so it fetches no draft layer (the Mac's setup step too: the Terminal's 1821f298d) */const size=snapshot.catalog?.families?.find(f=>f.family===args.family)?.sizes.find(s=>s.model===args.model);const existing=custom?undefined:snapshot.installed?.models?.find(m=>m.model===size?.id);/* A model adopted from the person's own GGUF folder reports that folder's parent as its data folder: it is theirs, not Strata's, so a second preparation never uses it for the packs. */if(args.gguf_dir===undefined&&existing?.ownGgufDir)args={...args,gguf_dir:existing.ownGgufDir,...(args.gguf_files===undefined&&existing.ownGgufFiles?{gguf_files:existing.ownGgufFiles}:{})};if(args.gguf_dir===undefined&&!existing?.ready&&size?.local_files_path&&existsSync(size.local_files_path))args={...args,gguf_dir:size.local_files_path};/* A model that is installed keeps working in the data folder its own run config names (where its pack and draft layer are), whether its files are under it or in the person's own folder: that is never changed or written to the settings from here. Only a folder taken from the app's models folder is the person's choice, and the one the installer is told about. */const own=args.data_dir===undefined?existing?.runDataFolder:undefined;const data=own??nativeDataDirectory(ownFilesDataFolder(args.data_dir??(args.gguf_dir?undefined:existing?.dataFolder)??preferences.downloadDirectory??modelsDirectory?.(),args));if(data&&packaged&&!args.data_dir&&!own)rememberDataFolder(controlSettingsFile(),data);return {...(data?{data_dir:data}:{}),...Object.fromEntries(allowed.filter(k=>args[k]!==undefined).map(k=>[k,args[k]])),/* One card is "gpu", never "gpus" (the installer wants two or more there: "Gpus='0' is not valid", #3203). */...(/^\d{1,2}$/.test(String(args.gpus??''))?{gpu:Number(args.gpus),gpus:undefined}:{}),/* Picture reading is only downloaded when it was asked for (Read pictures); the default stays the smaller download (Hy4-Flash and Inkling-2-Mini default pictures on). */...(packaged&&args.vision===undefined&&!isNativeStrataFamily(args.family)?{vision:'no'}:{}),confirm};}
  
@@ -1685,7 +1689,7 @@ index 1d5906c9ca4b3f01636385f798a9cc4218c90f89..23ff5b528f46f7820ae87a3222ee3cd6
    if(args.customModelId!==undefined){
     await refresh();
     if(job.state!=='running')return;
-@@ -564,7 +596,7 @@ export function createNativeControl({directory,requests=()=>[],changed=()=>{},sp
+@@ -566,7 +598,7 @@ export function createNativeControl({directory,requests=()=>[],changed=()=>{},sp
    return {summary:'The model is ready on the faster engine. Load it from Models.'};}
   function terminate(proc,signal='SIGTERM'){if(!proc)return;if(process.platform!=='win32'&&proc.pid){try{process.kill(-proc.pid,signal);return;}catch{}}proc.kill(signal);}
   async function stopProcess(proc){if(!proc||proc.exitCode!=null)return;await new Promise(resolve=>{const timeout=setTimeout(()=>{terminate(proc,'SIGKILL');resolve();},8000);proc.once('exit',()=>{clearTimeout(timeout);resolve();});terminate(proc);});}
@@ -1694,21 +1698,23 @@ index 1d5906c9ca4b3f01636385f798a9cc4218c90f89..23ff5b528f46f7820ae87a3222ee3cd6
   /* Delete a downloaded model: stop it first, then the installer removes the model's own files and its run config and keeps
      whatever another installed model still uses (shared MTP draft, shared PLE shard). */
   /* "Reset this model's settings" (A9): Control's strata_reset_model puts the run config back to the current defaults and keeps the files. The plan text (what goes, what stays)
-@@ -1005,7 +1037,12 @@ return {summary:result.summary??(customRow?'Removed from Strata. Your model file
-   return {summary:'The picture files are ready.'};
+@@ -1032,8 +1064,13 @@ return {summary:result.summary??(customRow?'Removed from Strata. Your model file
+   }catch{return false;}
   }
   async function loadEngine(job,args){
--  repairAllControlPaths();await refresh(true);if(job.state!=='running')return;const {entry,path:configFile}=recordFile(args.model);if(entry.retired)throw new Error(entry.retired.refusal);let config=checkedSettingsConfig(readFileSync(configFile,'utf8'));if(packaged&&!isNativeStrata(config)){const engine=await control.engine();if(!engine.usable)throw new Error(ENGINE_NOT_RECOGNISED+(engine.notice?` ${engine.notice}`:''));}if(!entry.ready){const error=missingFilesError(args.model,entry.missing);append(args.model,error.details[0]);throw error;}
+-  repairAllControlPaths();await refresh(true);if(job.state!=='running')return;let {entry,path:configFile}=recordFile(args.model);if(entry.retired)throw new Error(entry.retired.refusal);let config=checkedSettingsConfig(readFileSync(configFile,'utf8'));if(packaged&&!isNativeStrata(config)){const engine=await control.engine();if(!engine.usable)throw new Error(ENGINE_NOT_RECOGNISED+(engine.notice?` ${engine.notice}`:''));}if(!entry.ready){const error=missingFilesError(args.model,entry.missing);append(args.model,error.details[0]);throw error;}
+-  if(await refreshStaleUntouched(job,args,entry,config)){if(job.state!=='running')return;({entry,path:configFile}=recordFile(args.model));config=checkedSettingsConfig(readFileSync(configFile,'utf8'));job.summary='Loading the model…';job.details=undefined;emit();}
 +  if(legacyProfile && args.model===legacyProfile.model){
 +   if(!legacyOwnerHeld)throw new Error('The legacy owner lock was not acquired; the model was not started.');
 +   if(args.port!==undefined && args.port!==legacyProfile.port)throw new Error('The selected profile requires port 8093.');
 +   args={...args,port:legacyProfile.port,retrySafer:false};
 +  }
-+  repairAllControlPaths();await refresh(true);if(job.state!=='running')return;const {entry,path:configFile}=recordFile(args.model);if(entry.retired)throw new Error(entry.retired.refusal);let config=checkedSettingsConfig(readFileSync(configFile,'utf8'));legacyLocalConfig(config,legacyProfile,args,legacyOwnerHeld?.directories);if(packaged&&(!isNativeStrata(config)||legacyProfile?.model===args.model)){const engine=await control.engine();if(!engine.usable)throw new Error(ENGINE_NOT_RECOGNISED+(engine.notice?` ${engine.notice}`:''));if(legacyProfile&&args.model===legacyProfile.model){const root=engine.engine?.root;if(!root||!isAbsolute(root))throw new Error('The verified engine component has no absolute directory.');verifyLegacyComponent(root,legacyOwnerHeld);const blocked=new Set(['cudart64_12.dll','cublas64_12.dll','cublaslt64_12.dll','libomp.dll','msvcp140_atomic_wait.dll','msvcp140.dll','vcomp140.dll','vcruntime140_1.dll','vcruntime140.dll']);if(readdirSync(root).some(name=>blocked.has(name.toLowerCase())))throw new Error('An unverified DLL shadows the reviewed runtime libraries.');if(config.vision?.exe&&resolve(config.vision.exe).toLowerCase()!==resolve(root,'strata-vision.exe').toLowerCase())throw new Error('The vision executable must belong to the verified engine component.');}}if(!entry.ready){const error=missingFilesError(args.model,entry.missing);append(args.model,error.details[0]);throw error;}
++  repairAllControlPaths();await refresh(true);if(job.state!=='running')return;let {entry,path:configFile}=recordFile(args.model);if(entry.retired)throw new Error(entry.retired.refusal);let config=checkedSettingsConfig(readFileSync(configFile,'utf8'));legacyLocalConfig(config,legacyProfile,args,legacyOwnerHeld?.directories);if(packaged&&(!isNativeStrata(config)||legacyProfile?.model===args.model)){const engine=await control.engine();if(!engine.usable)throw new Error(ENGINE_NOT_RECOGNISED+(engine.notice?` ${engine.notice}`:''));if(legacyProfile&&args.model===legacyProfile.model){const root=engine.engine?.root;if(!root||!isAbsolute(root))throw new Error('The verified engine component has no absolute directory.');verifyLegacyComponent(root,legacyOwnerHeld);const blocked=new Set(['cudart64_12.dll','cublas64_12.dll','cublaslt64_12.dll','libomp.dll','msvcp140_atomic_wait.dll','msvcp140.dll','vcomp140.dll','vcruntime140_1.dll','vcruntime140.dll']);if(readdirSync(root).some(name=>blocked.has(name.toLowerCase())))throw new Error('An unverified DLL shadows the reviewed runtime libraries.');if(config.vision?.exe&&resolve(config.vision.exe).toLowerCase()!==resolve(root,'strata-vision.exe').toLowerCase())throw new Error('The vision executable must belong to the verified engine component.');}}if(!entry.ready){const error=missingFilesError(args.model,entry.missing);append(args.model,error.details[0]);throw error;}
++  if(legacyProfile?.model!==args.model && await refreshStaleUntouched(job,args,entry,config)){if(job.state!=='running')return;({entry,path:configFile}=recordFile(args.model));config=checkedSettingsConfig(readFileSync(configFile,'utf8'));job.summary='Loading the model…';job.details=undefined;emit();}
    if(externalRunning().length)throw new Error('A Strata server is already running outside this UI. Stop it before loading here, or connect its API in Settings → Models.');
    if(args.multiple&&instances.size>=8)throw new Error('Unload an instance before adding another. Up to eight native instances can run here.');
    /* Ling-3.2-Air's Expert skip chosen in this Load is saved with the model, as the Terminal's `--expert-skip` saves it (the pair in the args and in user_args), so it is still there after a restart and in the Terminal. A Load that carries no choice leaves the saved config alone. */
-@@ -1039,20 +1076,37 @@ return {summary:result.summary??(customRow?'Removed from Strata. Your model file
+@@ -1067,23 +1104,40 @@ return {summary:result.summary??(customRow?'Removed from Strata. Your model file
    await prepareDrafter(job,args,cfg,configFile,drafts,{noSplit});if(job.state!=='running')return;
    const fingerprint=createHash('sha256').update(JSON.stringify({...cfg,api_key:undefined,port:undefined})).digest('hex');
    const placement=Array.isArray(cfg.gpu)?cfg.gpu:cfg.gpu===undefined?[]:[cfg.gpu];const matching=[...instances.values()].find(i=>i.model===args.model&&JSON.stringify(i.gpus)===JSON.stringify(placement));
@@ -1743,13 +1749,16 @@ index 1d5906c9ca4b3f01636385f798a9cc4218c90f89..23ff5b528f46f7820ae87a3222ee3cd6
 +  const key=cfg.api_key;
    await refreshDraftLayer(job,args,configFile,config);if(job.state!=='running')return;   /* the engines this load replaces are stopped now: Qwen's new draft layer goes in before this model starts (never while its engine runs) */
    writeFileSync(configPath,JSON.stringify(cfg,null,2),{mode:0o600});
--  const instance={id,apiModelId,fingerprint,...(drafterOffer?{drafterOffer}:{}),...(drafterMissing?{drafterMissing}:{}),loadArgs:normalizeLoadArgs(args,cfg.port),context:entry.context??0,aliases:cfg.aliases??[],arch:isHy4(cfg)?'hy4flash':isInkling(cfg)?'inkling2_loop':isNemochonk(cfg)?NEMOCHONK_ARCH:isLing32(cfg)?LING32_ARCH:isQwen4(cfg)?QWEN4_ARCH:(cfg.arch??null),vision:isNativeStrata(cfg)&&!qwen4ReadsWithASection(cfg)?!!nativeStrataVisionShard(cfg):!!cfg.vision,...(isQwen4(cfg)?{visionReady:qwen4VisionReadyFor(cfg,undefined,controlPictures(args.model))}:{}),resourceProfile:cfg.ui_resource_profile??null,model:args.model,...(entry.custom===true?{custom:true}:{}),label:((entry.custom===true&&(entry.display_name||entry.model_name))||friendlyModelName(snapshot.catalog,args.model))??entry.model_name??args.model,port:cfg.port,gpus:Array.isArray(cfg.gpu)?cfg.gpu:cfg.gpu===undefined?[]:[cfg.gpu],status:'loading',phase:'loading',parallel:cfg.parallel??1,mcpServers:cfg.mcp_servers??cfg.mcpServers??{},mcpTimeoutS:cfg.mcp_timeout_s??null,key,configPath,loadedAt:new Date().toISOString(),metrics:null,error:null,...(picturesNote?{picturesNote}:{})};
 +  const runSettings=nativeRunSettings(cfg);
-+  const instance={id,apiModelId,fingerprint,...(drafterOffer?{drafterOffer}:{}),...(drafterMissing?{drafterMissing}:{}),loadArgs:normalizeLoadArgs(args,cfg.port),context:runSettings.context??entry.context??0,runSettings,aliases:cfg.aliases??[],arch:isHy4(cfg)?'hy4flash':isInkling(cfg)?'inkling2_loop':isNemochonk(cfg)?NEMOCHONK_ARCH:isLing32(cfg)?LING32_ARCH:isQwen4(cfg)?QWEN4_ARCH:(cfg.arch??null),vision:isNativeStrata(cfg)&&!qwen4ReadsWithASection(cfg)?!!nativeStrataVisionShard(cfg):!!cfg.vision,...(isQwen4(cfg)?{visionReady:qwen4VisionReadyFor(cfg,undefined,controlPictures(args.model))}:{}),resourceProfile:cfg.ui_resource_profile??null,model:args.model,...(entry.custom===true?{custom:true}:{}),label:((entry.custom===true&&(entry.display_name||entry.model_name))||friendlyModelName(snapshot.catalog,args.model))??entry.model_name??args.model,port:cfg.port,gpus:Array.isArray(cfg.gpu)?cfg.gpu:cfg.gpu===undefined?[]:[cfg.gpu],status:'loading',phase:'loading',parallel:cfg.parallel??1,mcpServers:cfg.mcp_servers??cfg.mcpServers??{},mcpTimeoutS:cfg.mcp_timeout_s??null,key,configPath,loadedAt:new Date().toISOString(),metrics:null,error:null,...(picturesNote?{picturesNote}:{})};
+   const shapeCompOf=c=>{const m=/^component:([^/\\]+)/.exec(String(c?.exe??''));if(m&&m[1]!=='strata-engine')return m[1];if(isQwen4(c))return 'strata-q4-lite';if(isNemochonk(c))return 'strata-nemochonk';if(isGlimmer(c))return 'strata-glimmer';if(isDsv41(c))return 'strata-dsv41';if(isLing32(c))return 'strata-ling32';if(isInkling(c))return 'strata-inkling';if(isHy4(c))return 'strata-hy4';return null;};
+   const shapeComp=shapeCompOf(cfg);
+   const instanceEngineVersion=(shapeComp&&snapshot.engine?.shapes?.find(s=>s.component===shapeComp&&s.version)?.version)||engineVersionOfExe(cfg.exe)||snapshot.engine?.version||snapshot.installed?.engine?.version||null;
+-  const instance={id,apiModelId,fingerprint,...(instanceEngineVersion?{engineVersion:instanceEngineVersion}:{}),...(drafterOffer?{drafterOffer}:{}),...(drafterMissing?{drafterMissing}:{}),loadArgs:normalizeLoadArgs(args,cfg.port),context:entry.context??0,aliases:cfg.aliases??[],arch:isHy4(cfg)?'hy4flash':isInkling(cfg)?'inkling2_loop':isDsv41(cfg)?DSV41_ARCH:isGlimmer(cfg)?GLIMMER_ARCH:isNemochonk(cfg)?NEMOCHONK_ARCH:isLing32(cfg)?LING32_ARCH:isQwen4(cfg)?QWEN4_ARCH:(cfg.arch??null),vision:isNativeStrata(cfg)&&!qwen4ReadsWithASection(cfg)?!!nativeStrataVisionShard(cfg):!!cfg.vision,...(isQwen4(cfg)?{visionReady:qwen4VisionReadyFor(cfg,undefined,controlPictures(args.model))}:{}),resourceProfile:cfg.ui_resource_profile??null,model:args.model,...(entry.custom===true?{custom:true}:{}),label:((entry.custom===true&&(entry.display_name||entry.model_name))||friendlyModelName(snapshot.catalog,args.model))??entry.model_name??args.model,port:cfg.port,gpus:Array.isArray(cfg.gpu)?cfg.gpu:cfg.gpu===undefined?[]:[cfg.gpu],status:'loading',phase:'loading',parallel:cfg.parallel??1,mcpServers:cfg.mcp_servers??cfg.mcpServers??{},mcpTimeoutS:cfg.mcp_timeout_s??null,key,configPath,loadedAt:new Date().toISOString(),metrics:null,error:null,...(picturesNote?{picturesNote}:{})};
++  const instance={id,apiModelId,fingerprint,...(instanceEngineVersion?{engineVersion:instanceEngineVersion}:{}),...(drafterOffer?{drafterOffer}:{}),...(drafterMissing?{drafterMissing}:{}),loadArgs:normalizeLoadArgs(args,cfg.port),context:runSettings.context??entry.context??0,runSettings,aliases:cfg.aliases??[],arch:isHy4(cfg)?'hy4flash':isInkling(cfg)?'inkling2_loop':isDsv41(cfg)?DSV41_ARCH:isGlimmer(cfg)?GLIMMER_ARCH:isNemochonk(cfg)?NEMOCHONK_ARCH:isLing32(cfg)?LING32_ARCH:isQwen4(cfg)?QWEN4_ARCH:(cfg.arch??null),vision:isNativeStrata(cfg)&&!qwen4ReadsWithASection(cfg)?!!nativeStrataVisionShard(cfg):!!cfg.vision,...(isQwen4(cfg)?{visionReady:qwen4VisionReadyFor(cfg,undefined,controlPictures(args.model))}:{}),resourceProfile:cfg.ui_resource_profile??null,model:args.model,...(entry.custom===true?{custom:true}:{}),label:((entry.custom===true&&(entry.display_name||entry.model_name))||friendlyModelName(snapshot.catalog,args.model))??entry.model_name??args.model,port:cfg.port,gpus:Array.isArray(cfg.gpu)?cfg.gpu:cfg.gpu===undefined?[]:[cfg.gpu],status:'loading',phase:'loading',parallel:cfg.parallel??1,mcpServers:cfg.mcp_servers??cfg.mcpServers??{},mcpTimeoutS:cfg.mcp_timeout_s??null,key,configPath,loadedAt:new Date().toISOString(),metrics:null,error:null,...(picturesNote?{picturesNote}:{})};
    /* Another model on the same graphics card: the engine takes the card's free memory, so a second one usually finds none. Loading goes on (recommend, never force); if it fails, the reason is said. */
    const sharedWith=instance.gpus.length?[...instances.values()].find(i=>i.id!==id&&i.status!=='error'&&i.model!==args.model&&i.gpus.some(g=>instance.gpus.includes(g))):null;
    const sharedSentence=sharedWith?`GPU ${instance.gpus.find(g=>sharedWith.gpus.includes(g))+1} is already used by ${sharedWith.label}, so this model did not fit there. Load it on another GPU, or unload ${sharedWith.label} first.`:null;
-@@ -1082,7 +1136,7 @@ return {summary:result.summary??(customRow?'Removed from Strata. Your model file
+@@ -1113,7 +1167,7 @@ return {summary:result.summary??(customRow?'Removed from Strata. Your model file
      finally{for(const f of [input,output]){try{rmSync(f,{force:true});}catch{/* best effort */}}}
      return value;
     };
@@ -1758,7 +1767,7 @@ index 1d5906c9ca4b3f01636385f798a9cc4218c90f89..23ff5b528f46f7820ae87a3222ee3cd6
     /* A Control whose wait ran out has NOT stopped the engine: `runtime start` answers "startup_wait_expired" (exit 8), or "runtime operation wait expired" when the owner was too busy to answer in time, while the engine is still loading (#5177 #4293). That is not a failure: Control is asked, and a start it still reports as starting (or ready) is kept and watched below instead of being stopped and marked failed. */
     const stillLoading=async e=>{if(!/startup_wait_expired|runtime operation wait expired/i.test(String(e?.message??'')+JSON.stringify(e?.output??'')))return false;if(!instance.profile||typeof control.status!=='function'||job.state!=='running')return false;try{const st=await control.status(instance.profile);return st?.state==='starting'||st?.state==='ready';}catch{return false;}};
     started=startWith(cfg);
-@@ -1090,7 +1144,7 @@ return {summary:result.summary??(customRow?'Removed from Strata. Your model file
+@@ -1121,7 +1175,7 @@ return {summary:result.summary??(customRow?'Removed from Strata. Your model file
     try{await started;}catch(firstError){let error=firstError;
      /* A settings, profile or run file an elevated run made can be closed to this user: repair the access in Strata's own folders and start again (this is not the memory try below). */
      const isAccess=e=>/PermissionError|access is denied|EACCES/i.test(String(e?.message??'')+JSON.stringify(e?.output??''));
@@ -1767,7 +1776,7 @@ index 1d5906c9ca4b3f01636385f798a9cc4218c90f89..23ff5b528f46f7820ae87a3222ee3cd6
      if(error&&await stillLoading(error)){adopted=true;error=null;}
      if(error&&sharedSentence&&!isAccess(error)){instance.status='error';instance.error=sharedSentence;emit();throw new Error(sharedSentence);}
      if(error){const said=humanStartError(error);
-@@ -1136,7 +1190,7 @@ return {summary:result.summary??(customRow?'Removed from Strata. Your model file
+@@ -1167,7 +1221,7 @@ return {summary:result.summary??(customRow?'Removed from Strata. Your model file
    for(let port=base;port<=Math.min(65535,base+20);port++){
     if(!allow8080&&port===8080)continue;
     if([...instances.values()].some(i=>i.port===port)){if(requested)throw new Error('This private engine port is already in use. Choose another model server port in Settings → General, or stop the other program.');continue;}
@@ -1776,7 +1785,7 @@ index 1d5906c9ca4b3f01636385f798a9cc4218c90f89..23ff5b528f46f7820ae87a3222ee3cd6
     if(available)return port;
     if(requested)throw new Error('This private engine port is already in use. Choose another model server port in Settings → General, or stop the other program.');
    }
-@@ -1517,7 +1571,7 @@ return {summary:result.summary??(customRow?'Removed from Strata. Your model file
+@@ -1548,7 +1602,7 @@ return {summary:result.summary??(customRow?'Removed from Strata. Your model file
    if(snapshot.available||closing||!OPERATION_KINDS.includes(kind)||(packaged&&(COMPONENT_KINDS.includes(kind)||kind==='restart-models')))return operationNow(kind,args);
    return waitForConnection().then(()=>operationNow(kind,args));
   }
@@ -1785,7 +1794,7 @@ index 1d5906c9ca4b3f01636385f798a9cc4218c90f89..23ff5b528f46f7820ae87a3222ee3cd6
   /* ---- The models folder card (0.2.2): what a picked folder means, and the three choices. The copying is Control's (strata models move). ---- */
   const currentModelsFolder=()=>preferences.downloadDirectory??(modelsDirectory?modelsDirectory():snapshot.installed?.data_folder)??null;
   const moveFile=()=>join(directory,'models-move.cancel');
-@@ -1632,12 +1686,12 @@ return {summary:result.summary??(customRow?'Removed from Strata. Your model file
+@@ -1663,12 +1717,12 @@ return {summary:result.summary??(customRow?'Removed from Strata. Your model file
    /* What a job started with a signal ends first. The drafter and the picture reader are fetched (and packed, for minutes) by a Control program under the job's engineAbort / abort: only job.abort was
       aborted here, so a quit during "Prepare and load" at that step left the drafter download running and writing (0.2.16 retest, p1004: the disk fell to 13 GB free after the app had stopped). */
    for(const job of jobs.values()){job.abort?.abort();job.engineAbort?.abort();}
@@ -1953,7 +1962,7 @@ index 0000000000000000000000000000000000000000..a6fd4af63c9bb27e2d93eb07aa271ab4
 +  };
 +}
 diff --git a/app/host/server/native-settings.mjs b/app/host/server/native-settings.mjs
-index 430f9207225a4332c97784d7dba115f2eda21ad7..f74d1da8a9c839d9de8e32d08ba4a550773c5b7c 100644
+index 77a0cc3ad7b493d5f24ea3d90e3fa893b4c88dca..583d9a8b513752dd3ef030dff2804dbd213f1448 100644
 --- a/app/host/server/native-settings.mjs
 +++ b/app/host/server/native-settings.mjs
 @@ -1,5 +1,6 @@
@@ -1963,7 +1972,7 @@ index 430f9207225a4332c97784d7dba115f2eda21ad7..f74d1da8a9c839d9de8e32d08ba4a550
  /** Editable native keys. Unknown config keys and program paths stay intact. */
  /* The Drafting hint, word for word, with the size of the drafter this model would really fetch (the tuned one is 0.34 GB, 0.52 on an Arc card; the stock one 1.2). */
  export function draftingHint(gb=1.2){const size=Number.isFinite(Number(gb))&&Number(gb)>0?Number(gb):1.2;return `Which drafter guesses words ahead to make answers faster, one at a time. Auto (recommended) is DFlash2 for Qwen3.8-Flash-Next where the engine has it, the MTP otherwise; on two or more identical graphics cards that the all-cards split engine takes, it is that engine with the MTP draft layer. DFlash2 downloads a ${size} GB drafter once, the MTP its draft layer once. With Auto, several requests at once use the MTP. If you choose DFlash2 yourself, it runs with the number of requests you set. If DFlash2 cannot run, the MTP is used alone and Details says why. Off turns the drafter off.`;}
-@@ -113,7 +114,7 @@ export function withPromptCacheSpread(args){
+@@ -115,7 +116,7 @@ export function withPromptCacheSpread(args){
  export function withoutPromptCacheSpread(args){
   return (args??[]).map(String).filter(a=>a!=='--prompt-cache-spread');
  }
@@ -1972,7 +1981,7 @@ index 430f9207225a4332c97784d7dba115f2eda21ad7..f74d1da8a9c839d9de8e32d08ba4a550
   if(!values||typeof values!=='object'||Array.isArray(values))throw new Error('Native settings must be an object.');
   const result={};
   for(const [key,value] of Object.entries(values)){
-@@ -121,13 +122,14 @@ export function validateNativeSettings(values){
+@@ -123,13 +124,14 @@ export function validateNativeSettings(values){
    if(key==='args'){if(!Array.isArray(value)||value.length>200||value.some(v=>typeof v!=='string'||v.length>4000||/[\n\r\0]/.test(v))||value.some(v=>['--host','--port','--api-key'].includes(v)))throw new Error('Engine arguments must be text values. Network access stays managed by Strata.');result.args=[...value];continue;}
    if(key==='env'){if(!value||typeof value!=='object'||Array.isArray(value))throw new Error('Engine environment must be an object.');const env={};for(const [name,text] of Object.entries(value)){if(!ENV_FLAG.test(name)||typeof text!=='string'||text.length>4000||text.includes('\0'))throw new Error('Use STRATA_ environment flags with text values.');env[name]=text;}result.env=env;continue;}
    if(key==='sampling'){if(!value||typeof value!=='object'||Array.isArray(value))throw new Error('Sampling must be an object.');const limits={temperature:[0,10],top_p:[Number.MIN_VALUE,1],top_k:[1,64],min_p:[0,1],repetition_penalty:[Number.MIN_VALUE,10],presence_penalty:[0,10],frequency_penalty:[0,10],penalty_last_n:[0,1048576],seed:[1,2147483647]};for(const [name,n] of Object.entries(value)){if(name==='experimental_speed_projection'){if(typeof n!=='boolean')throw new Error('Speed projection must be on or off.');continue;}if(!limits[name]||!Number.isFinite(n)||(['top_k','seed','penalty_last_n'].includes(name)&&!Number.isInteger(n))||n<limits[name][0]||n>limits[name][1])throw new Error(`Choose a valid sampling ${name}.`);}result.sampling={...value};continue;}

@@ -1,19 +1,19 @@
 diff --git a/engine/cmake/strata_gpu_engine.cmake b/engine/cmake/strata_gpu_engine.cmake
-index 3ac697e1e..4284c38b8 100644
+index c29380c94704402ff3867afe60c23b64888af308..78301bd15c21ff7d8bea6011d84a1418761e26a1 100644
 --- a/engine/cmake/strata_gpu_engine.cmake
 +++ b/engine/cmake/strata_gpu_engine.cmake
-@@ -594,6 +594,9 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
+@@ -610,6 +610,9 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
    target_link_libraries(dflash2_attn_bench PRIVATE strata_kernels ${_strata_gpu_runtime_target})
  
    add_executable(strata src/program/generate.cpp)
 +  if(MSVC)
 +    target_link_options(strata PRIVATE /PDBALTPATH:strata.pdb)
 +  endif()
-   strata_utf8_manifest(strata)
-   if(MSVC)
-     # Match Linux's 8 MiB default thread stack so wide-window builds never approach the 1 MiB MSVC default.
+   add_executable(ud_kv_check EXCLUDE_FROM_ALL tests/ud_kv_check.cpp)
+   target_include_directories(ud_kv_check PRIVATE ${_strata_gpu_include_directories})
+   target_link_libraries(ud_kv_check PRIVATE strata_engine strata_prefill strata_spec ${_strata_gpu_runtime_target})
 diff --git a/engine/src/qwen35/q36_engine.cu b/engine/src/qwen35/q36_engine.cu
-index ac5208379..d7f9719df 100644
+index ac52083798c7c432520725d08db0da7a312cd25c..d7f9719dfaec00c9aad3429ae66dc55389399bfd 100644
 --- a/engine/src/qwen35/q36_engine.cu
 +++ b/engine/src/qwen35/q36_engine.cu
 @@ -83,7 +83,7 @@ namespace FQ = strata::prefill::fused_q36;      // the fused kernels for Qwen3.6

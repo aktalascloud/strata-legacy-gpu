@@ -1,8 +1,8 @@
 diff --git a/engine/src/kernels/cuda/fused_gr.cu b/engine/src/kernels/cuda/fused_gr.cu
-index 2e21492c3..c206bd9be 100644
+index f20014c9a1c49027e5ad36f311ee8a3a342d5aea..5e52173eda2c00a3abb4594e26e3b270a9b0ddb1 100644
 --- a/engine/src/kernels/cuda/fused_gr.cu
 +++ b/engine/src/kernels/cuda/fused_gr.cu
-@@ -2437,6 +2437,122 @@ __global__ void __launch_bounds__(THREADS) gr_up_q8_kernel(GrMulti m, const floa
+@@ -2567,6 +2567,122 @@ __global__ void __launch_bounds__(THREADS) gr_up_q8_kernel(GrMulti m, const floa
  }
  
  
@@ -125,7 +125,7 @@ index 2e21492c3..c206bd9be 100644
  // STRATA_HC_Q8 on HIP gfx12: gr_up_q8_kernel with 32 columns / 512 threads a block, so a block owns a whole q8_1 group
  // (STRATA_QFUSE_HC: no counter, no fence; the same arithmetic per value as gr_up_q8_kernel)
  template <int T, int G = 1>
-@@ -5808,6 +5924,20 @@ template <int T> void launch_q8_t(const GrMulti& m, float* part, float* ssg, cud
+@@ -5939,6 +6055,20 @@ template <int T> void launch_q8_t(const GrMulti& m, float* part, float* ssg, cud
      }();
      const bool ts = (ts_env >= 0) ? (ts_env != 0) : hc_q8_sm80_fast();
      const bool pfs = (pfs_env >= 0) ? (pfs_env != 0) : hc_q8_sm80_fast();

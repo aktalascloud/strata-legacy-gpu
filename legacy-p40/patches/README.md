@@ -1,6 +1,6 @@
 # Strata Desktop · P40
 
-База / Base [69332f62e](https://github.com/Niko1221/Strata/tree/69332f62ec804194c8c32070e49c8bf4610a96a8). Порядок и SHA-256 в [index.json](index.json). Apply each patch once from the upstream repository root in index order. The desktop branch already includes them.
+База / Base [715c2c3b1](https://github.com/Niko1221/Strata/tree/715c2c3b1d19d4b87b1a930e20a3286d25765d11). Порядок и SHA-256 в [index.json](index.json). Apply each patch once from the upstream repository root in index order. The desktop branch already includes them.
 
 | Патч / Patch | Назначение / Purpose |
 |---|---|
@@ -24,3 +24,7 @@
 [Engine 07](engine/07-iq4-prefill-threshold.patch) · Порог объединения операций на префилле IQ4_XS / STRATA_PF_FUSION_MIN_T limits four opt-in fusion paths to chunks of at least 512 tokens in the Swift IQ4_XS profile. Unset retains upstream behavior.
 
 [Engine 08](engine/08-portable-diagnostics.patch) · Убирает путь сборки из диагностики CUDA и ссылки на PDB / Omit local build paths from CUDA errors and the Windows PDB reference.
+
+[Engine 09](engine/09-dflash2-image-key.patch) · [Strata #10884](https://github.com/Niko1221/Strata/pull/10884) · Кэш DFlash2 сверяет изображения при возврате к диалогу / Match image keys when restoring the draft ring.
+
+[Desktop 05](desktop/05-swarm.patch) · Роли Роя, локальный помощник, резерв при лимите, Ponytail / Chat swarm roles, local helper, quota fallback and Ponytail.

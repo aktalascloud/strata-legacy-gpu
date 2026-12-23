@@ -1,8 +1,8 @@
 diff --git a/docs/DETAILS.md b/docs/DETAILS.md
-index 4ba05daa1..ee6262f45 100644
+index 21f2f99d3bc4067280f8f7592cdd380eda034438..5fd4b8c7a249b4379d6bdb651389410c62fd0b0a 100644
 --- a/docs/DETAILS.md
 +++ b/docs/DETAILS.md
-@@ -862,8 +862,10 @@ A request that continues a chat reads only the part after what the engine alread
+@@ -889,8 +889,10 @@ A request that continues a chat reads only the part after what the engine alread
  checkpoints in RAM (up to 6, about 118 MB each, taken at the start of each new assistant turn and every 16K prompt tokens). A
  checkpoint is used only when the prompt starts with exactly its tokens and pictures. The oldest checkpoint, in practice
  the end of the system prompt that every chat of a client shares, is kept for good, so a new chat that shares the prefix
@@ -16,10 +16,10 @@ index 4ba05daa1..ee6262f45 100644
  | Option | Effect |
  | --- | --- |
 diff --git a/engine/cmake/backends/cpu.cmake b/engine/cmake/backends/cpu.cmake
-index 9872eee84..17aca77dc 100644
+index 20e1e26e079785eaff6af7f38f382d84ce538592..16f4be587d08b10d8ecc1022af2c4bb6ea553109 100644
 --- a/engine/cmake/backends/cpu.cmake
 +++ b/engine/cmake/backends/cpu.cmake
-@@ -119,6 +119,9 @@ if(STRATA_BUILD_TESTS OR STRATA_BUILD_CONVERSATION_TESTS)
+@@ -131,6 +131,9 @@ if(STRATA_BUILD_TESTS OR STRATA_BUILD_CONVERSATION_TESTS)
    add_executable(message_boundary_test src/program/message_boundary_test.cpp)
    target_include_directories(message_boundary_test PRIVATE include)
    add_test(NAME message_boundary_test COMMAND message_boundary_test)
@@ -31,7 +31,7 @@ index 9872eee84..17aca77dc 100644
    target_include_directories(reply_branch_test PRIVATE include)
 diff --git a/engine/include/strata/program/root_boundary.hpp b/engine/include/strata/program/root_boundary.hpp
 new file mode 100644
-index 000000000..646610e15
+index 0000000000000000000000000000000000000000..646610e1524f207a5681ca77067783d2895732b4
 --- /dev/null
 +++ b/engine/include/strata/program/root_boundary.hpp
 @@ -0,0 +1,47 @@
@@ -83,10 +83,10 @@ index 000000000..646610e15
 +
 +} // namespace strata::program
 diff --git a/engine/src/program/generate.cpp b/engine/src/program/generate.cpp
-index 18a3684b8..d3906d2c6 100644
+index 0fa6b11b8389e503e9e16d389c85720ed36d0ea3..d560e65d122e43dff07405f4b51ea52c70cabcbd 100644
 --- a/engine/src/program/generate.cpp
 +++ b/engine/src/program/generate.cpp
-@@ -166,6 +166,7 @@
+@@ -187,6 +187,7 @@
  #include "strata/program/prefill_plan.hpp"
  #include "strata/program/draft_kv_plan.hpp"
  #include "strata/program/message_boundary.hpp"
@@ -94,7 +94,7 @@ index 18a3684b8..d3906d2c6 100644
  #include "strata/program/reply_branch.hpp"
  #include "strata/spec/draft_policy.hpp"
  #include "strata/spec/draft_vocab.hpp"
-@@ -27865,13 +27866,17 @@ int main(int argc, char** argv) {
+@@ -31731,13 +31732,17 @@ int main(int argc, char** argv) {
              // is cheaper to read again than the extra part costs (~0.3 s).
              const int64_t last_turn = turn_at;   // ckpt=0 drops the split there, the root is still looked for before it
              if (!req_ckpt) turn_at = -1;
@@ -117,9 +117,9 @@ index 18a3684b8..d3906d2c6 100644
 +                if (rb.system_end > read_from) system_at = rb.system_end;
 +            }
              static const bool message_checkpoint = [] {
-                 const char* e = std::getenv("STRATA_CACHE_MESSAGE_BOUNDARY");
+                 const char* e = ::strata::program::RuntimeConfig::value("STRATA_CACHE_MESSAGE_BOUNDARY");
                  return e != nullptr && std::atoi(e) != 0;
-@@ -27904,10 +27909,10 @@ int main(int argc, char** argv) {
+@@ -31770,8 +31775,9 @@ int main(int argc, char** argv) {
                                   "%lld)\n", (long long) req_pin, (long long) read_from);
              }
              std::vector<int64_t> cuts = {reread_to, root_at, message_at, turn_at, n - 1};
@@ -127,22 +127,20 @@ index 18a3684b8..d3906d2c6 100644
 -                cuts.push_back(pin_at);
 +            if (pin_at >= 0) cuts.push_back(pin_at);
 +            if (system_at >= 0) cuts.push_back(system_at);
-+            if (pin_at >= 0 || system_at >= 0)
++            if (pin_at >= 0 || system_at >= 0) {
                  std::sort(cuts.begin(), cuts.end());   // the skipped -1s first, n - 1 still last
--            }
-             int64_t at = read_from;
-             // STRATA_ADMIT_MERGE_FIRST: the last part, when it goes through the windows, leaves its last tokens (up to
-             // max_t with the last prompt token) to the first window, which starts at merge_at (-1: the first window
-@@ -27918,7 +27923,7 @@ int main(int argc, char** argv) {
+             }
+             if (strata::prefill::suffix_batch_enabled() && !co_set.empty() && admit_slot >= 0 && req_imgs.empty() &&
+@@ -31803,7 +31809,7 @@ int main(int argc, char** argv) {
              auto merge_from = [&](int64_t a0, int64_t to) -> int64_t {
                  if (!admit_merge_first_env() || admit_slot < 0 || max_new != 1 || batch_mtp || pipe) return -1;
                  if (hist_n > 0 && !pen_prompt) return -1;   // #4590: the merged window's prompt rows would join the reply-only penalty window
 -                if (to != n - 1 || to == turn_at || to == root_at || to == message_at || to == pin_at) return -1;
 +                if (to != n - 1 || to == turn_at || to == root_at || to == system_at || to == message_at || to == pin_at) return -1;
                  if (!req_imgs.empty() || kvg.on || peer.valid() || remote_caches || remote_opt || fs_swap) return -1;
-                 if (std::getenv("STRATA_LOGPOS") != nullptr) return -1;
+                 if (::strata::program::RuntimeConfig::value("STRATA_LOGPOS") != nullptr) return -1;
                  if (host_res.empty() || !pending.empty() ||
-@@ -27997,8 +28002,9 @@ int main(int argc, char** argv) {
+@@ -31912,8 +31918,9 @@ int main(int argc, char** argv) {
                      break;
                  }
                  at = to;
@@ -156,7 +154,7 @@ index 18a3684b8..d3906d2c6 100644
                          return 1;
 diff --git a/engine/src/program/root_boundary_test.cpp b/engine/src/program/root_boundary_test.cpp
 new file mode 100644
-index 000000000..d42a254b2
+index 0000000000000000000000000000000000000000..d42a254b234d8b6ce80f883289c8f9bd1604741a
 --- /dev/null
 +++ b/engine/src/program/root_boundary_test.cpp
 @@ -0,0 +1,60 @@
@@ -221,10 +219,10 @@ index 000000000..d42a254b2
 +    std::printf("root_boundary_test OK (%d checks)\n", checks);
 +}
 diff --git a/engine/sycl/src/program/generate.cpp b/engine/sycl/src/program/generate.cpp
-index a03f3c970..75f839a0b 100644
+index 55672036f504b8d87c50d4c2df89d5e78e037c20..402ac3341a004b6ae1bb370fd96ba9d6e759974f 100644
 --- a/engine/sycl/src/program/generate.cpp
 +++ b/engine/sycl/src/program/generate.cpp
-@@ -96,6 +96,7 @@ namespace strata::prefill { bool set_ep_peer(Prefill& pf, int device, core::Expe
+@@ -103,6 +103,7 @@ namespace strata::prefill { bool set_ep_peer(Prefill& pf, int device, core::Expe
  #include "strata/program/logits_selection.hpp"
  #include "strata/program/conv_cache.hpp"
  #include "strata/program/message_boundary.hpp"
@@ -232,7 +230,7 @@ index a03f3c970..75f839a0b 100644
  #include "strata/spec/draft_policy.hpp"
  #include "strata/spec/draft_source.hpp"
  #include "strata/spec/suffix_drafter.hpp"
-@@ -12775,13 +12776,17 @@ int main(int argc, char **argv) try {
+@@ -13188,13 +13189,17 @@ int main(int argc, char **argv) try {
              // is cheaper to read again than the extra part costs (~0.3 s).
              const int64_t last_turn = turn_at;   // ckpt=0 drops the split there, the root is still looked for before it
              if (!req_ckpt) turn_at = -1;
@@ -257,7 +255,7 @@ index a03f3c970..75f839a0b 100644
              static const bool message_checkpoint = [] {
                  const char* e = std::getenv("STRATA_CACHE_MESSAGE_BOUNDARY");
                  return e != nullptr && std::atoi(e) != 0;
-@@ -12794,7 +12799,12 @@ int main(int argc, char **argv) try {
+@@ -13207,7 +13212,12 @@ int main(int argc, char **argv) try {
                  ? strata::program::message_checkpoint_boundary(ids, resume, turn_at, o.turn_token,
                                                                 8192, 16384) : -1;
              int64_t at = read_from;
@@ -271,7 +269,7 @@ index a03f3c970..75f839a0b 100644
                  if (to <= at) continue;
                  err.clear();
                  const bool win = windows_ok(at, to);
-@@ -12829,8 +12839,9 @@ int main(int argc, char **argv) try {
+@@ -13242,8 +13252,9 @@ int main(int argc, char **argv) try {
                      break;
                  }
                  at = to;

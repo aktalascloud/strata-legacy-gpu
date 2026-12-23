@@ -8,11 +8,13 @@ import { consultSwarm, selectSwarmHelpers } from '../server/freellm-swarm.mjs';
 import { isLanKobold } from '../server/lan-kobold.mjs';
 import { createModelProviders } from '../server/model-providers.mjs';
 
-const selection = FREELLM_MODELS.map(modelId => ({ connectionId: 'kilo', modelId }));
+const allFree = FREELLM_MODELS.map(modelId => ({ connectionId: 'kilo', modelId }));
 const resolve = row => ({
   connection: { kind: 'provider', provider: 'freellm', protocol: 'openai-chat', baseUrl: FREELLM_URL },
   model: { id: row.modelId, name: row.modelId },
 });
+
+const selection = allFree.slice(0, 3);
 
 test('an existing FreeLLM connection can use the replacement for an unavailable model', t => {
   const directory = mkdtempSync(join(tmpdir(), 'strata-swarm-replacement-'));
@@ -106,12 +108,12 @@ test('a KoboldCpp swarm helper can turn thinking off without advertised reasonin
       plan: async () => '["Give a short answer"]',
     });
     assert.equal(requests.at(-1).reasoning_effort, reasoning === null ? 'none' : undefined);
-    assert.deepEqual(notes, [{ model: modelId, answer: 'Ready' }]);
+    assert.deepEqual(notes, [{ model: modelId, role: 'Эксперт LAN', answer: 'Ready' }]);
   }
 });
 
 test('swarm accepts distinct saved FreeLLM models at the official endpoint only', () => {
-  assert.equal(selectSwarmHelpers(selection, { resolve }).length, 3);
+  assert.equal(selectSwarmHelpers(allFree, { resolve }).length, 4);
   assert.throws(() => selectSwarmHelpers([selection[0], selection[0]], { resolve }), /distinct/);
   assert.throws(() => selectSwarmHelpers([{ connectionId: 'kilo', modelId: 'paid' }], { resolve }), /distinct/);
   for (const fields of [{ provider: 'custom' }, { baseUrl: 'http://example.test' }, { apiKey: 'key' }]) {
@@ -169,5 +171,57 @@ test('Qwen4 planner formatting does not suppress a valid set of tasks', async ()
       message: 'question', helpers, providers, signal: AbortSignal.timeout(1000), plan: async () => response,
     });
     assert.deepEqual(notes.map(row => row.answer), tasks);
+  }
+});
+
+test('Kilo can delegate to the loaded local model and limits keep the assigned role', async () => {
+  const local = {model: 'swift', label: 'Swift'};
+  const row = {connectionId:'@local', modelId:'swift'};
+  assert.throws(() => selectSwarmHelpers([row], {resolve}));
+  assert.throws(() => selectSwarmHelpers([{...row,modelId:'other'}], {resolve}, local));
+  const helpers = selectSwarmHelpers([selection[0],row], {resolve},local);
+  const calls = [], events = [];
+  const notes = await consultSwarm({
+    message:'task', helpers, signal:AbortSignal.timeout(5000), skill:'Ponytail Lite',
+    progress:(...event) => events.push(event),
+    plan:async () => '["critic","local"]',
+    providers:{stream:async () => {throw new Error('The model API is rate limited.');}},
+    localStream:async ({message,systemPrompt,onFrame}) => {
+      calls.push(message);
+      assert.match(systemPrompt,/Ponytail Lite/);
+      if(message==='critic') assert.match(systemPrompt,/Критик/);
+      onFrame({type:'delta',text:'ok'});
+    },
+  });
+  assert.equal(notes.length,2);
+  assert.equal(notes[0].model,'Swift');
+  assert.deepEqual(calls.sort(),['critic','local']);
+  assert.ok(events.some(e => e[3]==='лимит'));
+});
+
+test('all helpers limited stops and does not select a model outside the list',async () => {
+  const helpers=selectSwarmHelpers(selection.slice(0,2),{resolve});
+  const seen=new Set();
+  const notes=await consultSwarm({message:'task',helpers,signal:AbortSignal.timeout(2000),
+    plan:async ()=>'["one","two"]',
+    providers:{stream:async ({selection})=>{seen.add(selection.modelId);throw Object.assign(new Error('busy'),{status:429});}}});
+  assert.deepEqual(notes,[]);
+  assert.deepEqual([...seen],FREELLM_MODELS.slice(0,2));
+});
+
+test('temporary failure or empty response retries once on the other selected helper', async () => {
+  for (const fail of ['503', 'empty']) {
+    const helpers = selectSwarmHelpers(selection.slice(0,2), { resolve });
+    const notes = await consultSwarm({ message:'task', helpers, signal:AbortSignal.timeout(3000),
+      plan:async ()=>'["first","second"]',
+      providers:{stream: async ({selection, onFrame, message}) => {
+        if(selection.modelId === FREELLM_MODELS[0]) {
+          if(fail === '503') throw new Error('HTTP 503');
+          return;
+        }
+        onFrame({type:'delta',text:message});
+      }}});
+    assert.deepEqual(notes.map(n=>n.answer), ['first','second']);
+    assert.equal(notes[0].role,'Критик');
   }
 });

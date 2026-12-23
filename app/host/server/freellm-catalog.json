@@ -3,7 +3,8 @@
   "models": [
     { "id": "recursive/flint-v1.1:free", "name": "Flint v1.1", "replaces": ["meta/muse-ember-1.1:free", "prime-intellect/intellect-4:free"] },
     { "id": "upstage/solar-mini-4-5-free", "name": "Solar Mini 4.5 · AA 23", "replaces": "reflection/beam-contributor" },
-    { "id": "nvidia/nemotron-3.5-super-vl:free", "name": "Nemotron 3.5 Super VL · AA 13", "replaces": "nvidia/nemotron-3.5-lightning:free" }
+    { "id": "nvidia/nemotron-3.5-super-vl:free", "name": "Nemotron 3.5 Super VL · AA 13", "replaces": "nvidia/nemotron-3.5-lightning:free" },
+    { "id": "nvidia/nemotron-3-ultra-550b-a55b:free", "name": "Nemotron 3 Ultra 550B" }
   ],
   "orchestrators": [
     "swift-1.5-iq3-s",

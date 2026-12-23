@@ -30,7 +30,7 @@ import { readHistoryPictures, lostPicturesNote } from './history-pictures';
 import { applyNativeEvent, nativeState } from './native';
 import { pictureStatus } from './pictures';
 import { noModelNotice } from './no-model';
-import { canSendToFreeLlm, isSwarmOrchestrator, selectedFreeLlmHelpers } from './free-llm-helpers';
+import { canSendToFreeLlm, swarmChoices, sameModel } from './free-llm-helpers';
 import { taskHandoverMessage, taskHandoverTitle, chatHandoverMessage, chatHandoverTitle } from './task-handover';
 import type { Task } from './tasks';
 import { postWithFolderFallback } from './folder-pick';
@@ -492,7 +492,7 @@ export function selectRemoteModel(remoteModel: RemoteModelSelection | null) {
   if (remoteModel && !state.providers?.connections.some(c => c.id === remoteModel.connectionId && c.models.some(m => m.id === remoteModel.modelId))) return;
   set({ remoteModel });
   const id = state.activeSession;
-  if (id) patchSession(id, s => ({ ...s, preferences: { ...s.preferences, remoteModel } }));
+  if (id) patchSession(id, s => ({ ...s, preferences: { ...s.preferences, remoteModel, freeLlmHelpers: [] } }));
   try { localStorage.removeItem('strata.remote-model.v1'); } catch { /* The old global choice is retired. */ }
 }
 function applyProviders(providers: ModelProviders) {
@@ -2383,10 +2383,9 @@ export async function sendMessage(text: string, options: { fromLoop?: boolean; g
   };
   try {
     const native = nativeState(), remoteModel = state.remoteModel;
-    const localOrchestrator = native?.instances.some(i => i.id === native.defaultId && isSwarmOrchestrator(i.model) && i.status === 'ready');
     const chatPrefs = state.sessions.find(s => s.id === sessionId)?.preferences;
-    const freeLlmHelpers = canSendToFreeLlm(body, { direct: options.allowFreeLlmHelpers === true, hasImages: !!pictures.length }) && !reattach && !planStart && !resume && localOrchestrator && !remoteModel && chatPrefs?.agent !== false
-      ? selectedFreeLlmHelpers(state.providers, chatPrefs?.freeLlmHelpers) : [];
+    const freeLlmHelpers = canSendToFreeLlm(body, { direct: options.allowFreeLlmHelpers === true, hasImages: !!pictures.length }) && !reattach && !planStart && !resume && chatPrefs?.freeLlmHelpers?.length
+      ? swarmChoices(state.providers, remoteModel, native?.instances.find(i => i.id === native.defaultId)).helpers.filter(h => chatPrefs?.freeLlmHelpers?.some(c => sameModel(h,c))).slice(0,4).map(({connectionId,modelId}) => ({connectionId,modelId})) : [];
     await streamPost(
       reattach ? '/api/chat/attach' : planStart ? '/api/plan/start-goal' : '/api/chat/stream',
       reattach ? { sessionId, ...(options.requestId ? { requestId: options.requestId } : {}) } : {
@@ -2408,7 +2407,7 @@ export async function sendMessage(text: string, options: { fromLoop?: boolean; g
         useTools:state.sessions.find(s=>s.id===sessionId)?.preferences?.useTools===true,
         // A chat set to plain talk (preferences.agent === false) never runs a tool: the host answers it directly.
         ...(state.sessions.find(s=>s.id===sessionId)?.preferences?.agent===false?{agent:false}:{}),
-        thinking:state.sessions.find(s=>s.id===sessionId)?.preferences?.thinking??((()=>{/* Inkling-2-Mini's default level is Low (0.2.21), Ling-3.2-Air's is Off (it thinks only when asked), the menu shows the same */const n=nativeState();const i:any=n?.instances.find((x:any)=>x.id===n.defaultId)??n?.instances[0];const is=(arch:string,name:RegExp)=>!state.remoteModel&&!!i&&(i.arch===arch||name.test(String(i.model??i.apiModelId??'')));return is('nemochonk',/^nemochonk/i)?'High':is('qwen4exp_q4_lite',/^qwen4-35b-a3b/i)?'High':is('inkling2_loop',/^inkling-2-mini/i)?'Low':is('ling32',/^ling-3\.2-air/i)?'Off':'Medium';})()),
+        thinking:state.sessions.find(s=>s.id===sessionId)?.preferences?.thinking??((()=>{/* Inkling-2-Mini's default level is Low (0.2.21), Ling-3.2-Air's is Off (it thinks only when asked), the menu shows the same */const n=nativeState();const i:any=n?.instances.find((x:any)=>x.id===n.defaultId)??n?.instances[0];const is=(arch:string,name:RegExp)=>!state.remoteModel&&!!i&&(i.arch===arch||name.test(String(i.model??i.apiModelId??'')));return is('muse-glimmer',/^(?:muse-glimmer|glimmer-)/i)?'X-High':is('nemochonk',/^nemochonk/i)?'High':is('qwen4exp_q4_lite',/^qwen4-35b-a3b/i)?'High':is('inkling2_loop',/^inkling-2-mini/i)?'Low':is('ling32',/^ling-3\.2-air/i)?'Off':'Medium';})()),
         thinkingBudget:state.sessions.find(s=>s.id===sessionId)?.preferences?.thinkingBudget??0,
         // The Mode menu's choice for this chat, read when the turn starts; the host applies it to the agent.
         mode:state.sessions.find(s=>s.id===sessionId)?.preferences?.mode??'manual',
@@ -2492,6 +2491,9 @@ export async function sendMessage(text: string, options: { fromLoop?: boolean; g
           /* the whole plan follows in a plan frame; the live status already says which step is running */
         } else if (type === 'reasoning') {
           /* applied through queueText above */
+        } else if (type === 'swarm') {
+          const key = String(frame.slot);
+          patchAssistant(m => ({ ...m, swarm: { ...m.swarm, [key]: { role: String(frame.role), model: String(frame.model), state: String(frame.state) } } }));
         } else if (type === 'notice') {
           // The host says why this chat is not using the agent. One toast per reason per page load.
           const code = String(frame.code ?? 'notice');
