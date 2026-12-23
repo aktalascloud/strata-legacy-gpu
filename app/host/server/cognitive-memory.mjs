@@ -5,6 +5,7 @@
  * semantic feature-hashed embeddings, Reciprocal Rank Fusion (RRF), file-citation staleness
  * verification, deduplication, and post-turn procedural/episodic auto-consolidation.
  */
+import { skipLearning } from './auto-experience.mjs';
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
@@ -340,7 +341,7 @@ export function createCognitiveMemoryStore({ dataDir }) {
         if (!clobberRow) { clobberRow = row; clobberBy = 'content'; }
         continue;
       }
-      if (rowVec.length === VECTOR_DIM && cosineInt8(vec, rowVec) >= 0.94) { duplicate = row; break; }
+      if (!cleanTags.includes('experience') && rowVec.length === VECTOR_DIM && cosineInt8(vec, rowVec) >= 0.94) { duplicate = row; break; }
     }
     if (!duplicate && clobberRow) {
       const shown = clobberRow.title.length > 72 ? `${clobberRow.title.slice(0, 72)}…` : clobberRow.title;
@@ -350,7 +351,7 @@ export function createCognitiveMemoryStore({ dataDir }) {
     }
 
     if (duplicate) {
-      if (source === 'auto' && duplicate.source === 'user') throw new Error('Automatic learning cannot replace a user note.');
+      if (source === 'auto' && duplicate.source !== 'auto') throw new Error('Automatic learning cannot replace a user note.');
       const mergedSource = duplicate.source === 'user' || source === 'user' ? 'user' : source === 'tool' ? 'tool' : duplicate.source;
       stmtUpdate.run(normKind, cleanTitle, cleanContent, JSON.stringify(cleanTags), JSON.stringify(citations), mergedSource, vecBuf, now, duplicate.id);
       stmtDeleteFts.run(duplicate.id);
@@ -523,7 +524,7 @@ export function createCognitiveMemoryStore({ dataDir }) {
     const saved = [];
     const msg = String(userMessage ?? '').trim();
     const hasCredential = /(?:\b(?:sk-|gh[pousr]_|github_pat_)[\w-]{10,}|-----BEGIN [^\n]*PRIVATE KEY|(?:api[_ -]?key|password|secret|bearer|пароль|ключ\s+api|токен|token|секрет)\s*(?:[:=]\s*|\s+)\S+)/iu;
-    if (hasCredential.test(msg)) return saved;
+    if (hasCredential.test(msg) || skipLearning(msg)) return saved;
     // User-confirmed corrections are project-specific. An explicit topic allows an update.
     const lesson = /^запомни урок(?:\s*\[([^\]\r\n]{1,48})\])?\s*:\s*([^\r\n]{8,800})$/iu.exec(msg);
     if (lesson && workspacePath) {
@@ -576,17 +577,32 @@ export function createCognitiveMemoryStore({ dataDir }) {
       const answerSummary = String(assistantAnswer ?? '').trim();
       if (editedFiles.length > 0 && ranShellOk && answerSummary.length >= 24 && !hasCredential.test(answerSummary) &&
           /(?:fixed|pass|resolved|added|updated|verified|исправил|проверил|добавил|обновил)/iu.test(answerSummary)) {
-        const firstSentence = answerSummary.replace(/\s+/g, ' ').slice(0, 260);
+        if (skipLearning(answerSummary)) return saved;
+        const failed = tools.some(t => check(t) && t.state === 'error');
+        const firstSentence = (failed ? 'После ошибки проверка прошла. ' : '') + answerSummary.replace(/\s+/g, ' ').slice(0, 260);
+        const command = String(tested.at(-1).args?.command ?? tested.at(-1).preview ?? '').trim();
+        const previous = list({workspacePath,limit:500}).find(m => m.scope === 'workspace' && m.source === 'auto' &&
+          m.tags.includes('failed-check') && m.title === 'Сбой · '+command);
         const res = remember({
           title: `Updated ${editedFiles.slice(0, 2).join(', ')}`,
-          content: firstSentence,
+          content: previous ? previous.content.replace('Последняя проверка завершилась ошибкой:', 'Ранее не прошла проверка:') + ' Исправлено. ' + firstSentence : firstSentence,
           kind: 'bugfix', tags: ['rsi', 'checked'],
           scope: 'workspace',
           workspacePath,
           citedFiles: editedFiles.slice(0, 6),
           source: 'auto',
         });
+        if (previous && previous.id !== res.memory.id) forget({id:previous.id,workspacePath});
         saved.push(res.memory);
+      }
+    }
+    if (workspacePath && Array.isArray(tools) && !saved.some(m => m.kind === 'bugfix')) {
+      const last = tools.findLast(t => ['pwsh','bash'].includes(t?.name));
+      const command = String(last?.args?.command ?? last?.preview ?? '').trim();
+      if (last?.state === 'error' && /^(?:npm(?:\.cmd)? (?:test|run (?:test|build|typecheck))|pytest|python -m pytest|node --test|cargo (?:check|test)|ctest|go test)(?: [\w.\/-]+)*$/i.test(command)
+          && command.length < 110 && !skipLearning(command) && msg.length > 4) {
+        saved.push(remember({title:'Сбой · '+command,content:'Последняя проверка завершилась ошибкой: '+command+'. Задача: '+msg.slice(0,160),
+          kind:'decision',tags:['rsi','failed-check'],scope:'workspace',workspacePath,source:'auto'}).memory);
       }
     }
     return saved;

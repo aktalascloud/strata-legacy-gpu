@@ -18,7 +18,8 @@
     14,
     15,
     16,
-    17
+    17,
+    18
   ],
   "entries": [
     {
@@ -122,6 +123,12 @@
       "patch": "desktop/06-rsi.patch",
       "sha256": "cbe56900428c4df3f1521c407d17c6575216859861f1e6e708648a337719c88f",
       "files": 6
+    },
+    {
+      "id": 18,
+      "patch": "desktop/07-auto-experience.patch",
+      "sha256": "ce4b102a46f3bb3fb2632ee70015c8d2b5bb3571b237523f4f99ce06e0c864d5",
+      "files": 5
     }
   ]
 }

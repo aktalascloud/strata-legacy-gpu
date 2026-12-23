@@ -30,3 +30,5 @@
 [Desktop 05](desktop/05-swarm.patch) · Роли Роя, локальный помощник, резерв при лимите, Ponytail / Chat swarm roles, local helper, quota fallback and Ponytail.
 
 [Desktop 06](desktop/06-rsi.patch) · Локальные уроки RSI и проверка после правок / Workspace lessons and post-edit verification.
+
+[Desktop 07](desktop/07-auto-experience.patch) · Автоматический отбор фактов, исправлений, ошибок и решений локальной моделью / Local evidence-based cross-chat learning.

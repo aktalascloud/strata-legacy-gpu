@@ -35,6 +35,7 @@ import { findBrowser, findPlaywrightMcp } from './agent/browser-probe.mjs';
 import { createVisualBrowserManager } from './visual-browser.mjs';
 import { executeVisualBrowserTool, shouldUseVisualBrowser } from './visual-browser-tools.mjs';
 import { runVisualBrowserTurn } from './visual-agent-loop.mjs';
+import { learnExperience, skipLearning } from './auto-experience.mjs';
 import { createCognitiveMemoryStore, memoryToolResult } from './cognitive-memory.mjs';
 import { createWorkspaceIndexManager } from './workspace-index.mjs';
 import { buildTitleMessages, cleanGeneratedTitle } from './chat-title.mjs';
@@ -722,6 +723,26 @@ function workspaceListing(root = WORKSPACE) {
 const swarmTurns = new Map();
 
 // Keep workspace memory out of planning, cloud requests and delegated tasks.
+async function learnLocal(instance, workspacePath, userMessage, history, signal) {
+  if (!instance || signal?.aborted || process.env.STRATA_AGENT_MEMORY === '0') return [];
+  return learnExperience({
+    store: cognitiveMemoryStore, workspacePath, userMessage, history,
+    classify: async (systemPrompt, message) => {
+      if (native.resolveInstance(instance.id).port !== instance.port) return '[]';
+      let text = '';
+      const timeout = AbortSignal.timeout(18000);
+      await proxyCompletion({
+        baseUrl: 'http://127.0.0.1:' + instance.port + '/v1', authorization: instance.key,
+        modelId: instance.apiModelId, systemPrompt, message,
+        signal: signal ? AbortSignal.any([signal,timeout]) : timeout,
+        extra: { max_tokens: 280, temperature: 0, reasoning_effort: 'none', strata_mcp: false, strata_checkpoint: false },
+        onFrame: frame => { if (frame.type === 'delta') text += frame.text; },
+      });
+      return text;
+    },
+  });
+}
+
 async function localMemoryTurn(options, raw, chatId) {
   if (options.remoteModel || !chatId || options.images?.length || process.env.STRATA_AGENT_MEMORY === '0' ||
       !raw || /^(?:\/|SCRIPT:)/.test(raw.trim())) return runTurn(options);
@@ -739,6 +760,9 @@ async function localMemoryTurn(options, raw, chatId) {
   if (!result?.error && !options.signal?.aborted) {
     try {
       const saved = cognitiveMemoryStore.consolidateTurn({ userMessage: raw, workspacePath: folder });
+      if (!saved.length && !skipLearning(raw)) {
+        saved.push(...await learnLocal(native.resolveInstance(options.nativeModelId ?? native.state().defaultId), folder, raw, options.history, options.signal));
+      }
       if (saved.length) notify('saved', saved.length);
     } catch { notify('unavailable', 0); }
   }
@@ -879,6 +903,7 @@ async function runAgentTurn({ res, controller, chatId, body, message, workspaceI
   const cwd = chatFolders.get(chatId) ?? (workspaceId ? workspaces.find(w => w.id === workspaceId)?.path : null) ?? WORKSPACE;
   syncAgentSkills(workspaceId || 'root');
   const rawUserMessage = message;
+  let attachedFilesPresent = false;
   let choice, instance = null;
   if (body.remoteModel) {
     choice = { connectionId: String(body.remoteModel.connectionId), modelId: String(body.remoteModel.modelId) };
@@ -902,7 +927,10 @@ async function runAgentTurn({ res, controller, chatId, body, message, workspaceI
     if (!body.remoteModel && !error && !controller.signal.aborted && process.env.STRATA_AGENT_MEMORY !== '0') {
       setImmediate(() => {
         try {
-          cognitiveMemoryStore.consolidateTurn({ userMessage: rawUserMessage, assistantAnswer: assistantText, tools: seenTools, workspacePath: cwd });
+          if (images.length || attachedFilesPresent || skipLearning(rawUserMessage)) return;
+          const saved = cognitiveMemoryStore.consolidateTurn({ userMessage: rawUserMessage, assistantAnswer: assistantText, tools: seenTools, workspacePath: cwd });
+          if (!saved.length) void learnLocal(instance, cwd, rawUserMessage, body.history, controller.signal).catch(() => {});
+
         } catch { /* consolidation is best-effort */ }
       });
     }
@@ -910,6 +938,7 @@ async function runAgentTurn({ res, controller, chatId, body, message, workspaceI
   try {
     // "/goal ..." is the Harness's goal command (set, show, pause, resume, clear); everything else is a message.
     const attached = chatAttachments.take(chatId);
+    attachedFilesPresent = !!attached.length;
     if (attached.length && !/^\//.test(message.trim())) message = withAttachments(message, attached);
     // Cache-safe cross-session recall: attach standing conventions & relevant memories to Turn 1's user message, never mutating the root system prompt.
     if (!body.remoteModel && process.env.STRATA_AGENT_MEMORY !== '0' && !/^\//.test(message.trim()) && !message.startsWith('SCRIPT:') && !agent.sessionOf(chatId)) {

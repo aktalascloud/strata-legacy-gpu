@@ -32,7 +32,7 @@ export function SwarmBar({ session, streaming }: { session: Session | null; stre
       </div>)}</div>
     </details>}
     {!remote && <details className="swarm-log"><summary>Память RSI{latest?.rsi ? ' · ' + latest.rsi : ''}</summary>
-      <p>Локальная память проекта. Для сохранения или обновления напишите «Запомни урок [тема]: текст урока». Успешные исправления с проверкой сохраняет агент. Не указывайте пароли и ключи.</p>
+      <p>Swift автоматически отбирает важные факты, ваши поправки и результаты решений. Агент учитывает ошибки и успешные проверки. Опыт доступен в следующих чатах проекта. Фраза «не запоминай» исключает сообщение из автоматического обучения.</p>
     </details>}
     <select aria-label="Основная модель" disabled={streaming} value={remote && leader < 0 ? -2 : leader}
       onChange={e => change(Number(e.target.value))}>
