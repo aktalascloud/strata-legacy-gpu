@@ -64,3 +64,12 @@ test('the /plan, /research and /new hints and the four "Open ..." hints are tran
   setTranslationLanguage('en');
   assert.equal(tr('Open Skills'), 'Open Skills');
 });
+
+test('count templates in Russian require numbers and keep grouped thousands', async () => {
+  await setTranslationLanguage('ru');
+  try {
+    assert.equal(tr('Getting the model files'), 'Getting the model files');
+    assert.equal(tr('12 345 tokens'), tr('{0} tokens',['12 345']));
+    assert.equal(tr('some tokens'), 'some tokens');
+  } finally { await setTranslationLanguage('en'); }
+});

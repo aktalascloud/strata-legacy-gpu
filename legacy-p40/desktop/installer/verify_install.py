@@ -43,7 +43,7 @@ def verify(root, integrity_sha256):
         commands.append([sys.executable, '-B', '-c', 'import numpy; print(numpy.__version__)'])
         commands.append([node, '--input-type=module', '-e',
                          "import { FREELLM_MODELS } from './app/host/server/freellm.mjs'; import './app/host/server/review-experience.mjs'; import './app/host/server/cognitive-memory.mjs'; "
-                         "if (FREELLM_MODELS.length !== 4 || new Set(FREELLM_MODELS).size !== 4) process.exit(1); console.log(FREELLM_MODELS.length);"])
+                         "if (FREELLM_MODELS.length !== 5 || new Set(FREELLM_MODELS).size !== FREELLM_MODELS.length) process.exit(1); console.log(FREELLM_MODELS.length);"])
     for command in commands:
         output = subprocess.check_output(command, cwd=root, env=env, timeout=90)
         if not output.strip():

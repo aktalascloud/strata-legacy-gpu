@@ -22,7 +22,8 @@
     18,
     19,
     20,
-    21
+    21,
+    22
   ],
   "entries": [
     {
@@ -150,6 +151,12 @@
       "patch": "desktop/10-free-settings.patch",
       "sha256": "b1ed794404c6fbb2a3c18908489454ba08039ccbb470e145a0d058dae8d5f116",
       "files": 8
+    },
+    {
+      "id": 22,
+      "patch": "desktop/11-translation-match.patch",
+      "sha256": "ee91220e39a418775f766259308ca0e7b918b48bd94a329a7aed310ddf7ff991",
+      "files": 2
     }
   ]
 }

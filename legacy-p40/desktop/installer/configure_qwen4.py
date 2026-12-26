@@ -130,7 +130,8 @@ import { createModelProviders } from './server/model-providers.mjs';
 import catalog from './server/freellm-catalog.json' with { type: 'json' };
 const providers = createModelProviders({ directory: process.argv[1] });
 if (!providers.list().connections.some(connection => connection.provider === 'freellm')) {
-  providers.save({ kind: 'provider', provider: 'freellm', models: catalog.models });
+  providers.save({ kind: 'provider', provider: 'freellm', models: catalog.models,
+    freeSettings: {models: Object.fromEntries(catalog.models.map(m => [m.id,m.recommended]))} });
 }
 """
     subprocess.run([str(root / 'app' / 'node' / 'node.exe'), '--input-type=module', '-e', seed, str(home)],

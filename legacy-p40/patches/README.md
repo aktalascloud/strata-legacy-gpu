@@ -38,3 +38,5 @@
 [Desktop 09](desktop/09-swarm-picker.patch) · Компактный Рой, Intellect-4 вместо NeoHorse, скрыт блок RSI / Compact swarm picker, Intellect-4 replaces NeoHorse, RSI stays active in the background.
 
 [Desktop 10](desktop/10-free-settings.patch) · Значки, параметры FreeLLM и отдельный облачный мастер-промпт / FreeLLM badges, model presets and cloud-only master prompt.
+
+[Desktop 11](desktop/11-translation-match.patch) · Быстрая проверка шаблонов перевода и числовых полей по мотивам [#11772](https://github.com/Niko1221/Strata/pull/11772) / Match literal edges before regex, restrict count slots to numbers.

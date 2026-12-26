@@ -4,7 +4,7 @@ type Catalog=Record<string,string>;
 const entities:Record<string,string>={amp:'&',lt:'<',gt:'>',quot:'"',apos:"'",nbsp:'\u00a0'};
 const decode=(text:string)=>text.replace(/&(#x[\da-f]+|#\d+|amp|lt|gt|quot|apos|nbsp);/gi,(whole,key:string)=>key[0]==='#'?String.fromCodePoint(key[1].toLowerCase()==='x'?parseInt(key.slice(2),16):parseInt(key.slice(1),10)):entities[key]??whole);
 const escape=(value:string)=>value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
-interface PatternEntry {id:string;slots:number[];pattern:RegExp;specificity:number}
+interface PatternEntry {id:string;slots:number[];prefix:string;suffix:string;pattern:RegExp;specificity:number}
 /* English is the source text of every tr() call: when language === 'en', tr() needs no dictionary at all. The English reverse-index
    (en.json + *-en.json, grouped into one chunk) is fetched only when a non-English language is loaded. */
 let english:Catalog|null=null;
@@ -39,10 +39,12 @@ function ensureEnglish():Promise<void>{
   english=merged;
   ids=new Map(Object.entries(merged).map(([id,value])=>[decode(value),id]));
   patterns=Object.entries(merged).filter(([,value])=>/\{\d+\}/.test(value)).map(([id,value])=>{
+   const prefix=value.slice(0,value.search(/\{\d+\}/));
+   const count=/^\{0\} (?:files|lines|files found|tokens|steps|min|h|d|cards)$/.test(value);
    const slots:number[]=[];let expression='',at=0;
-   for(const match of value.matchAll(/\{(\d+)\}/g)){expression+=escape(value.slice(at,match.index))+'([\\s\\S]*?)';slots.push(Number(match[1]));at=match.index!+match[0].length;}
+   for(const match of value.matchAll(/\{(\d+)\}/g)){expression+=escape(value.slice(at,match.index))+(count?"(\\d[\\d,.'\\u00a0\\u202f –-]*)":"([\\s\\S]*?)");slots.push(Number(match[1]));at=match.index!+match[0].length;}
    expression+=escape(value.slice(at));
-   return{id,slots,pattern:new RegExp('^'+expression+'$'),specificity:value.replace(/\{\d+\}/g,'').length};
+   return{id,slots,prefix,suffix:value.slice(at),pattern:new RegExp('^'+expression+'$'),specificity:value.replace(/\{\d+\}/g,'').length};
   }).sort((a,b)=>b.specificity-a.specificity);
  },()=>{englishLoading=null;});
  return englishLoading;
@@ -80,7 +82,10 @@ export function tr<T>(value:T,values?:readonly unknown[]):T{
  const leading=value.match(/^\s*/)?.[0]??'',trailing=value.match(/\s*$/)?.[0]??'',key=decode(value.trim());
  const dictionary=catalogs[language]??english;
  let id=ids.get(key),slots=values;
- if(!id&&patterns)for(const candidate of patterns){const match=candidate.pattern.exec(key);if(match){id=candidate.id;const found:unknown[]=[];candidate.slots.forEach((slot,index)=>{const captured=match[index+1];found[slot]=localizedTemplateSlots[candidate.id]?.includes(slot)?tr(captured):captured;});slots=found;break;}}
+ if(!id&&patterns)for(const candidate of patterns){
+  // Reject impossible templates before running a regex on dynamic labels.
+  if(!key.startsWith(candidate.prefix)||!key.endsWith(candidate.suffix))continue;
+  const match=candidate.pattern.exec(key);if(match){id=candidate.id;const found:unknown[]=[];candidate.slots.forEach((slot,index)=>{const captured=match[index+1];found[slot]=localizedTemplateSlots[candidate.id]?.includes(slot)?tr(captured):captured;});slots=found;break;}}
  let text=decode(id?(dictionary[id]??english[id]):key);
  if(slots)text=text.replace(/\{(\d+)\}/g,(_,index)=>String(slots![Number(index)]??''));
  if(!id&&!values)return decode(value) as T;

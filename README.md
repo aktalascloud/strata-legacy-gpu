@@ -6,7 +6,7 @@
 
 Windows x64 · Tesla P40 24 GiB (sm_61) · CUDA 12.9 · Ivy Bridge AVX/F16C · Desktop 0.2.44 · Engine 0.1.96 (main)
 
-**Setup r1** · [Замеры / Raw data](legacy-p40/research/swift-0244-r1.json) · [Benchmark](legacy-p40/research/swift-qwen4-bench.mjs) · [21 patches](legacy-p40/patches/index.json) · [PR #8804](https://github.com/Niko1221/Strata/pull/8804)
+**Setup r2** · [Замеры r2 / Raw data](legacy-p40/research/swift-0244-r2.json) · [UI benchmark](legacy-p40/research/translation-bench.mjs) · [r1](legacy-p40/research/swift-0244-r1.json) · [Benchmark](legacy-p40/research/swift-qwen4-bench.mjs) · [22 patches](legacy-p40/patches/index.json) · [PR #8804](https://github.com/Niko1221/Strata/pull/8804)
 
 **[Сравнение / Results](legacy-p40/research/swift-0235-quants.json)** · Swift Heretic UD-IQ4_XS [GGUF 1](https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF/blob/6e756eda6afacf513878395e435ba72364288f1d/Swift-Qwen4-35B-A3B-Uncensored-Heretic-UD-IQ4_XS-00001-of-00002.gguf) · [PLE 2](https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF/blob/6e756eda6afacf513878395e435ba72364288f1d/Swift-Qwen4-35B-A3B-Uncensored-Heretic-UD-IQ4_XS-00002-of-00002.gguf)
 
@@ -20,6 +20,8 @@ Windows x64 · Tesla P40 24 GiB (sm_61) · CUDA 12.9 · Ivy Bridge AVX/F16C · D
 
 ## Русский
 
+**r2** · В Рое появился Intellect-4. У пяти FreeLLM есть значки и параметры. Общий мастер-промпт для Kilo по умолчанию пустой. Для помощников он включается отдельно. RSI работает в фоне. На 6 000 вызовов перевода в Node медиана снизилась с 328 до 81 мс. Это отдельный тест подписей, без отрисовки окна. На 32 запросах Swift пороги DFlash2 0,35 и 0,65 не дали устойчивого выигрыша. Оставлен 0,50. Генерация 60,85 ток/с, префилл 663,55 ток/с.
+
 Установщик без весов. Поддерживает Swift Heretic UD-IQ4_XS и прежние варианты IQ3_XXS. Выберите папку с двумя GGUF и Loop T2. Для измеренного профиля нужны также DFlash2 и BF16 mmproj. Автозапуск при входе в Windows. На P40 все 10 240 экспертов в VRAM, PLE в ОЗУ. Резерв 200 МиБ, Vision CPU ×16, бюджет 1024 токена.
 
 **Автоматическая память RSI** · Swift отбирает факты и исправления для проекта. «Сработало» и «не помогло» связываются с предыдущим способом. Агент учитывает проверки после правок. «Не запоминай» исключает сообщение из автообучения. Хранение в локальной SQLite, без изменения весов.
@@ -28,11 +30,13 @@ Windows x64 · Tesla P40 24 GiB (sm_61) · CUDA 12.9 · Ivy Bridge AVX/F16C · D
 
 **Что уходит в облако** · Kilo получает текущий запрос, а в Рое — задания и результаты текущего хода. Из памяти допускаются только готовые общие подсказки по типу задачи. Личные записи, цитаты, история и пользовательские инструкции в них не входят. У Kilo изолированный чат без автоматического доступа к инструментам проекта. Не включайте секреты в отправляемый текст или вложения.
 
-Обновлены оба движка и CPU Vision. В main вошло [исправление DFlash2 для Loop](https://github.com/Niko1221/Strata/pull/11245). В Рое Nemotron 3.5 Lightning заменил недоступный Ultra.
+В r1 обновлены оба движка и CPU Vision. В r2 эти бинарники сохранены. В main вошло [исправление DFlash2 для Loop](https://github.com/Niko1221/Strata/pull/11245). В Рое Nemotron 3.5 Lightning заменил недоступный Ultra.
 
 52 запроса без кэша, по 815–816 и 9753–9758 входных токенов. Генерация +0,95%, префилл −0,63%, ответ в среднем на 34 мс дольше. Разница мала и может быть шумом. Хеши ответов и рассуждений в основном профиле совпали. Три флага проверены по отдельности и отключены, SELECT_SIMT изменил два ответа из восьми. 256К — размер окна, до предела в этом релизе не тестировали.
 
 ## English
+
+**r2** · Five FreeLLM profiles with badges and sampling presets, including Intellect-4. The Kilo prompt starts blank. Sharing it with helpers is opt-in. RSI runs in the background. Median time for 6,000 Russian translation calls fell from 328 to 81 ms in Node. This excludes rendering. Across 32 uncached Swift requests neither alternative DFlash2 threshold showed a reliable gain. Retained 0.50 at 60.85 decode and 663.55 prefill tok/s.
 
 No weights bundled. Select a folder containing both Swift Heretic UD-IQ4_XS shards and Loop T2. Add DFlash2 and BF16 mmproj to match these tests. Legacy IQ3_XXS profiles remain supported. Windows sign-in startup, 200 MiB reserve, CPU vision ×16 with a 1024-token image budget.
 
@@ -42,7 +46,7 @@ No weights bundled. Select a folder containing both Swift Heretic UD-IQ4_XS shar
 
 **Cloud boundary** · Kilo receives the current request and, for swarms, current-turn tasks and results. Only predefined, generic task hints can cross the memory boundary. No personal notes, quotes, history or custom rules are inserted. Kilo chat runs without automatic project tools. Keep secrets out of submitted text and attachments.
 
-Rebuilt both CUDA engines and CPU Vision. Includes the upstream [DFlash2 fix for Loop](https://github.com/Niko1221/Strata/pull/11245). Nemotron 3.5 Lightning replaces the unavailable Ultra in the swarm.
+The CUDA engines and CPU Vision were rebuilt in r1 and remain unchanged in r2. Includes the upstream [DFlash2 fix for Loop](https://github.com/Niko1221/Strata/pull/11245). Nemotron 3.5 Lightning replaces the unavailable Ultra in the swarm.
 
 52 uncached requests with 815–816 and 9753–9758 input tokens. Decode +0.95%, prefill −0.63%, mean wall time +34 ms. Differences may be noise. Default answer and reasoning hashes matched. Each flag was tested separately and left unset. SELECT_SIMT changed two of eight answers. 256K is the configured window, not a near-limit test.
 
@@ -59,6 +63,6 @@ Run `node legacy-p40/research/swift-qwen4-bench.mjs local MODEL_ID` with the loc
 - **OpenAI API** · `http://127.0.0.1:47831/v1`
 - **Desktop** · RU/EN · Ponytail · [Патчи / Patches](legacy-p40/patches/README.md) · [FreeLLM / Kilo](https://github.com/Kilo-Org/kilocode/blob/main/packages/kilo-docs/pages/gateway/authentication.md#anonymous-access)
 
-FreeLLM · Flint v1.1 (критик / critic), Solar Mini 4.5 (аналитик / analyst), Nemotron 3.5 Super VL (проверяющий / reviewer), Nemotron 3.5 Lightning (архитектор / architect). В исходниках после r1 / Post-r1 source only · Intellect-4 (исследователь / researcher). [Artificial Analysis](https://artificialanalysis.ai/leaderboards/models) · AA означает округлённый индекс / rounded score. Проверены без ключа / anonymous requests verified. Availability varies.
+FreeLLM · Flint v1.1 (критик / critic), Solar Mini 4.5 (аналитик / analyst), Nemotron 3.5 Super VL (проверяющий / reviewer), Nemotron 3.5 Lightning (архитектор / architect). Intellect-4 (исследователь / researcher). [Artificial Analysis](https://artificialanalysis.ai/leaderboards/models) · AA означает округлённый индекс / rounded score. Проверены без ключа / anonymous requests verified. Availability varies.
 
-**FreeLLM · после r1 / after r1** · Кнопка со слайдерами открывает параметры каждой модели. Общий мастер-промпт отправляется в Kilo, для помощников требуется отдельная галочка. / Use the sliders next to the model menu for per-model sampling. The shared prompt goes to Kilo. Sending it to helpers requires a separate opt-in.
+**FreeLLM · r2** · Кнопка со слайдерами открывает параметры каждой модели. Общий мастер-промпт отправляется в Kilo, для помощников требуется отдельная галочка. / Use the sliders next to the model menu for per-model sampling. The shared prompt goes to Kilo. Sending it to helpers requires a separate opt-in.
