@@ -1,11 +1,11 @@
 {
   "url": "https://ai-gateway.kilo.ai/api/v1",
   "models": [
-    { "id": "recursive/flint-v1.1:free", "name": "Flint v1.1", "replaces": "meta/muse-ember-1.1:free" },
-    { "id": "upstage/solar-mini-4-5-free", "name": "Solar Mini 4.5 · AA 23", "replaces": "reflection/beam-contributor" },
-    { "id": "nvidia/nemotron-3.5-super-vl:free", "name": "Nemotron 3.5 Super VL · AA 13" },
-    { "id": "nvidia/nemotron-3.5-lightning:free", "name": "Nemotron 3.5 Lightning", "replaces": "nvidia/nemotron-3-ultra-550b-a55b:free" },
-    { "id": "prime-intellect/intellect-4:free", "name": "Intellect-4" }
+    { "id": "recursive/flint-v1.1:free", "name": "Flint v1.1", "mark": "◆", "recommended": {"temperature": 1, "max_tokens": 16384, "top_p": 0.95}, "replaces": "meta/muse-ember-1.1:free" },
+    { "id": "upstage/solar-mini-4-5-free", "name": "Solar Mini 4.5 · AA 23", "mark": "☀", "recommended": {"temperature": 1, "max_tokens": 8192}, "replaces": "reflection/beam-contributor" },
+    { "id": "nvidia/nemotron-3.5-super-vl:free", "name": "Nemotron 3.5 Super VL · AA 13", "mark": "◉", "recommended": {"temperature": 1, "max_tokens": 8192, "top_p": 0.95, "visionTemperature": 0.6} },
+    { "id": "nvidia/nemotron-3.5-lightning:free", "name": "Nemotron 3.5 Lightning", "mark": "ϟ", "recommended": {"temperature": 1, "max_tokens": 8192, "top_p": 0.95}, "replaces": "nvidia/nemotron-3-ultra-550b-a55b:free" },
+    { "id": "prime-intellect/intellect-4:free", "name": "Intellect-4", "mark": "✦", "recommended": {"temperature": 1, "max_tokens": 16384, "top_p": 0.95} }
   ],
   "orchestrators": [
     "swift-1.5-iq3-s",

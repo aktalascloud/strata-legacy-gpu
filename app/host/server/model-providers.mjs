@@ -56,6 +56,25 @@ export function normalizeBaseUrl(value) {
 }
 const publicConnection = ({ apiKey, ...connection }) => ({ ...connection, apiKeySet: !!apiKey });
 export const providerTarget = connection => JSON.stringify([connection.kind, connection.provider, connection.protocol, connection.baseUrl]);
+function freeSettings(input = {}) {
+  const { prompt = '', helpers = false, models = {} } = input ?? {};
+  if (typeof prompt !== 'string' || prompt.length > 4000 || typeof helpers !== 'boolean') fail('Invalid FreeLLM master prompt.');
+  const cleaned = {};
+  for (const id of FREELLM_MODELS) {
+    const params = models?.[id];
+    if (!params) continue;
+    const values = {};
+    for (const [key, min, max] of [['temperature', 0, 2], ['visionTemperature', 0, 2], ['top_p', 0.01, 1], ['max_tokens', 1, 1048576]]) {
+      const value = params[key];
+      if (value === undefined) continue;
+      if (!Number.isFinite(value) || value < min || value > max || (key === 'max_tokens' && !Number.isInteger(value))) fail('Invalid FreeLLM parameter: ' + key);
+      values[key] = value;
+    }
+    if (Object.keys(values).length) cleaned[id] = values;
+  }
+  return { prompt: prompt.trim(), helpers, models: cleaned };
+}
+
 const numeric = value => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
 const zeroPrice = value => (typeof value === 'number' || (typeof value === 'string' && value.trim() !== '')) && Number(value) === 0;
 
@@ -159,7 +178,8 @@ export function createModelProviders({ directory, changed = () => {}, fetchImpl 
       return { id, name: text(row.name) || id, contextMax: numeric(row.contextMax), maxOutput: numeric(row.maxOutput), vision: row.vision === true ? true : row.vision === false ? false : null, reasoning: row.reasoning === true ? true : row.reasoning === false ? false : null };
     });
     if (new Set(models.map(m => m.id)).size !== models.length) fail('Each model ID must be unique within this connection.');
-    return { id: existing?.id ?? randomUUID(), kind, provider: catalog?.id ?? null, name, baseUrl, protocol, apiKey, models, ...(reasoningFormat !== 'auto' ? { reasoningFormat } : {}) };
+    const profile = catalog?.id === 'freellm' ? (body.freeSettings ?? existing?.freeSettings) : undefined;
+    return { ...(profile ? { freeSettings: freeSettings(profile) } : {}), id: existing?.id ?? randomUUID(), kind, provider: catalog?.id ?? null, name, baseUrl, protocol, apiKey, models, ...(reasoningFormat !== 'auto' ? { reasoningFormat } : {}) };
   }
   function save(body) {
     const connection = draft(body);
@@ -245,11 +265,16 @@ export function createModelProviders({ directory, changed = () => {}, fetchImpl 
       }
     })).finally(() => { lanDiscovery = null; });
   }
-  async function stream({ selection, message, history = [], systemPrompt = '', images = [], thinking, maxTokens, signal, onFrame, expectedTarget }) {
+  async function stream({ selection, freeRole = "answer", message, history = [], systemPrompt = '', images = [], thinking, maxTokens, signal, onFrame, expectedTarget }) {
     const { connection, model } = await refresh(selection, signal, expectedTarget);
     if (expectedTarget !== undefined && !connections.includes(connection)) fail('This helper connection changed. Choose the helper again.');
     const started = Date.now();
     // Pictures only go to OpenAI-style servers (the one protocol every local server shares); other protocols keep the text.
+    const profile = connection.provider === 'freellm' && freeRole !== 'plan' ? connection.freeSettings : null;
+    const params = profile?.models?.[model.id];
+    if (profile?.prompt && (freeRole === 'answer' || profile.helpers)) {
+      systemPrompt = [systemPrompt, profile.prompt].filter(Boolean).join('\n\n');
+    }
     const pics = connection.protocol === 'openai-chat' ? images : [];
     const messages = providerHistory(history, connection.protocol, model.vision, pics.length);
     messages.push({ role: 'user', content: pics.length ? [{ type: 'text', text: message }, ...pics.map(i => ({ type: 'image_url', image_url: { url: i.url } }))] : message });
@@ -260,6 +285,10 @@ export function createModelProviders({ directory, changed = () => {}, fetchImpl 
         ? { model: model.id, input: messages, instructions: systemPrompt, stream: true, store: false }
         : { model: model.id, messages: [...(systemPrompt ? [{ role: 'system', content: systemPrompt }] : []), ...messages], stream: true, ...(['openai', 'deepseek', 'openrouter', 'google', 'moonshotai'].includes(connection.provider) ? { stream_options: { include_usage: true } } : {}) };
     const requested = typeof thinking === 'string' ? thinking.toLowerCase() : '';
+    const temperature = pics.length ? params?.visionTemperature ?? params?.temperature : params?.temperature;
+    if (temperature != null) payload.temperature = temperature;
+    if (params?.top_p != null && model.id !== 'upstage/solar-mini-4-5-free') payload.top_p = params.top_p;
+    if (params?.max_tokens) maxTokens = Math.min(maxTokens || Infinity, params.max_tokens);
     const lanKobold = isLanKobold(connection);
     if ((connection.provider === 'freellm' || lanKobold) && Number.isInteger(maxTokens) && maxTokens > 0) {
       payload.max_tokens = Math.min(maxTokens, model.maxOutput > 0 ? model.maxOutput : maxTokens);

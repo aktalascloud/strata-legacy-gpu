@@ -1,10 +1,61 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNative } from '../lib/native';
 import { sameModel, swarmChoices } from '../lib/free-llm-helpers';
-import { newSession, selectRemoteModel, setChatPreferences, useStore } from '../lib/store';
-import type { Session, RemoteModelSelection } from '../lib/types';
-import { Btn, Dialog } from './ui';
+import { newSession, saveModelConnection, selectRemoteModel, setChatPreferences, useStore } from '../lib/store';
+import type { FreeSettings, ModelConnection, Session, RemoteModelSelection } from '../lib/types';
+import { Btn, Dialog, IconBtn } from './ui';
+import catalog from '../../server/freellm-catalog.json';
 import './SwarmBar.css';
+
+const recommended = Object.fromEntries(catalog.models.map(m => [m.id, m.recommended]));
+const mark = (id: string) => catalog.models.find(m => m.id === id)?.mark ?? '';
+const tokens = (n?: number | null) => n ? n.toLocaleString('ru-RU') : 'Авто';
+
+function FreeDialog({ connection, initial, close }: { connection: ModelConnection; initial: string; close: () => void }) {
+  const form = useRef<HTMLFormElement>(null);
+  const models = connection.models.filter(m => mark(m.id));
+  const [id, choose] = useState(initial);
+  const [draft, setDraft] = useState<FreeSettings>(connection.freeSettings ?? {prompt:'', helpers:false, models:recommended});
+  const [error, showError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const model = models.find(m => m.id === id) ?? models[0];
+  if (!model) return null;
+  const params = draft.models[model.id] ?? {};
+  const update = (next: typeof params) => setDraft({...draft, models:{...draft.models, [model.id]:next}});
+  async function save() {
+    setBusy(true);
+    try {
+      await saveModelConnection({...connection, apiKey:'', freeSettings:draft});
+      close();
+    } catch { showError('Не удалось сохранить параметры. Проверьте диапазоны и подключение.'); }
+    finally { setBusy(false); }
+  }
+  return <Dialog open compact title="FreeLLM · Kilo" onClose={() => !busy && close()}
+    actions={<><Btn disabled={busy} onClick={() => update(recommended[model.id])}>Рекомендуемые</Btn>
+      <Btn variant="primary" disabled={busy} onClick={() => form.current?.requestSubmit()}>Сохранить</Btn></>}>
+    <form className="swarm-panel free-options" ref={form} onSubmit={e => {e.preventDefault(); void save();}}>
+      <select aria-label="Параметры модели" value={model.id} onChange={e => choose(e.target.value)}>
+        {models.map(m => <option key={m.id} value={m.id}>{mark(m.id)} {m.name}</option>)}
+      </select>
+      <div className="free-limits"><span>Контекст {tokens(model.contextMax)}</span><span>Вывод {tokens(model.maxOutput)}</span>
+        {model.reasoning && <span>Рассуждения</span>}{model.vision && <span>Изображения</span>}</div>
+      <div className="free-numbers" key={model.id}>
+        {([['temperature','Температура',0,2],['visionTemperature','С картинкой',0,2],['top_p','Top-P',0.01,1],['max_tokens','Макс. токенов',1,model.maxOutput || 1048576]] as const).map(([k,title,min,max]) =>
+          (k === 'visionTemperature' && !model.vision) || (k === 'top_p' && !recommended[model.id]?.top_p) ? null :
+          <label key={k}>{title}<input type="number" min={min} max={max} step={k === 'max_tokens' ? 1 : 'any'} placeholder="Авто"
+            value={params[k] ?? ''} onChange={e => update({...params,[k]:e.target.value === '' ? undefined : e.target.valueAsNumber})}/></label>)}
+      </div>
+      <label>Мастер-промпт для всех моделей FreeLLM
+        <textarea rows={4} maxLength={4000} value={draft.prompt} onChange={e => setDraft({...draft,prompt:e.target.value})}
+          placeholder="Например, отвечай на русском и указывай, что требует проверки."/>
+      </label>
+      <label className="free-check"><input type="checkbox" checked={draft.helpers} onChange={e => setDraft({...draft,helpers:e.target.checked})}/>Передавать промпт и помощникам FreeLLM</label>
+      <small className="swarm-notice">Этот текст отправляется в Kilo. Не указывайте личные данные. Пустые поля оставляют настройки модели по умолчанию.</small>
+      {error && <span role="alert">{error}</span>}
+    </form>
+  </Dialog>;
+}
+
 
 export function SwarmBar({ session, streaming }: { session: Session | null; streaming: boolean }) {
   const native = useNative();
@@ -15,6 +66,9 @@ export function SwarmBar({ session, streaming }: { session: Session | null; stre
   const [draft, edit] = useState<RemoteModelSelection[] | null>(null);
   const chosen = helpers.filter(h => session?.preferences?.freeLlmHelpers?.some(c => sameModel(h,c)));
   const leader = remote ? cloud.findIndex(c => sameModel(c,remote)) : -1;
+  const [settings, configure] = useState(false);
+  const target = cloud[leader] ?? cloud[0];
+  const connection = providers?.connections.find(c => c.id === target?.connectionId);
   const latest = session?.messages.at(-1);
   const progress = Object.values(latest?.swarm ?? {});
   const change = (index: number) => {
@@ -35,8 +89,10 @@ export function SwarmBar({ session, streaming }: { session: Session | null; stre
       onChange={e => change(Number(e.target.value))}>
       {remote && leader < 0 && <option value={-2} disabled>{remote.modelId}</option>}
       <option value={-1} disabled={!local}>{local?.label || 'Локальная модель не загружена'}</option>
-      <optgroup label="FreeLLM · Kilo">{cloud.map((m,i) => <option key={m.modelId} value={i}>Kilo · {m.name}</option>)}</optgroup>
+      <optgroup label="FreeLLM · Kilo">{cloud.map((m,i) => <option key={m.modelId} value={i}>{mark(m.modelId)} {m.name}</option>)}</optgroup>
     </select>
+    {connection && <IconBtn name="sliders" title="Параметры FreeLLM и мастер-промпт" disabled={streaming} onClick={() => configure(true)}/>}
+    {settings && connection && <FreeDialog connection={connection} initial={target.modelId} close={() => configure(false)}/>}
     <Btn variant={chosen.length ? 'primary' : undefined} size="sm" icon="experts" disabled={streaming || !helpers.length}
       onClick={() => edit(chosen)}>Рой{chosen.length ? ' · '+chosen.length : ''}</Btn>
     <Dialog open={draft !== null} compact title="Участники Роя" onClose={() => edit(null)}
@@ -54,7 +110,7 @@ export function SwarmBar({ session, streaming }: { session: Session | null; stre
         return <label key={h.connectionId + ':' + h.modelId} className="swarm-row">
           <input type="checkbox" checked={checked} disabled={!checked && (draft?.length ?? 0) >= 4}
             onChange={() => edit(checked ? (draft ?? []).filter(c => !sameModel(h,c)) : [...(draft ?? []),h])}/>
-          <span><b>{h.role}</b><small>{h.route === 'local' ? 'Этот ПК' : h.route === 'cloud' ? 'Kilo' : 'KoboldCpp'} · {h.name.replace(/ Loop T2.*$/, '')}</small></span>
+          <span><b>{h.role}</b><small>{h.route === 'local' ? 'Этот ПК' : h.route === 'cloud' ? mark(h.modelId) : 'KoboldCpp'} · {h.name.replace(/ Loop T2.*$/, '')}</small></span>
         </label>;
       })}
       </div>

@@ -20,3 +20,13 @@
 .swarm-info summary {cursor:pointer}
 .swarm-panel .swarm-info p {margin:8px 0 0;line-height:1.45}
 .swarm-notice {font-size:12px}
+
+.free-options :is(select,textarea,input[type=number]) {box-sizing:border-box;width:100%;min-width:0;border:1px solid #84969360;border-radius:9px;background:#8496930c;color:inherit;padding:9px 10px;font:inherit}
+.free-options option {background:Canvas;color:CanvasText}
+.free-options label {display:grid;gap:6px;font-size:13px;min-width:0}
+.free-options textarea {resize:vertical;min-height:78px;line-height:1.5}
+.free-numbers {display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:10px;border-bottom:1px solid #84969340;padding-bottom:16px}
+.free-limits {display:flex;gap:6px;flex-wrap:wrap}
+.free-limits span {font-size:12px;border-radius:7px;background:#8496931a;padding:4px 7px}
+.free-options .free-check {display:flex;align-items:center;gap:8px}
+.free-check input {accent-color:#129a76;margin:0}

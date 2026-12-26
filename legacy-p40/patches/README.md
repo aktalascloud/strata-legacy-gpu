@@ -36,3 +36,5 @@
 [Desktop 08](desktop/08-private-cloud-review.patch) · Локальная проверка ответов Роя и FreeLLM, обезличенные подсказки / Local answer review and fixed, anonymous task hints.
 
 [Desktop 09](desktop/09-swarm-picker.patch) · Компактный Рой, Intellect-4 вместо NeoHorse, скрыт блок RSI / Compact swarm picker, Intellect-4 replaces NeoHorse, RSI stays active in the background.
+
+[Desktop 10](desktop/10-free-settings.patch) · Значки, параметры FreeLLM и отдельный облачный мастер-промпт / FreeLLM badges, model presets and cloud-only master prompt.

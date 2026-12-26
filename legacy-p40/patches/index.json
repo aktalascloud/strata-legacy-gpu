@@ -21,7 +21,8 @@
     17,
     18,
     19,
-    20
+    20,
+    21
   ],
   "entries": [
     {
@@ -143,6 +144,12 @@
       "patch": "desktop/09-swarm-picker.patch",
       "sha256": "936b54f7b844e6b3f2ec659eb41ca7e0f66e94c5a4422eae3f676dccba2d9f13",
       "files": 9
+    },
+    {
+      "id": 21,
+      "patch": "desktop/10-free-settings.patch",
+      "sha256": "b1ed794404c6fbb2a3c18908489454ba08039ccbb470e145a0d058dae8d5f116",
+      "files": 8
     }
   ]
 }

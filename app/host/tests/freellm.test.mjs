@@ -117,3 +117,43 @@ test('Intellect-4 requires reasoning even when helpers ask for thinking off', as
   assert.equal(sent.model, modelId);
   assert.equal(sent.reasoning, undefined);
 });
+
+test('FreeLLM settings survive restart and isolate model parameters, helper opt-in and planning', async t => {
+  const directory = mkdtempSync(join(tmpdir(), 'strata-free-settings-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const [a,b] = FREELLM_MODELS;
+  let sent;
+  const open = () => createModelProviders({ directory, fetchImpl: async (url, options) => {
+    if (url.endsWith('/models')) return Response.json({data:[row(a),row(b)]});
+    sent = JSON.parse(options.body);
+    return new Response('data: {"choices":[{"delta":{"content":"OK"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n');
+  } });
+  let service = open();
+  const models = (await service.discover(draft)).models;
+  const freeSettings = {prompt:'Answer in Greek',helpers:false,models:{[a]:{temperature:0,top_p:0.9,max_tokens:200}}};
+  const {id} = service.save({...draft,models,freeSettings}).connections[0];
+  service = open();
+  const run = (modelId,freeRole) => service.stream({selection:{connectionId:id,modelId},message:'hello',systemPrompt:'role',freeRole,onFrame(){},maxTokens:freeRole==='helper'?50:undefined});
+  await run(a);
+  assert.equal(sent.messages[0].content, 'role\n\nAnswer in Greek');
+  assert.deepEqual([sent.temperature,sent.top_p,sent.max_tokens],[0,0.9,120]);
+  await run(b);
+  assert.equal(sent.temperature,undefined);
+  assert.equal(sent.max_tokens,undefined);
+  await run(a,'helper');
+  assert.equal(sent.messages[0].content,'role');
+  assert.equal(sent.max_tokens,50);
+  service.save({...draft,id,models,freeSettings:{...freeSettings,helpers:true}});
+  await run(a,'helper');
+  assert.match(sent.messages[0].content,/Greek/);
+  await run(a,'plan');
+  assert.equal(sent.messages[0].content,'role');
+  assert.equal(sent.temperature,undefined);
+  for (const params of [{temperature:-1},{top_p:2},{max_tokens:0.5}]) {
+    assert.throws(() => service.save({...draft,id,models,freeSettings:{models:{[a]:params}}}),/Invalid FreeLLM/);
+  }
+  service.save({...draft,id,models,freeSettings:{}});
+  await run(a);
+  assert.equal(sent.messages[0].content,'role');
+  assert.equal(sent.temperature,undefined);
+});

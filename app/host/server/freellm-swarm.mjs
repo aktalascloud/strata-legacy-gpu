@@ -58,7 +58,7 @@ export async function consultSwarm({ message, helpers, plan, providers, signal, 
       report(worker === assigned ? 'работает' : 'подхватил задачу');
       let answer = '';
       try {
-        const stream = worker.local ? localStream : args => providers.stream(args);
+        const stream = worker.local ? localStream : args => providers.stream({ ...args, freeRole: 'helper' });
         await stream({
           selection, expectedTarget: target, message: tasks[i].trim(), thinking: 'off', maxTokens: 1024,
           systemPrompt: `Роль: ${role}. ${role === 'Критик' ? 'Найди слабые места и предложи исправления.' : role === 'Аналитик' ? 'Разбери условия и предложи решение.' : role === 'Проверяющий' ? 'Проверь факты, расчёты и граничные случаи.' : 'Предложи практическое решение и способ его проверить.'} Answer the assigned task concisely. No tools.\n${skill}`,

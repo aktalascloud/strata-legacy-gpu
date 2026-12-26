@@ -852,7 +852,7 @@ async function runSwarmTurn({ controller, chatId, instance, leader, helpers, mes
           onFrame: frame => { if (frame.type === 'delta') result += frame.text; },
         };
         if (worker.local) await localStream(args);
-        else await modelProviders.stream({ ...args, selection: worker.selection, expectedTarget: worker.target });
+        else await modelProviders.stream({ ...args, freeRole: 'plan', selection: worker.selection, expectedTarget: worker.target });
         return result;
       }),
     });
