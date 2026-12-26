@@ -31,9 +31,6 @@ export function SwarmBar({ session, streaming }: { session: Session | null; stre
         <b>{p.role}</b><span>{p.model}</span><small>{!streaming && ['работает','подхватил задачу','планирует','собирает ответ'].includes(p.state) ? 'остановлен' : p.state}</small>
       </div>)}</div>
     </details>}
-    {(!remote || leader >= 0) && <details className="swarm-log"><summary>Память RSI{latest?.rsi ? ' · ' + latest.rsi : ''}</summary>
-      <p>Swift автоматически отбирает важные факты, ваши поправки и результаты решений. Агент учитывает ошибки и успешные проверки. Для Kilo из памяти передаются только обезличенные подсказки по задаче из готового списка. Текст запроса уходит выбранному провайдеру. Фраза «не запоминай» исключает сообщение из автоматического обучения.</p>
-    </details>}
     <select aria-label="Основная модель" disabled={streaming} value={remote && leader < 0 ? -2 : leader}
       onChange={e => change(Number(e.target.value))}>
       {remote && leader < 0 && <option value={-2} disabled>{remote.modelId}</option>}
@@ -42,23 +39,32 @@ export function SwarmBar({ session, streaming }: { session: Session | null; stre
     </select>
     <Btn variant={chosen.length ? 'primary' : undefined} size="sm" icon="experts" disabled={streaming || !helpers.length}
       onClick={() => edit(chosen)}>Рой{chosen.length ? ' · '+chosen.length : ''}</Btn>
-    <Dialog open={draft !== null} compact title="Рой · участники" onClose={() => edit(null)}
+    <Dialog open={draft !== null} compact title="Участники Роя" onClose={() => edit(null)}
       actions={<><Btn onClick={() => edit([])}>Снять все</Btn>
         <Btn variant="primary" disabled={streaming} onClick={() => {
-          setChatPreferences(session?.id, { freeLlmHelpers: (draft ?? []).map(({connectionId,modelId}) => ({connectionId,modelId})) });
+          setChatPreferences(session?.id ?? newSession().id, { freeLlmHelpers: (draft ?? []).map(({connectionId,modelId}) => ({connectionId,modelId})) });
           edit(null);
         }}>Сохранить</Btn></>}>
-      <p>Ведущий · {cloud[leader]?.name ?? local?.label}</p>
-      <p className="small muted">До четырёх помощников. При лимите задачу подхватит другой отмеченный участник. Для кода используется Ponytail.</p>
+      <div className="swarm-panel">
+      <div className="swarm-lead"><span>Ведущий</span><strong title={cloud[leader]?.name ?? local?.label}>{cloud[leader]?.name ?? local?.label.replace(/ Loop T2.*$/, '')}</strong></div>
+      <div className="swarm-count"><span>Помощники</span><span aria-live="polite">{draft?.length ?? 0} из 4</span></div>
+      <div className="swarm-list">
       {helpers.map(h => {
         const checked = !!draft?.some(c => sameModel(h,c));
         return <label key={h.connectionId + ':' + h.modelId} className="swarm-row">
           <input type="checkbox" checked={checked} disabled={!checked && (draft?.length ?? 0) >= 4}
             onChange={() => edit(checked ? (draft ?? []).filter(c => !sameModel(h,c)) : [...(draft ?? []),h])}/>
-          <span><b>{h.role}</b><small>{h.route === 'local' ? 'Этот ПК' : h.route === 'cloud' ? 'Kilo' : 'KoboldCpp'} · {h.name}</small></span>
+          <span><b>{h.role}</b><small>{h.route === 'local' ? 'Этот ПК' : h.route === 'cloud' ? 'Kilo' : 'KoboldCpp'} · {h.name.replace(/ Loop T2.*$/, '')}</small></span>
         </label>;
       })}
-      <p className="small muted">Только текст, без инструментов. Локальный ведущий видит историю. Kilo работает без истории и личных записей. При лимите ведущего Kilo резерв получит текущий запрос и ответы помощников без истории. Облачные провайдеры могут использовать данные для обучения. Не отправляйте секреты.</p>
+      </div>
+      <details className="swarm-info">
+        <summary>Как работает Рой и что видит Kilo</summary>
+        <p>Помощники получают текст без инструментов. При лимите задачу подхватит другой выбранный участник. Для кода включён Ponytail.</p>
+        <p>Локальный ведущий видит историю. Kilo получает текущий запрос и результаты помощников без истории и личных записей. При смене ведущего их получит и резервная модель. Провайдеры могут использовать данные для обучения.</p>
+      </details>
+      <small className="swarm-notice">Не отправляйте секреты облачным моделям.</small>
+      </div>
     </Dialog>
   </div>;
 }

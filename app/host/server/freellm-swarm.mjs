@@ -27,7 +27,7 @@ export function selectSwarmHelpers(value, providers, local = null) {
       throw new Error('Choose distinct saved FreeLLM or KoboldCpp LAN models.');
     }
     chosen.add(id);
-    const role = free ? ['Критик', 'Аналитик', 'Проверяющий', 'Архитектор'][FREELLM_MODELS.indexOf(model.id)] : 'Эксперт LAN';
+    const role = free ? ['Критик', 'Аналитик', 'Проверяющий', 'Архитектор', 'Исследователь'][FREELLM_MODELS.indexOf(model.id)] : 'Эксперт LAN';
     return { selection, label: model.name || model.id, role, target: providerTarget(connection) };
   });
 }

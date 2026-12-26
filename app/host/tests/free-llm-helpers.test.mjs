@@ -37,3 +37,9 @@ test('only an explicit composer text message can use cloud helpers', () => {
   assert.equal(canSendToFreeLlm('Read this image', { direct: true, hasImages: true }), false);
   assert.equal(canSendToFreeLlm('Review this\n\nAttached budget.csv\n\ncontents', { direct: true }), false);
 });
+
+test('old NeoHorse selections stay out of the swarm without hiding other LAN models', () => {
+  const lan = { id:'lan', kind:'provider', provider:'koboldcpp-lan', protocol:'openai-chat', models:[{id:'koboldcpp/NeoHorse-1-9B'}, {id:'other'}] };
+  const saved = lan.models.map(m => ({connectionId:lan.id,modelId:m.id}));
+  assert.deepEqual(selectedFreeLlmHelpers({connections:[lan]},saved), [saved[1]]);
+});

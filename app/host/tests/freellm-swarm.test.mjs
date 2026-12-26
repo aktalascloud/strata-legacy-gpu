@@ -28,13 +28,14 @@ test('an existing FreeLLM connection can use the replacement for an unavailable 
   assert.equal(saved.id, free.id);
   assert.equal(saved.models[0].id, 'nvidia/nemotron-3.5-lightning:free');
   assert.equal(saved.models[1].id, 'upstage/solar-mini-4-5-free');
-  assert.equal(saved.models[2].id, 'recursive/flint-v1.1:free');
-  assert.equal(saved.models.length, 3);
+  assert.equal(saved.models[2].id, 'prime-intellect/intellect-4:free');
+  assert.equal(saved.models[3].id, 'recursive/flint-v1.1:free');
+  assert.equal(saved.models.length, 4);
   assert.equal(saved.models[0].vision, null);
   assert.equal(saved.models[0].contextMax, null);
   assert.deepEqual(custom.models, [old]);
   const helpers = saved.models.map(model => ({connectionId:saved.id, modelId:model.id}));
-  assert.equal(selectSwarmHelpers(helpers, providers).length, 3);
+  assert.equal(selectSwarmHelpers(helpers, providers).length, 4);
 });
 
 test('the swarm targets saved KoboldCpp LAN models without requiring Kilo', async () => {
@@ -113,7 +114,8 @@ test('a KoboldCpp swarm helper can turn thinking off without advertised reasonin
 });
 
 test('swarm accepts distinct saved FreeLLM models at the official endpoint only', () => {
-  assert.equal(selectSwarmHelpers(allFree, { resolve }).length, 4);
+  assert.throws(() => selectSwarmHelpers(allFree, { resolve }), /up to four/);
+  assert.equal(selectSwarmHelpers(allFree.slice(1), { resolve }).at(-1).role, 'Исследователь');
   assert.throws(() => selectSwarmHelpers([selection[0], selection[0]], { resolve }), /distinct/);
   assert.throws(() => selectSwarmHelpers([{ connectionId: 'kilo', modelId: 'paid' }], { resolve }), /distinct/);
   for (const fields of [{ provider: 'custom' }, { baseUrl: 'http://example.test' }, { apiKey: 'key' }]) {

@@ -101,3 +101,19 @@ test('a Harness agent turn reaches an anonymous model without the placeholder to
   assert.equal(worker.requests.at(-1)?.params.reasoning?.effort, 'high');
   assert.ok(frames.some(f => f.type === 'delta' && f.text.includes('hello')));
 });
+
+test('Intellect-4 requires reasoning even when helpers ask for thinking off', async t => {
+  const directory = mkdtempSync(join(tmpdir(), 'strata-intellect-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const modelId = 'prime-intellect/intellect-4:free';
+  let sent;
+  const service = createModelProviders({ directory, fetchImpl: async (url, options) => {
+    if (url.endsWith('/models')) return Response.json({data:[row(modelId)]});
+    sent = JSON.parse(options.body);
+    return new Response('data: {"choices":[{"delta":{"content":"OK"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n');
+  } });
+  const connection = service.save({ ...draft, models: (await service.discover(draft)).models }).connections[0];
+  await service.stream({ selection: {connectionId:connection.id, modelId}, message:'test', thinking:'off', onFrame() {} });
+  assert.equal(sent.model, modelId);
+  assert.equal(sent.reasoning, undefined);
+});

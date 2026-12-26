@@ -1,0 +1,217 @@
+diff --git a/app/host/server/freellm-catalog.json b/app/host/server/freellm-catalog.json
+index 56a1da75f2e6f54090a9c8da7e7f27f61c5d3a70..19e433d5ea8b2c18c13263689149dcb89764fc74 100644
+--- a/app/host/server/freellm-catalog.json
++++ b/app/host/server/freellm-catalog.json
+@@ -1,10 +1,11 @@
+ {
+   "url": "https://ai-gateway.kilo.ai/api/v1",
+   "models": [
+-    { "id": "recursive/flint-v1.1:free", "name": "Flint v1.1", "replaces": ["meta/muse-ember-1.1:free", "prime-intellect/intellect-4:free"] },
++    { "id": "recursive/flint-v1.1:free", "name": "Flint v1.1", "replaces": "meta/muse-ember-1.1:free" },
+     { "id": "upstage/solar-mini-4-5-free", "name": "Solar Mini 4.5 · AA 23", "replaces": "reflection/beam-contributor" },
+     { "id": "nvidia/nemotron-3.5-super-vl:free", "name": "Nemotron 3.5 Super VL · AA 13" },
+-    { "id": "nvidia/nemotron-3.5-lightning:free", "name": "Nemotron 3.5 Lightning", "replaces": "nvidia/nemotron-3-ultra-550b-a55b:free" }
++    { "id": "nvidia/nemotron-3.5-lightning:free", "name": "Nemotron 3.5 Lightning", "replaces": "nvidia/nemotron-3-ultra-550b-a55b:free" },
++    { "id": "prime-intellect/intellect-4:free", "name": "Intellect-4" }
+   ],
+   "orchestrators": [
+     "swift-1.5-iq3-s",
+diff --git a/app/host/server/freellm-swarm.mjs b/app/host/server/freellm-swarm.mjs
+index b35e2f1b72022712cc2c92196d5e7a02afea4bc2..6c86fddc21f23f39bb72c7d563b27b9dd8699e5c 100644
+--- a/app/host/server/freellm-swarm.mjs
++++ b/app/host/server/freellm-swarm.mjs
+@@ -27,7 +27,7 @@ export function selectSwarmHelpers(value, providers, local = null) {
+       throw new Error('Choose distinct saved FreeLLM or KoboldCpp LAN models.');
+     }
+     chosen.add(id);
+-    const role = free ? ['Критик', 'Аналитик', 'Проверяющий', 'Архитектор'][FREELLM_MODELS.indexOf(model.id)] : 'Эксперт LAN';
++    const role = free ? ['Критик', 'Аналитик', 'Проверяющий', 'Архитектор', 'Исследователь'][FREELLM_MODELS.indexOf(model.id)] : 'Эксперт LAN';
+     return { selection, label: model.name || model.id, role, target: providerTarget(connection) };
+   });
+ }
+diff --git a/app/host/server/model-providers.mjs b/app/host/server/model-providers.mjs
+index 291e539e1489ea81b7af1ea6c36d63958f3be6e0..0f434ab1209912a49ec4a4dffc4f31ebbda3554e 100644
+--- a/app/host/server/model-providers.mjs
++++ b/app/host/server/model-providers.mjs
+@@ -274,7 +274,7 @@ export function createModelProviders({ directory, changed = () => {}, fetchImpl
+           break;
+         case 'openrouter':
+           // Flint requires reasoning and returns HTTP 400 for effort=none.
+-          if (!(connection.provider === 'freellm' && model.id === 'recursive/flint-v1.1:free' && effort === 'none')) payload.reasoning = { effort };
++          if (!(connection.provider === 'freellm' && ['recursive/flint-v1.1:free', 'prime-intellect/intellect-4:free'].includes(model.id) && effort === 'none')) payload.reasoning = { effort };
+           break;
+         case 'deepseek':
+           payload.thinking = { type: choice === 'off' ? 'disabled' : 'enabled' };
+diff --git a/app/host/src/components/SwarmBar.css b/app/host/src/components/SwarmBar.css
+index 198cedf13efa6c5ba8e0ee15168ae1c077f325ac..17fb3e3c329fa98481a9d6384b7ee95366c2a786 100644
+--- a/app/host/src/components/SwarmBar.css
++++ b/app/host/src/components/SwarmBar.css
+@@ -4,7 +4,19 @@
+ .swarm-log {flex:1 0 100%;font-size:12px;max-height:155px;overflow:auto}
+ .swarm-log summary {cursor:pointer;padding:4px 0}
+ .swarm-status {display:grid;grid-template-columns:minmax(80px,1fr) 2fr auto;gap:8px;padding:4px 0;overflow-wrap:anywhere}
+-.swarm-row {display:flex;gap:12px;align-items:center;cursor:pointer;padding:10px;border-radius:10px}
+-.swarm-row:has(:checked) {background:#21ab881c}
+-.swarm-row input {accent-color:#129a76;width:17px;height:17px;flex:none}
+-.swarm-row small {display:block;opacity:.78;overflow-wrap:anywhere;margin-top:3px}
++.swarm-panel {display:grid;grid-template-columns:minmax(0,1fr);gap:12px;font-size:14px;line-height:1.35}
++.swarm-lead,.swarm-count {display:flex;align-items:center;justify-content:space-between;gap:12px}
++.swarm-lead {border-bottom:1px solid #84969340;padding-bottom:14px}
++.swarm-lead strong {white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
++.swarm-lead span,.swarm-count,.swarm-info,.swarm-notice {font-size:13px;opacity:.8}
++.swarm-list {display:grid;gap:6px}
++.swarm-row {display:flex;gap:12px;align-items:center;cursor:pointer;padding:9px 12px;border-radius:10px;border:1px solid #84969340}
++.swarm-row:hover {background:#84969312}
++.swarm-row:has(:checked) {background:#21ab8812;border-color:#21ab8870}
++.swarm-row:has(:disabled) {opacity:.55;cursor:not-allowed}
++.swarm-row input {accent-color:#129a76;width:17px;height:17px;flex:none;margin:0}
++.swarm-row span {display:flex;align-items:baseline;justify-content:space-between;gap:3px 10px;flex-wrap:wrap;flex:1;min-width:0}
++.swarm-row small {font-size:12px;opacity:.8;overflow-wrap:anywhere}
++.swarm-info summary {cursor:pointer}
++.swarm-panel .swarm-info p {margin:8px 0 0;line-height:1.45}
++.swarm-notice {font-size:12px}
+diff --git a/app/host/src/components/SwarmBar.tsx b/app/host/src/components/SwarmBar.tsx
+index c70c80c9a4dc60a14f1fb93629fa82db94c7c4cb..be8ab679b1f6a8fcd633d8a189146308a1cb155e 100644
+--- a/app/host/src/components/SwarmBar.tsx
++++ b/app/host/src/components/SwarmBar.tsx
+@@ -31,9 +31,6 @@ export function SwarmBar({ session, streaming }: { session: Session | null; stre
+         <b>{p.role}</b><span>{p.model}</span><small>{!streaming && ['работает','подхватил задачу','планирует','собирает ответ'].includes(p.state) ? 'остановлен' : p.state}</small>
+       </div>)}</div>
+     </details>}
+-    {(!remote || leader >= 0) && <details className="swarm-log"><summary>Память RSI{latest?.rsi ? ' · ' + latest.rsi : ''}</summary>
+-      <p>Swift автоматически отбирает важные факты, ваши поправки и результаты решений. Агент учитывает ошибки и успешные проверки. Для Kilo из памяти передаются только обезличенные подсказки по задаче из готового списка. Текст запроса уходит выбранному провайдеру. Фраза «не запоминай» исключает сообщение из автоматического обучения.</p>
+-    </details>}
+     <select aria-label="Основная модель" disabled={streaming} value={remote && leader < 0 ? -2 : leader}
+       onChange={e => change(Number(e.target.value))}>
+       {remote && leader < 0 && <option value={-2} disabled>{remote.modelId}</option>}
+@@ -42,23 +39,32 @@ export function SwarmBar({ session, streaming }: { session: Session | null; stre
+     </select>
+     <Btn variant={chosen.length ? 'primary' : undefined} size="sm" icon="experts" disabled={streaming || !helpers.length}
+       onClick={() => edit(chosen)}>Рой{chosen.length ? ' · '+chosen.length : ''}</Btn>
+-    <Dialog open={draft !== null} compact title="Рой · участники" onClose={() => edit(null)}
++    <Dialog open={draft !== null} compact title="Участники Роя" onClose={() => edit(null)}
+       actions={<><Btn onClick={() => edit([])}>Снять все</Btn>
+         <Btn variant="primary" disabled={streaming} onClick={() => {
+-          setChatPreferences(session?.id, { freeLlmHelpers: (draft ?? []).map(({connectionId,modelId}) => ({connectionId,modelId})) });
++          setChatPreferences(session?.id ?? newSession().id, { freeLlmHelpers: (draft ?? []).map(({connectionId,modelId}) => ({connectionId,modelId})) });
+           edit(null);
+         }}>Сохранить</Btn></>}>
+-      <p>Ведущий · {cloud[leader]?.name ?? local?.label}</p>
+-      <p className="small muted">До четырёх помощников. При лимите задачу подхватит другой отмеченный участник. Для кода используется Ponytail.</p>
++      <div className="swarm-panel">
++      <div className="swarm-lead"><span>Ведущий</span><strong title={cloud[leader]?.name ?? local?.label}>{cloud[leader]?.name ?? local?.label.replace(/ Loop T2.*$/, '')}</strong></div>
++      <div className="swarm-count"><span>Помощники</span><span aria-live="polite">{draft?.length ?? 0} из 4</span></div>
++      <div className="swarm-list">
+       {helpers.map(h => {
+         const checked = !!draft?.some(c => sameModel(h,c));
+         return <label key={h.connectionId + ':' + h.modelId} className="swarm-row">
+           <input type="checkbox" checked={checked} disabled={!checked && (draft?.length ?? 0) >= 4}
+             onChange={() => edit(checked ? (draft ?? []).filter(c => !sameModel(h,c)) : [...(draft ?? []),h])}/>
+-          <span><b>{h.role}</b><small>{h.route === 'local' ? 'Этот ПК' : h.route === 'cloud' ? 'Kilo' : 'KoboldCpp'} · {h.name}</small></span>
++          <span><b>{h.role}</b><small>{h.route === 'local' ? 'Этот ПК' : h.route === 'cloud' ? 'Kilo' : 'KoboldCpp'} · {h.name.replace(/ Loop T2.*$/, '')}</small></span>
+         </label>;
+       })}
+-      <p className="small muted">Только текст, без инструментов. Локальный ведущий видит историю. Kilo работает без истории и личных записей. При лимите ведущего Kilo резерв получит текущий запрос и ответы помощников без истории. Облачные провайдеры могут использовать данные для обучения. Не отправляйте секреты.</p>
++      </div>
++      <details className="swarm-info">
++        <summary>Как работает Рой и что видит Kilo</summary>
++        <p>Помощники получают текст без инструментов. При лимите задачу подхватит другой выбранный участник. Для кода включён Ponytail.</p>
++        <p>Локальный ведущий видит историю. Kilo получает текущий запрос и результаты помощников без истории и личных записей. При смене ведущего их получит и резервная модель. Провайдеры могут использовать данные для обучения.</p>
++      </details>
++      <small className="swarm-notice">Не отправляйте секреты облачным моделям.</small>
++      </div>
+     </Dialog>
+   </div>;
+ }
+diff --git a/app/host/src/lib/free-llm-helpers.ts b/app/host/src/lib/free-llm-helpers.ts
+index b9c0605ab72b1fb71679e6d5a5079898a56e93d3..d130b75609941b248da6344ea86f7655bc781746 100644
+--- a/app/host/src/lib/free-llm-helpers.ts
++++ b/app/host/src/lib/free-llm-helpers.ts
+@@ -10,7 +10,7 @@ export function availableFreeLlmHelpers(providers: ModelProviders | null) {
+     const connection = providers?.connections.find(c => c.kind === 'provider' && c.provider === 'freellm' && c.baseUrl === catalog.url && c.protocol === 'openai-chat' && !c.apiKeySet && c.models.some(m => m.id === modelId));
+     return connection ? [{ connectionId: connection.id, modelId, name, route: 'cloud' as const }] : [];
+   });
+-  const lan = (providers?.connections ?? []).filter(c => c.kind === 'provider' && c.provider === 'koboldcpp-lan' && c.protocol === 'openai-chat').flatMap(connection => connection.models.map(model => ({ connectionId: connection.id, modelId: model.id, name: model.name, route: 'lan' as const })));
++  const lan = (providers?.connections ?? []).filter(c => c.kind === 'provider' && c.provider === 'koboldcpp-lan' && c.protocol === 'openai-chat').flatMap(connection => connection.models.filter(model => !/neohorse/i.test(model.id + " " + model.name)).map(model => ({ connectionId: connection.id, modelId: model.id, name: model.name, route: 'lan' as const })));
+   return [...cloud, ...lan];
+ }
+ 
+@@ -35,7 +35,7 @@ export function swarmChoices(providers: ModelProviders | null, remote: RemoteMod
+   const kilo = cloud.some(h => sameModel(h, remote));
+   const ready = local?.status === 'ready' && isSwarmOrchestrator(local.model);
+   const choices = saved.filter(h => !sameModel(h, remote)).map(h => ({ ...h, role: h.route === 'lan' ? 'Эксперт LAN' :
+-    ['Критик','Аналитик','Проверяющий','Архитектор'][catalog.models.findIndex(m => m.id === h.modelId)] }));
++    ['Критик','Аналитик','Проверяющий','Архитектор','Исследователь'][catalog.models.findIndex(m => m.id === h.modelId)] }));
+   const machine = ready && local ? [{connectionId:'@local', modelId:local.model, name:local.label, role:'Локальный эксперт', route:'local'}] : [];
+   return { cloud, helpers: kilo ? [...machine, ...choices] : !remote && ready ? choices : [] };
+ }
+diff --git a/app/host/tests/free-llm-helpers.test.mjs b/app/host/tests/free-llm-helpers.test.mjs
+index 364afccaad7c903fbb6be7d7e06399b6af4f43d7..c608f63a653eb5070c6e7c1edeebe41a8b9a505e 100644
+--- a/app/host/tests/free-llm-helpers.test.mjs
++++ b/app/host/tests/free-llm-helpers.test.mjs
+@@ -37,3 +37,9 @@ test('only an explicit composer text message can use cloud helpers', () => {
+   assert.equal(canSendToFreeLlm('Read this image', { direct: true, hasImages: true }), false);
+   assert.equal(canSendToFreeLlm('Review this\n\nAttached budget.csv\n\ncontents', { direct: true }), false);
+ });
++
++test('old NeoHorse selections stay out of the swarm without hiding other LAN models', () => {
++  const lan = { id:'lan', kind:'provider', provider:'koboldcpp-lan', protocol:'openai-chat', models:[{id:'koboldcpp/NeoHorse-1-9B'}, {id:'other'}] };
++  const saved = lan.models.map(m => ({connectionId:lan.id,modelId:m.id}));
++  assert.deepEqual(selectedFreeLlmHelpers({connections:[lan]},saved), [saved[1]]);
++});
+diff --git a/app/host/tests/freellm-swarm.test.mjs b/app/host/tests/freellm-swarm.test.mjs
+index c0cbac33469ba51e9824f68bf948999b60defad8..cf36bb5b024d7ebe1d81563710e871247d4bbb68 100644
+--- a/app/host/tests/freellm-swarm.test.mjs
++++ b/app/host/tests/freellm-swarm.test.mjs
+@@ -28,13 +28,14 @@ test('an existing FreeLLM connection can use the replacement for an unavailable
+   assert.equal(saved.id, free.id);
+   assert.equal(saved.models[0].id, 'nvidia/nemotron-3.5-lightning:free');
+   assert.equal(saved.models[1].id, 'upstage/solar-mini-4-5-free');
+-  assert.equal(saved.models[2].id, 'recursive/flint-v1.1:free');
+-  assert.equal(saved.models.length, 3);
++  assert.equal(saved.models[2].id, 'prime-intellect/intellect-4:free');
++  assert.equal(saved.models[3].id, 'recursive/flint-v1.1:free');
++  assert.equal(saved.models.length, 4);
+   assert.equal(saved.models[0].vision, null);
+   assert.equal(saved.models[0].contextMax, null);
+   assert.deepEqual(custom.models, [old]);
+   const helpers = saved.models.map(model => ({connectionId:saved.id, modelId:model.id}));
+-  assert.equal(selectSwarmHelpers(helpers, providers).length, 3);
++  assert.equal(selectSwarmHelpers(helpers, providers).length, 4);
+ });
+ 
+ test('the swarm targets saved KoboldCpp LAN models without requiring Kilo', async () => {
+@@ -113,7 +114,8 @@ test('a KoboldCpp swarm helper can turn thinking off without advertised reasonin
+ });
+ 
+ test('swarm accepts distinct saved FreeLLM models at the official endpoint only', () => {
+-  assert.equal(selectSwarmHelpers(allFree, { resolve }).length, 4);
++  assert.throws(() => selectSwarmHelpers(allFree, { resolve }), /up to four/);
++  assert.equal(selectSwarmHelpers(allFree.slice(1), { resolve }).at(-1).role, 'Исследователь');
+   assert.throws(() => selectSwarmHelpers([selection[0], selection[0]], { resolve }), /distinct/);
+   assert.throws(() => selectSwarmHelpers([{ connectionId: 'kilo', modelId: 'paid' }], { resolve }), /distinct/);
+   for (const fields of [{ provider: 'custom' }, { baseUrl: 'http://example.test' }, { apiKey: 'key' }]) {
+diff --git a/app/host/tests/freellm.test.mjs b/app/host/tests/freellm.test.mjs
+index de680d49dae76b568156033f5253dca6a892df9c..3a564a39b878f3c56a7f7df8ddf518f7d2ec364d 100644
+--- a/app/host/tests/freellm.test.mjs
++++ b/app/host/tests/freellm.test.mjs
+@@ -101,3 +101,19 @@ test('a Harness agent turn reaches an anonymous model without the placeholder to
+   assert.equal(worker.requests.at(-1)?.params.reasoning?.effort, 'high');
+   assert.ok(frames.some(f => f.type === 'delta' && f.text.includes('hello')));
+ });
++
++test('Intellect-4 requires reasoning even when helpers ask for thinking off', async t => {
++  const directory = mkdtempSync(join(tmpdir(), 'strata-intellect-'));
++  t.after(() => rmSync(directory, { recursive: true, force: true }));
++  const modelId = 'prime-intellect/intellect-4:free';
++  let sent;
++  const service = createModelProviders({ directory, fetchImpl: async (url, options) => {
++    if (url.endsWith('/models')) return Response.json({data:[row(modelId)]});
++    sent = JSON.parse(options.body);
++    return new Response('data: {"choices":[{"delta":{"content":"OK"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n');
++  } });
++  const connection = service.save({ ...draft, models: (await service.discover(draft)).models }).connections[0];
++  await service.stream({ selection: {connectionId:connection.id, modelId}, message:'test', thinking:'off', onFrame() {} });
++  assert.equal(sent.model, modelId);
++  assert.equal(sent.reasoning, undefined);
++});

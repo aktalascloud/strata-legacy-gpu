@@ -20,7 +20,8 @@
     16,
     17,
     18,
-    19
+    19,
+    20
   ],
   "entries": [
     {
@@ -136,6 +137,12 @@
       "patch": "desktop/08-private-cloud-review.patch",
       "sha256": "b22e18f62de08afd117cea00a42599ea1b89b8d7f1a20ab5d05b7838e404fea9",
       "files": 6
+    },
+    {
+      "id": 20,
+      "patch": "desktop/09-swarm-picker.patch",
+      "sha256": "936b54f7b844e6b3f2ec659eb41ca7e0f66e94c5a4422eae3f676dccba2d9f13",
+      "files": 9
     }
   ]
 }

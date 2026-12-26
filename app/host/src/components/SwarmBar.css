@@ -4,7 +4,19 @@
 .swarm-log {flex:1 0 100%;font-size:12px;max-height:155px;overflow:auto}
 .swarm-log summary {cursor:pointer;padding:4px 0}
 .swarm-status {display:grid;grid-template-columns:minmax(80px,1fr) 2fr auto;gap:8px;padding:4px 0;overflow-wrap:anywhere}
-.swarm-row {display:flex;gap:12px;align-items:center;cursor:pointer;padding:10px;border-radius:10px}
-.swarm-row:has(:checked) {background:#21ab881c}
-.swarm-row input {accent-color:#129a76;width:17px;height:17px;flex:none}
-.swarm-row small {display:block;opacity:.78;overflow-wrap:anywhere;margin-top:3px}
+.swarm-panel {display:grid;grid-template-columns:minmax(0,1fr);gap:12px;font-size:14px;line-height:1.35}
+.swarm-lead,.swarm-count {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.swarm-lead {border-bottom:1px solid #84969340;padding-bottom:14px}
+.swarm-lead strong {white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.swarm-lead span,.swarm-count,.swarm-info,.swarm-notice {font-size:13px;opacity:.8}
+.swarm-list {display:grid;gap:6px}
+.swarm-row {display:flex;gap:12px;align-items:center;cursor:pointer;padding:9px 12px;border-radius:10px;border:1px solid #84969340}
+.swarm-row:hover {background:#84969312}
+.swarm-row:has(:checked) {background:#21ab8812;border-color:#21ab8870}
+.swarm-row:has(:disabled) {opacity:.55;cursor:not-allowed}
+.swarm-row input {accent-color:#129a76;width:17px;height:17px;flex:none;margin:0}
+.swarm-row span {display:flex;align-items:baseline;justify-content:space-between;gap:3px 10px;flex-wrap:wrap;flex:1;min-width:0}
+.swarm-row small {font-size:12px;opacity:.8;overflow-wrap:anywhere}
+.swarm-info summary {cursor:pointer}
+.swarm-panel .swarm-info p {margin:8px 0 0;line-height:1.45}
+.swarm-notice {font-size:12px}

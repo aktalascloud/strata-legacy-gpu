@@ -274,7 +274,7 @@ export function createModelProviders({ directory, changed = () => {}, fetchImpl 
           break;
         case 'openrouter':
           // Flint requires reasoning and returns HTTP 400 for effort=none.
-          if (!(connection.provider === 'freellm' && model.id === 'recursive/flint-v1.1:free' && effort === 'none')) payload.reasoning = { effort };
+          if (!(connection.provider === 'freellm' && ['recursive/flint-v1.1:free', 'prime-intellect/intellect-4:free'].includes(model.id) && effort === 'none')) payload.reasoning = { effort };
           break;
         case 'deepseek':
           payload.thinking = { type: choice === 'off' ? 'disabled' : 'enabled' };
