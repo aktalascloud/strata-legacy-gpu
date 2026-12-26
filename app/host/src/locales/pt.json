@@ -1,4 +1,9 @@
 {
+  "nemoQuant0": "Recomendado · 99,9% da qualidade original",
+  "nemoQuant1": "Quase sem perdas · 99,8% da qualidade original",
+  "nemoQuant2": "Equilibrado · 98,7% de qualidade (≈95% com 32 GB de VRAM)",
+  "nemoQuant3": "Compacto · cabe em 32 GB de VRAM",
+  "nemoQuant4": "Recomendado · 26,2 GiB, cabe com folga em 32 GB de VRAM",
   "agentReasoningFormat": "Formato de raciocínio",
   "agentProgress5": "O Strata parou após duas tentativas de recuperar a resposta. O trabalho concluído foi preservado. Diga “continuar” para retomar.",
   "agentProgress4": "O assistente repetiu o mesmo raciocínio. O Strata parou a execução. Diga “continuar” e indique o próximo passo.",

@@ -1,5 +1,5 @@
 diff --git a/app/desktop/src-tauri/Cargo.lock b/app/desktop/src-tauri/Cargo.lock
-index 5e07a020031567b1bd910e629b4893dfe6bae680..45f44a897f10a3741a092b3f51ddc7e88850c310 100644
+index 1a75c1512e4d547f47eee2a9c886b2f142c5ed8e..d518d4b71a06a3347c5a7d153ed7725ce627c3bb 100644
 --- a/app/desktop/src-tauri/Cargo.lock
 +++ b/app/desktop/src-tauri/Cargo.lock
 @@ -3069,6 +3069,32 @@ dependencies = [
@@ -102,7 +102,7 @@ index 5e07a020031567b1bd910e629b4893dfe6bae680..45f44a897f10a3741a092b3f51ddc7e8
  checksum = "7e689342a48d2ea927c87ea50cabf8594854bf940e9310208848d680d668ed85"
  dependencies = [
 diff --git a/app/desktop/src-tauri/Cargo.toml b/app/desktop/src-tauri/Cargo.toml
-index 9f7cd36b9819aeb0aee8d9eef1fa23c121edd52e..2136c31305c54f7f5de3a4b96c79eccd3da40740 100644
+index dd7963b55840171c643f92c2ab7cd73f1e66c7e4..8267f409871d82069677dd4758d4a168317cc7a9 100644
 --- a/app/desktop/src-tauri/Cargo.toml
 +++ b/app/desktop/src-tauri/Cargo.toml
 @@ -15,6 +15,7 @@ webkit2gtk = "2.0"

@@ -1,5 +1,5 @@
 diff --git a/terminal/strata_control/conversation_cache_size.py b/terminal/strata_control/conversation_cache_size.py
-index 88f864b943b9f29aacdf8e3137ff34a87fb2e8d6..e12427da8e0076c617269b47938c1ae53c5160d1 100644
+index 06a709ecbee65a6d3a1a61f45025a64119e35aff..cc3509de9dea3ab5609e4871a05329607c19d9bc 100644
 --- a/terminal/strata_control/conversation_cache_size.py
 +++ b/terminal/strata_control/conversation_cache_size.py
 @@ -12,8 +12,8 @@ an unreadable RAM figure and every explicit setting of the person behave as befo
@@ -21,7 +21,7 @@ index 88f864b943b9f29aacdf8e3137ff34a87fb2e8d6..e12427da8e0076c617269b47938c1ae5
  from pathlib import Path
  
  ENGINE_AUTO_CAP_MIB = 8192        # the engine's own cap: nothing at or below it is worth a flag
-@@ -54,6 +55,9 @@ def _value(args: list, name: str) -> str | None:
+@@ -55,6 +56,9 @@ def _value(args: list, name: str) -> str | None:
      return None
  
  
@@ -31,7 +31,7 @@ index 88f864b943b9f29aacdf8e3137ff34a87fb2e8d6..e12427da8e0076c617269b47938c1ae5
  def model_mib(args: list, *, cwd: str | os.PathLike | None = None) -> float:
      """The size of the model's files in MiB: the most RAM they can take: the trunk `--native` names and, when the start names one, the
      `--ple-gguf` n-gram table the engine's residency policy may lock whole in RAM (mlock: never returned, so it is not free RAM).  Each
-@@ -69,17 +73,21 @@ def model_mib(args: list, *, cwd: str | os.PathLike | None = None) -> float:
+@@ -70,17 +74,21 @@ def model_mib(args: list, *, cwd: str | os.PathLike | None = None) -> float:
          p = Path(raw)
          if not p.is_absolute() and base is not None:
              p = base / p

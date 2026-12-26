@@ -1740,7 +1740,7 @@ index eee2bc3039c7fdbd5165ae127ade60615d2dcf27..0f2c0404749b075e74e77c5701f1ed63
      assert.ok((await service.discover(draft)).models.length > 0, preset.name);
      const connection = service.save(draft).connections.at(-1);
 diff --git a/app/host/tests/native-gateway.test.mjs b/app/host/tests/native-gateway.test.mjs
-index 9fdae63810364fd22c9af74d17e88817be12871a..b555cc0b5162b4ca842ca4e321c1e4c2440326b3 100644
+index 33dac1010fb03d4fa572754425385c0fe5d65e6c..cfdc2089c9cad96b12c84ece6cfb1d96ca5be75d 100644
 --- a/app/host/tests/native-gateway.test.mjs
 +++ b/app/host/tests/native-gateway.test.mjs
 @@ -1,7 +1,23 @@
@@ -1792,10 +1792,10 @@ index 0000000000000000000000000000000000000000..87e43611844f0bd409518de368369e30
 +  assert.equal(catalogIdForLocal('another', { model: 'swift-1.5-iq3-s' }), undefined);
 +});
 diff --git a/app/host/tests/nemochonk-family.test.mjs b/app/host/tests/nemochonk-family.test.mjs
-index d50a084c87f526c367eda0e2722c25f51c760ae2..1cfcd67a86ed9a4788af9c648c93bda9f5a266e7 100644
+index 3b2aa59042572b9b01297f38ca017f5ddc69b3dd..a33c43bc5b07a2ed2571673240b8e28d8325acec 100644
 --- a/app/host/tests/nemochonk-family.test.mjs
 +++ b/app/host/tests/nemochonk-family.test.mjs
-@@ -258,7 +258,7 @@ test('the Models panel treats NemoChonk like Ling for the engine and the draftin
+@@ -259,7 +259,7 @@ test('the Models panel treats NemoChonk like Ling for the engine and the draftin
    const models = src('src/components/NativeModels.tsx');
    assert.match(models, /isNemoSelected = selectedFamily\?\.family === NEMOCHONK_FAMILY, isLingSelected = selectedFamily\?\.family === LING_FAMILY \|\| isNemoSelected/);
    assert.match(models, /ling = isLingSelected \? selectedSize\?\.ling32 \?\? selectedSize\?\.nemochonk \?\? null : null/);
@@ -2053,6 +2053,19 @@ index 7e8596d09951f35fc42eae5bbde701897b91f4f6..04a723c0d67b9ee2f02a3c10e5b61b19
    ['sha256 mismatch for Qwen3.8-Flash-Next-00001-of-00002.gguf', 'integrity', /safety check/],
    ['The engine package failed its integrity check, so it was not started: 0.1.84 windows-x86_64-hip: amdhip64_7.dll does not match its recorded SHA-256 (expected 6c0aabc7ef78, found 4ed19044a21c). Repair or reinstall the engine component with Update engine in the app\'s Settings or `strata update` in the Terminal (`strata install` also works); the app never downloads one while it runs.', 'engine-damaged', /installed engine is damaged/],  // #10186: not "isn’t installed yet" and not "a downloaded file"
    ['server_exited (exit code 2): strata generate: native embedding: per_layer_token_embd.weight is Q4_1, not one of IQ4_NL, Q5_0, Q5_1, Q8_0, Q4_0, BF16', 'ple-format', /word-table shard.*format the engine cannot read/],     // #10210: a custom GGUF whose PLE shard is Q4_1
+diff --git a/app/host/tests/qa1-storage.test.mjs b/app/host/tests/qa1-storage.test.mjs
+index 6802de89c86377ad489cab3bf4107d00ac3f8c92..def105bc24b831833c082f16f05064f76a934119 100644
+--- a/app/host/tests/qa1-storage.test.mjs
++++ b/app/host/tests/qa1-storage.test.mjs
+@@ -57,5 +57,7 @@ test('Cargo.toml, tauri.conf.json and the desktop package agree on the app versi
+   const cargo = /^version\s*=\s*"([^"]+)"/m.exec(await readFile(new URL('src-tauri/Cargo.toml', root), 'utf8'))[1];
+   const pkg = JSON.parse(await readFile(new URL('package.json', root), 'utf8')).version;
+   assert.equal(cargo, pkg);
+-  assert.equal(cargo, '0.2.43');
++  const config = JSON.parse(await readFile(new URL('src-tauri/tauri.conf.json', root), 'utf8'));
++  if ('version' in config) assert.equal(cargo, config.version); // Otherwise Tauri uses Cargo.toml.
++  assert.equal(cargo, JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')).version);
+ });
 diff --git a/app/host/tests/remote-child-resume.test.mjs b/app/host/tests/remote-child-resume.test.mjs
 new file mode 100644
 index 0000000000000000000000000000000000000000..c6c593d28714a2a4b9e06dbbf8ca185ef7affa66
@@ -2150,20 +2163,18 @@ index fe755f0e203ff095c159c4d70a497493e70178b8..0eb9940494524f246f390f7fad5d5d7a
  });
  
 diff --git a/app/host/tests/ui-r3.test.mjs b/app/host/tests/ui-r3.test.mjs
-index 97b940355d97b13059059a4240c13d5162e9821c..c230dfff1a28a52c7c80397d8a9fb7b8ab85b36d 100644
+index 97b940355d97b13059059a4240c13d5162e9821c..420e3d36092caf7e96b6a71640bf22bc64b9fe16 100644
 --- a/app/host/tests/ui-r3.test.mjs
 +++ b/app/host/tests/ui-r3.test.mjs
-@@ -25,8 +25,8 @@ test('2: pictures are on by default; a missing reader says nothing wordy and sav
+@@ -25,7 +25,7 @@ test('2: pictures are on by default; a missing reader says nothing wordy and sav
    // The row is shown for every model that can read pictures; without the reader it is off, disabled and carries a tooltip, no paragraph.
    assert.match(models, /const noReaderNow = !!selectedSize\?\.imagesCapable && !selectedSize\.images/);
    assert.match(models, /const noReader = noReaderSeen\.current\.value;/, 'a job that runs never changes what the row shows');
 -  assert.match(models, /selectedSize\?\.images \|\| noReader \? <><div className="native-image-reading"><label title=\{noReader \? tr\("Needs an engine update"\) : undefined\}>/);
--  assert.match(models, /checked=\{!noReader && vision !== 'no'\} disabled=\{noReader \|\| !!active\}/);
 +  assert.match(models, /!selectedSize\.localProfile && \(selectedSize\?\.images \|\| noReader\) \? <><div className="native-image-reading"><label title=\{noReader \? tr\("Needs an engine update"\) : undefined\}>/);
-+  assert.match(models, /checked=\{!noReader && vision !== 'no'\} disabled=\{noReader \|\| !!active \|\| !!selectedSize\.localProfile\}/);
+   assert.match(models, /checked=\{!noReader && vision !== 'no'\} disabled=\{noReader \|\| !!active\}/);
    assert.match(models, /else \{\s*setVision\('yes'\);|setVision\('yes'\);/, 'a model that is not downloaded starts with pictures on');
    // A load without a reader used to save "off" (ui_vision_enabled false), and the model stayed off after the engine got the reader.
-   assert.match(models, /\.\.\.\(noReader \? \{ visionUnavailable: true \} : \{\}\)/);
 diff --git a/app/host/tests/windows-folder-picker.test.mjs b/app/host/tests/windows-folder-picker.test.mjs
 new file mode 100644
 index 0000000000000000000000000000000000000000..3794d987aa4a63a13abad734c715db73fbaf2154

@@ -1,4 +1,9 @@
 {
+  "nemoQuant0": "권장 · 원본 품질의 99.9%",
+  "nemoQuant1": "거의 무손실 · 원본 품질의 99.8%",
+  "nemoQuant2": "균형 · 품질 98.7% (32GB VRAM에서 약 95%)",
+  "nemoQuant3": "소형 · 32GB VRAM에 적합",
+  "nemoQuant4": "권장 · 26.2GiB, 32GB VRAM에 여유 있게 적합",
   "agentReasoningFormat": "추론 형식",
   "agentProgress5": "응답 복구를 두 번 시도한 뒤 Strata가 중단했습니다. 완료한 작업은 보존됩니다. 이어서 하려면 “계속”이라고 입력하세요.",
   "agentProgress4": "같은 추론이 반복되어 Strata가 실행을 중단했습니다. “계속”과 함께 다음 단계를 알려 주세요.",

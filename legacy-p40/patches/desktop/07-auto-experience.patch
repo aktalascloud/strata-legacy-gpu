@@ -149,7 +149,7 @@ index f9bf5f353aa1c12fd629d5a7145e6d3257b5c9ce..0018945749a3bc30aecf74fb36107b57
    }
  
 diff --git a/app/host/server/index.mjs b/app/host/server/index.mjs
-index cd4fe787ff341dbe798358324fa58d0df9c36a98..1d538bc1a0693595a7f28e6c46fe3590f1a9e65f 100644
+index 4dbdb5f2bfb8f08e3b81246c304e3893906832d2..ac4a7a35eacb1ac9ce9ebc7c9b2c3b9666ac9684 100644
 --- a/app/host/server/index.mjs
 +++ b/app/host/server/index.mjs
 @@ -35,6 +35,7 @@ import { findBrowser, findPlaywrightMcp } from './agent/browser-probe.mjs';

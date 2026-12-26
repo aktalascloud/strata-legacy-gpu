@@ -46,10 +46,10 @@ index 2de631633c295ddb5bc189f6fcfb3af108ae4517..4ac2cc9cafe3f88a5a03dace1595d7b6
          if (fused_mode >= 2) {
              gdn_conv_w_kernel<<<dim3(C / 128, (unsigned) ((T + 4 * CONVW_TOK - 1) / (4 * CONVW_TOK))), 128, 0,
 diff --git a/engine/src/prefill/prefill.cpp b/engine/src/prefill/prefill.cpp
-index 4215ae7d77fbada45c7d5fda0faf9e492c2936f3..81ddd3c022e4289ef62f006ac7a43ec08f28fe65 100644
+index 53fd0383c990ec78c999f18cd73ce7c89e3173b0..68c1e35684dec6baf52bb4f78396995658a8b578 100644
 --- a/engine/src/prefill/prefill.cpp
 +++ b/engine/src/prefill/prefill.cpp
-@@ -6602,7 +6602,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
+@@ -6617,7 +6617,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
                  if (!upmixed && !bf16_proj(m.gemm, wu, m.lo16, m.gated, T, su, err, 0, m.lo16_lo, 0, m.cs)) return false;
                  pt.mark(kPfHcInj, cs);
  #if !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL)
@@ -58,7 +58,7 @@ index 4215ae7d77fbada45c7d5fda0faf9e492c2936f3..81ddd3c022e4289ef62f006ac7a43ec0
                      if (!bf16_proj(m.gemm, wi, m.xn16, inj_alt, T, si, err, 0, m.xn16_lo, ldx != D ? ldx : 0, m.cs, xf16)) return false;
                      std::vector<float> got((size_t) T * HC), ref((size_t) T * HC);
                      cudaMemcpyAsync(got.data(), inj_cur, got.size() * 4, cudaMemcpyDeviceToHost, m.cs);
-@@ -7482,7 +7482,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
+@@ -7497,7 +7497,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
                          if (wgi->kind != core::WeightKind::Bf16InF32) { err = "prefill: shared gate is not BF16"; return false; }
                          bool sg_done = rsh_cat_done && rsh_sg_pad > 0;
  #if !defined(__HIPCC__) && !defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL)
@@ -67,7 +67,7 @@ index 4215ae7d77fbada45c7d5fda0faf9e492c2936f3..81ddd3c022e4289ef62f006ac7a43ec0
                              sg_done = bf16_dot_rows(m.mixed_bf, (const uint16_t*) wgi->data, m.sg, T, m.cs);
  #endif
                          if (!sg_done) {
-@@ -10057,7 +10057,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
+@@ -10072,7 +10072,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
                              !ranges_overlap(m.xn16, xn16_bytes, m.sg, (size_t) T * sizeof(float));
                          combine_deferred = !peer_now && !dbg_nan && !dual_coda_m && !row_sd_on &&
                                             (!dm16_used || rows_cpu == 0) &&
@@ -76,7 +76,7 @@ index 4215ae7d77fbada45c7d5fda0faf9e492c2936f3..81ddd3c022e4289ef62f006ac7a43ec0
                      }
  #endif
                      if (!combine_deferred) {
-@@ -10161,7 +10161,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
+@@ -10176,7 +10176,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
  #else
                          !xf16;
  #endif
@@ -85,7 +85,7 @@ index 4215ae7d77fbada45c7d5fda0faf9e492c2936f3..81ddd3c022e4289ef62f006ac7a43ec0
                          const core::WeightRef* cand = need(vn, half == 0 ? "hc_ffn_inject.weight" : "hc_attn_inject.weight", err);
                          if (!cand) return false;
                          if (cand->kind == core::WeightKind::Bf16InF32 && cand->data && cand->q8_scale == nullptr &&
-@@ -10216,7 +10216,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
+@@ -10231,7 +10231,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
                      uint16_t* xn16_wr = m.xn16;
  #if defined(STRATA_USE_HIP)
                      if (win && use_r16 && !m.xn16_lo && !m.lo16_lo && !xf16 &&
@@ -94,7 +94,7 @@ index 4215ae7d77fbada45c7d5fda0faf9e492c2936f3..81ddd3c022e4289ef62f006ac7a43ec0
                          strata::core::r9700_pf_fast() && r97_fuse_down) {
                          if (wdn && wdn->kind == core::WeightKind::Bf16InF32 && (wdn->data || wdn->hc_q8) &&
                              wdn->q8_scale == nullptr && wdn->ne0 == D && wdn->ne1 == LR) {
-@@ -10227,7 +10227,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
+@@ -10242,7 +10242,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
  #if !defined(__HIPCC__) && !defined(STRATA_USE_HIP)
                      if (r16_live) {
                          const bool want_xnfp8 = xn_fp8_fits && win != nullptr && ldx == D && !m.xn16_lo && !xf16 &&

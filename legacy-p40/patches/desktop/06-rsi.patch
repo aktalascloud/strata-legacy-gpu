@@ -69,7 +69,7 @@ index 3856d2f53bc54416a7d0ad92c36ccf7ee6285cb0..f9bf5f353aa1c12fd629d5a7145e6d32
            workspacePath,
            citedFiles: editedFiles.slice(0, 6),
 diff --git a/app/host/server/index.mjs b/app/host/server/index.mjs
-index edb50698fc5ded1e71496a54cad533a0e3f00eed..cd4fe787ff341dbe798358324fa58d0df9c36a98 100644
+index f3a284516dc31a01e967eb9172278a20a6f0cc82..4dbdb5f2bfb8f08e3b81246c304e3893906832d2 100644
 --- a/app/host/server/index.mjs
 +++ b/app/host/server/index.mjs
 @@ -721,7 +721,31 @@ function workspaceListing(root = WORKSPACE) {

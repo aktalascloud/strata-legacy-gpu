@@ -12,7 +12,7 @@ index 0018945749a3bc30aecf74fb36107b573c59afaf..ddd3941a9e6adbdcd8b6224beeb92d8d
      if (!duplicate && clobberRow) {
        const shown = clobberRow.title.length > 72 ? `${clobberRow.title.slice(0, 72)}…` : clobberRow.title;
 diff --git a/app/host/server/index.mjs b/app/host/server/index.mjs
-index 1d538bc1a0693595a7f28e6c46fe3590f1a9e65f..3b355f2a5c89f88072496f3dee2531df3d226c37 100644
+index ac4a7a35eacb1ac9ce9ebc7c9b2c3b9666ac9684..074284c7fc88530e9a05860a8990c9c7754f4218 100644
 --- a/app/host/server/index.mjs
 +++ b/app/host/server/index.mjs
 @@ -35,6 +35,7 @@ import { findBrowser, findPlaywrightMcp } from './agent/browser-probe.mjs';

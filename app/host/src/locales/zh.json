@@ -1,4 +1,9 @@
 {
+  "nemoQuant0": "推荐 · 原始质量的 99.9%",
+  "nemoQuant1": "近乎无损 · 原始质量的 99.8%",
+  "nemoQuant2": "均衡 · 质量 98.7%（32 GB 显存时约 95%）",
+  "nemoQuant3": "紧凑 · 可放入 32 GB 显存",
+  "nemoQuant4": "推荐 · 26.2 GiB，32 GB 显存绰绰有余",
   "agentReasoningFormat": "推理格式",
   "agentProgress5": "Strata 尝试恢复回复两次后停止。已完成的工作会保留。输入“继续”即可继续。",
   "agentProgress4": "助手反复进行相同的推理，Strata 已停止本次运行。请输入“继续”并说明下一步。",

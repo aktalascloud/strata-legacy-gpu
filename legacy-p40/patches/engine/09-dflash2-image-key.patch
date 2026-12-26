@@ -66,7 +66,7 @@ index 0000000000000000000000000000000000000000..d7c77f216787fcbd61a1b481550c934f
 +
 +} // namespace strata::core
 diff --git a/engine/include/strata/core/dflash2.hpp b/engine/include/strata/core/dflash2.hpp
-index e970ffc36e29fd23b562cc3cbe5176370d4ca499..529cd07e4d8aa2a359789067c177183cab9385c9 100644
+index 369879bfba4897c94f450ce856a68ba8315d3373..0b64489d4126d5e6c2bf21666c07db3896fa552d 100644
 --- a/engine/include/strata/core/dflash2.hpp
 +++ b/engine/include/strata/core/dflash2.hpp
 @@ -16,6 +16,7 @@
@@ -103,7 +103,7 @@ index e970ffc36e29fd23b562cc3cbe5176370d4ca499..529cd07e4d8aa2a359789067c177183c
      /// Dynamic draft-vocab shortlist: clear live context tokens (new request) or append unseen prompt/output tokens (up to 1,024).
      void shortlist_reset_live();
      void shortlist_observe_tokens(const int32_t* toks, int64_t n);
-@@ -411,6 +414,7 @@ private:
+@@ -416,6 +419,7 @@ private:
      static constexpr int kLogChunk = 256;   ///< positions per log chunk (allocated on first use: a window logged near the end of a long prompt costs 8 chunks)
      struct LogChunk { std::vector<int8_t> q; std::vector<float> d; std::vector<uint8_t> ok; };   ///< codes [kLogChunk][N_], scales [kLogChunk][N_ / 32], row logged
      struct Lineage {
@@ -145,10 +145,10 @@ index 1860d9c044ae2db6b2778d8b1a4a0f39bbd4ce64..a70e8c9deb5b7fe3a0660f00a4f44ba9
      pool_reclaim_allocation_failure();
      {
 diff --git a/engine/src/core/dflash2.cpp b/engine/src/core/dflash2.cpp
-index 66a3aa271a2a23d10d080240a79964041544e0e1..a7c4bee6dc77a8ce6c29f186caae8390e8411f55 100644
+index 9ba4abe026fddc71beb2fb82b1097a2ffbf0fce5..ab3a0ecd39aff2d51dcadc2f70d76411aaf478c1 100644
 --- a/engine/src/core/dflash2.cpp
 +++ b/engine/src/core/dflash2.cpp
-@@ -1814,7 +1814,7 @@ bool Dflash2Drafter::Lineage::logged(int64_t pos) const {
+@@ -1844,7 +1844,7 @@ bool Dflash2Drafter::Lineage::logged(int64_t pos) const {
  }
  
  uint64_t Dflash2Drafter::Lineage::bytes() const {
@@ -157,7 +157,7 @@ index 66a3aa271a2a23d10d080240a79964041544e0e1..a7c4bee6dc77a8ce6c29f186caae8390
      for (const auto& c : chunks)
          if (c) b += c->q.size() + c->d.size() * 4 + c->ok.size();
      return b;
-@@ -1836,6 +1836,7 @@ Dflash2Drafter::LogChunk& Dflash2Drafter::Lineage::writable(size_t chunk, int wi
+@@ -1866,6 +1866,7 @@ Dflash2Drafter::LogChunk& Dflash2Drafter::Lineage::writable(size_t chunk, int wi
  
  void Dflash2Drafter::Lineage::truncate(int64_t keep, int width) {
      keep = std::max<int64_t>(0, keep);
@@ -165,7 +165,7 @@ index 66a3aa271a2a23d10d080240a79964041544e0e1..a7c4bee6dc77a8ce6c29f186caae8390
      const size_t c0 = (size_t) (keep / kLogChunk);
      for (size_t c = c0 + 1; c < chunks.size(); ++c) chunks[c].reset();
      if (chunks.size() > c0 + 1) chunks.resize(c0 + 1);
-@@ -1943,8 +1944,7 @@ void Dflash2Drafter::copy_log_state_from(const Dflash2Drafter& src) {
+@@ -1973,8 +1974,7 @@ void Dflash2Drafter::copy_log_state_from(const Dflash2Drafter& src) {
      if (this != &src && log_on_ && !cur_.chunks.empty()) {
          stash_push(std::move(cur_));
      }
@@ -175,7 +175,7 @@ index 66a3aa271a2a23d10d080240a79964041544e0e1..a7c4bee6dc77a8ce6c29f186caae8390
      std::memcpy(slot_pos_, src.slot_pos_, sizeof(slot_pos_));
      epoch_ = src.epoch_;
      ring_hi_ = src.ring_hi_;
-@@ -2139,7 +2139,8 @@ bool Dflash2Drafter::rebuild(int64_t lo, int64_t hi, int64_t* rebuilt, int64_t*
+@@ -2169,7 +2169,8 @@ bool Dflash2Drafter::rebuild(int64_t lo, int64_t hi, int64_t* rebuilt, int64_t*
      return true;
  }
  
@@ -185,7 +185,7 @@ index 66a3aa271a2a23d10d080240a79964041544e0e1..a7c4bee6dc77a8ce6c29f186caae8390
      resume = std::max<int64_t>(0, std::min(resume, n));
      if (cold) *cold = false;
      ++ring_stats.requests;
-@@ -2152,27 +2153,29 @@ bool Dflash2Drafter::begin_request(const int32_t* ids, int64_t n, int64_t resume
+@@ -2182,27 +2183,29 @@ bool Dflash2Drafter::begin_request(const int32_t* ids, int64_t n, int64_t resume
  #endif
      (void) context_wait(err);
      const Clock::time_point t0 = Clock::now();
@@ -220,7 +220,7 @@ index 66a3aa271a2a23d10d080240a79964041544e0e1..a7c4bee6dc77a8ce6c29f186caae8390
              Lineage got = std::move(stash_[i]);
              stash_.erase(stash_.begin() + (std::ptrdiff_t) i);
              stash_push(std::move(cur_));
-@@ -2190,13 +2193,13 @@ bool Dflash2Drafter::begin_request(const int32_t* ids, int64_t n, int64_t resume
+@@ -2220,13 +2223,13 @@ bool Dflash2Drafter::begin_request(const int32_t* ids, int64_t n, int64_t resume
          ++ring_stats.cold_starts;
      } else if ((int64_t) cur_.hist.size() >= resume + 128) {
          // the rows past `resume` are about to be rewritten (a rewound or branching request): keep the old branch as it is, sharing the log's chunks
@@ -239,7 +239,7 @@ index 66a3aa271a2a23d10d080240a79964041544e0e1..a7c4bee6dc77a8ce6c29f186caae8390
      // the window the first draft reads, below `resume` (the prompt's own taps cover [resume, n)): every slot that does not hold its row is rebuilt from the log
      int64_t rebuilt = 0, missing = 0;
      const int64_t lo = std::max<int64_t>(0, n - (window_ - 1)), hi = resume;
-@@ -2229,11 +2232,16 @@ bool Dflash2Drafter::begin_request(const int32_t* ids, int64_t n, int64_t resume
+@@ -2259,11 +2262,16 @@ bool Dflash2Drafter::begin_request(const int32_t* ids, int64_t n, int64_t resume
      return true;
  }
  
@@ -334,10 +334,10 @@ index 08a982ab5b55d6e149e8f13253f16af8353d3e32..d183e057e10beeb050f7f93f1d6efbe6
          std::printf("5 evicted (stash budget 0)\n");
          set_env_var("STRATA_DF2_LOG_MIB", "0");
 diff --git a/engine/src/program/generate.cpp b/engine/src/program/generate.cpp
-index 5eb0fd6dabb11709d228a84f0ab4a257eb5c4c07..29d97aa5d10f9fbfc00a22c8a9e87e81b567ae5d 100644
+index b99e35448f89088f98e0e1e60c1aa6c63d7200fb..31f432469dbffd8712ad85da488f3bad7904eeef 100644
 --- a/engine/src/program/generate.cpp
 +++ b/engine/src/program/generate.cpp
-@@ -19556,7 +19556,7 @@ int main(int argc, char** argv) {
+@@ -19783,7 +19783,7 @@ int main(int argc, char** argv) {
              if (use_df2) {
                  std::vector<int32_t> tk((size_t) T);
                  for (int64_t t = 0; t < T; ++t) tk[(size_t) t] = (int32_t) cur[(size_t) (p0 + t)];
@@ -346,7 +346,7 @@ index 5eb0fd6dabb11709d228a84f0ab4a257eb5c4c07..29d97aa5d10f9fbfc00a22c8a9e87e81
              }
  #endif
              if (use_mtp && ::strata::program::RuntimeConfig::value("STRATA_SNAPSHOT_VERIFY") != nullptr)
-@@ -29177,7 +29177,7 @@ int main(int argc, char** argv) {
+@@ -29423,7 +29423,7 @@ int main(int argc, char** argv) {
              if (use_df2) {   // the drafter's ring goes on from the live conversation, or starts over (a parked or edited one)
                  std::vector<int32_t> idv(ids.begin(), ids.end());
                  bool cold = false;
@@ -355,7 +355,7 @@ index 5eb0fd6dabb11709d228a84f0ab4a257eb5c4c07..29d97aa5d10f9fbfc00a22c8a9e87e81
                  if (df2.last_rebuilt > 0)
                      std::fprintf(stderr, "strata serve: DFlash2: %s%lld context rows of the window rebuilt from the drafter's log in %.1f ms%s\n",
                                   df2.last_swapped ? "a parked conversation came back: " : "", (long long) df2.last_rebuilt, df2.last_ms,
-@@ -29548,7 +29548,7 @@ int main(int argc, char** argv) {
+@@ -29794,7 +29794,7 @@ int main(int argc, char** argv) {
                      if (use_df2) {
                          const float* tp = df2_win_taps((int) T, e);
                          if (tp == nullptr || !df2.context(tp, T, q, e)) return false;

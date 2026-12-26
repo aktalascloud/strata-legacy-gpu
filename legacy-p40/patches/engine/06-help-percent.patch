@@ -1,8 +1,8 @@
 diff --git a/engine/src/program/generate.cpp b/engine/src/program/generate.cpp
-index 0a3567219625bba0188fc1df4777be1ceab8cf85..5eb0fd6dabb11709d228a84f0ab4a257eb5c4c07 100644
+index 431524ecfbdedf7602bc3de050c89d453300c669..b99e35448f89088f98e0e1e60c1aa6c63d7200fb 100644
 --- a/engine/src/program/generate.cpp
 +++ b/engine/src/program/generate.cpp
-@@ -1775,7 +1775,7 @@ void usage() {
+@@ -1780,7 +1780,7 @@ void usage() {
                   "  --deterministic      (or STRATA_DETERMINISTIC=1; off by default) the same prompt and settings give the\n"
                   "                       same answer on every run: every missed expert is computed on the GPU (--pcie-frac 1\n"
                   "                       when you give none) and the prompt does not use CPU experts\n"

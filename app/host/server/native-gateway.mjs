@@ -10,24 +10,15 @@ export function unknownModelMessage(error,asked,control){
  if(ids.length<2||typeof asked!=='string'||!asked||error.message!=='Choose a loaded model ID.')return error.message;
  return `The model "${asked.slice(0,80)}" is not loaded. Loaded models: ${ids.join(', ')}. Use one of these names as "model".`;
 }
-/* #5661: mcpAllowed(model) says whether this request may use the model's MCP tools (serving.mjs mcpToolsAllowed); without it they stay off. */
-// Local prefill at 256K can exceed fetch's five-minute header timeout.
-function engineRequest(url, { method, headers, signal, body }) {
-  return new Promise((resolve, reject) => {
-    const call = request(url, { method, headers: { ...headers, 'content-length': Buffer.byteLength(body) }, signal }, incoming => {
-      const status = incoming.statusCode;
-      const contentType = incoming.headers['content-type'] ?? 'application/json';
-      const empty = [204, 205, 304].includes(status);
-      if (empty) incoming.resume();
-      resolve(new Response(empty ? null : Readable.toWeb(incoming), { status, headers: { 'content-type': contentType } }));
-    });
-    call.on('error', reject);
-    call.setTimeout(30 * 60 * 1000, () => call.destroy(new Error('Local inference timed out after 30 minutes of inactivity.')));
-    call.end(body);
-  });
+/* #6756: fetch gives up when no headers came for 300 s, and the engine sends none for a non-streamed answer until it is finished. node:http has no such limit: the request ends with the answer or with `signal`. */
+function engineFetch(url,{signal,body,...options}){
+ return new Promise((resolve,reject)=>{
+  const req=request(url,{...options,signal,agent:false},resolve);
+  req.on('error',e=>reject(signal.aborted?signal.reason:new TypeError('fetch failed',{cause:e})));
+  req.end(body);
+ }).then(reply=>new Response(Readable.toWeb(reply),{status:reply.statusCode,headers:reply.headers}));
 }
-
-// Keep the document checkpoint available when a client changes just the question.
+/* #5661: mcpAllowed(model) says whether this request may use the model's MCP tools (serving.mjs mcpToolsAllowed); without it they stay off. */
 export function documentPrefix(body) {
   if ('strata_prefix' in body || body.strata_checkpoint === false || body.tools ||
       !Array.isArray(body.messages)) return;
@@ -43,7 +34,7 @@ export function documentPrefix(body) {
   return { message: index, chars };
 }
 
-export async function nativeGateway({req,res,path,body,control,serving,fetcher=engineRequest,mcpAllowed=()=>false}){
+export async function nativeGateway({req,res,path,body,control,serving,fetcher=engineFetch,mcpAllowed=()=>false}){
  let instance;try{instance=control.resolveInstance(body.model);}catch(e){/* #5312: an Anthropic client sends a model name of its own (Claude Desktop: claude-5-5-sonnet) and cannot change it: with exactly one model loaded the route answers with it.
    FIX-APP A4 (0.2.16 test round): the same for chat completions and responses, as `strata serve` has always done ("Other names are still served"): an app that sends "gpt-4o" or "x" to the one
    loaded model got HTTP 400 here but works against the Terminal's server. With two or more loaded, an unknown name stays a 400, and it names the loaded IDs. */

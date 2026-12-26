@@ -19,14 +19,14 @@ const selection = allFree.slice(0, 3);
 test('an existing FreeLLM connection can use the replacement for an unavailable model', t => {
   const directory = mkdtempSync(join(tmpdir(), 'strata-swarm-replacement-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
-  const old = { id: 'nvidia/nemotron-3.5-lightning:free', name: 'Old entry', vision: true, contextMax: 123 };
+  const old = { id: 'nvidia/nemotron-3-ultra-550b-a55b:free', name: 'Old entry', vision: true, contextMax: 123 };
   const free = { id: 'saved-free', kind: 'provider', provider: 'freellm', protocol: 'openai-chat', baseUrl: FREELLM_URL, apiKey: '', models: [old, {id:'reflection/beam-contributor', name:'Beam'}, {id:'prime-intellect/intellect-4:free'}, {id:'meta/muse-ember-1.1:free'}] };
   const other = { id: 'custom', kind: 'custom', models: [old] };
   writeFileSync(join(directory, 'model-providers.json'), JSON.stringify([free, other]));
   const providers = createModelProviders({ directory });
   const [saved, custom] = providers.list().connections;
   assert.equal(saved.id, free.id);
-  assert.equal(saved.models[0].id, 'nvidia/nemotron-3.5-super-vl:free');
+  assert.equal(saved.models[0].id, 'nvidia/nemotron-3.5-lightning:free');
   assert.equal(saved.models[1].id, 'upstage/solar-mini-4-5-free');
   assert.equal(saved.models[2].id, 'recursive/flint-v1.1:free');
   assert.equal(saved.models.length, 3);

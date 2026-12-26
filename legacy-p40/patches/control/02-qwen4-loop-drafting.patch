@@ -1,5 +1,5 @@
 diff --git a/terminal/serve/qwen4_kind.py b/terminal/serve/qwen4_kind.py
-index f706c02bde874608bda7006d6985c77bd6daaba9..25f1a56169258b5acfb03d1053da73189507b2fe 100644
+index 36a7f6af946475da52bfab86b1ff29ff5d2556b5..0d7d5ed9991338a1320994b272b07f670793d844 100644
 --- a/terminal/serve/qwen4_kind.py
 +++ b/terminal/serve/qwen4_kind.py
 @@ -153,10 +153,19 @@ def has_vision_block(cfg: dict) -> bool:

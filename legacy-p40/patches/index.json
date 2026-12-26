@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "upstream": "715c2c3b1d19d4b87b1a930e20a3286d25765d11",
+  "upstream": "464a7bde8c67caf98a65a971fa8bc9856720941c",
   "application_order": [
     1,
     2,
@@ -26,49 +26,49 @@
     {
       "id": 1,
       "patch": "control/01-split-gguf-cache-budget.patch",
-      "sha256": "546f7b4bde67b8c0652440229cf29668e3ec7bd5c54bff962e27d7b4af91c621",
+      "sha256": "e0d195a320aacb69459d23a79e1bff06ec2140f7fd9d1e43aaed51396261db3a",
       "files": 2
     },
     {
       "id": 2,
       "patch": "control/02-qwen4-loop-drafting.patch",
-      "sha256": "d45fe9e7fd4e5b08e62d6fbc62cf7b314ff6b80f1ca32b8bffc6dedce99b2346",
+      "sha256": "f22d3ebd908097a719a40bfb9d6054da598d9e9dc1e071fa7eefe0c495728712",
       "files": 2
     },
     {
       "id": 3,
       "patch": "desktop/01-windows-shell.patch",
-      "sha256": "a28eb5304f7ec9acde85f20e202b55a3a7fab4f0e4945d0c9e6a881433f15084",
+      "sha256": "dc951fa84a2d1abe56b0d62873b37a1ed15a05c5d8074619b09bb3cf0ceecf81",
       "files": 8
     },
     {
       "id": 4,
       "patch": "desktop/02-host.patch",
-      "sha256": "b42c24fcf4ce4c7d598c270b211eee42209e88585074075be9274e6ac5ff92d5",
+      "sha256": "e05dbfa6eb1c2a647fa399dfa926b6c9daed449226a7acc04478ea8e158d48cc",
       "files": 28
     },
     {
       "id": 5,
       "patch": "desktop/03-ui.patch",
-      "sha256": "78105a9a6429d68c12be7301199af854c4f276610a786c10cbd6ce2d559a681e",
+      "sha256": "bdac52e4865bb160898c411b38670e43de4cb9286e3e8b3407617c8b232d37d6",
       "files": 32
     },
     {
       "id": 6,
       "patch": "desktop/04-tests.patch",
-      "sha256": "d5f0ecd72dc58710922f4239080162b68485f913e5ebe6153f3c4ad790367bc3",
-      "files": 41
+      "sha256": "a3185b5db7708dd1fac24cb1543ea55b0d0e9444dbbfc742db19d52a4f648ebf",
+      "files": 42
     },
     {
       "id": 7,
       "patch": "engine/01-sm61-prefill-dp4a.patch",
-      "sha256": "92a69be2eb9cb3cbdce4994d477c58db62c29bbe58acdd56833ed5cc42396f7b",
+      "sha256": "bff97ec6f37eb5ea9e0db4f5e147762ffb49210960c406fb787acec8dac019d8",
       "files": 4
     },
     {
       "id": 8,
       "patch": "engine/02-optional-iq-down-int8-prefill.patch",
-      "sha256": "d237102fef0499450312e59617287c51f385d8ade19cb0e5f6402a4ca07e4e39",
+      "sha256": "9f33e5024db092a1d4fd6d2ae085f84859d0ae55f85f2aa7870f930f920dc264",
       "files": 2
     },
     {
@@ -80,61 +80,61 @@
     {
       "id": 10,
       "patch": "engine/04-qwen4-system-root.patch",
-      "sha256": "40cfb2af848ab5821d1ea37e8cc0023390528f9d6db162f8c6438dcb16c89be1",
+      "sha256": "9ef041d2b615431326d5014c232b45f2d6d5ba9830a8eab1be2c28ed626ecfed",
       "files": 6
     },
     {
       "id": 11,
       "patch": "engine/05-hybridspec.patch",
-      "sha256": "f7a84d208c6681dc4e39b25d92092695d219d4e4218551900d404f5e7372e896",
+      "sha256": "009c57116bc3f225dadd734d9d57a8cb43c8db0ca9a0c2114d51c6ceb57ea1ad",
       "files": 4
     },
     {
       "id": 12,
       "patch": "engine/06-help-percent.patch",
-      "sha256": "4c3c462e1a4d904cdc44c8ad1395425be6a40d3b8f22c41db20de955a6dc50bc",
+      "sha256": "b26ff7514897b97a6a08784b16f30fb2c5aaf3b8c7443200b0883144f31246d1",
       "files": 1
     },
     {
       "id": 13,
       "patch": "engine/07-iq4-prefill-threshold.patch",
-      "sha256": "c919ee3df5b9bcbb6625e7552e2737bc5d155664a3c1ae903dd31117b0935bf7",
+      "sha256": "704a5260d02e756967e969b5db986eacbb58c4c539e4831d091935132501fce2",
       "files": 3
     },
     {
       "id": 14,
       "patch": "engine/08-portable-diagnostics.patch",
-      "sha256": "24f37a9790669bb8b0900fd4ebc5a4522c4d1cd5f21cb8d271b35078e699a8db",
+      "sha256": "bd7a19894137f6c246ef065fd7a228c12f81ba325707551e7cd1072e75d09042",
       "files": 2
     },
     {
       "id": 15,
       "patch": "engine/09-dflash2-image-key.patch",
-      "sha256": "49744d2d0b55eb56f0f36e476b09dc30fd67219f9471631567704bf0526ba5aa",
+      "sha256": "bd4f0e5c5989e5a7c3d0f57d0e2586de7c77a24adaa433a837fa0591e5352f57",
       "files": 7
     },
     {
       "id": 16,
       "patch": "desktop/05-swarm.patch",
-      "sha256": "4b0a1223f02e1aa19ad5650b89ec4ac9d7609cc18f7c5aa215b6a3cfec796c57",
+      "sha256": "a2bcfe76182133506f333c701e74a6c006595645bb5f619624530de58ddd57fd",
       "files": 12
     },
     {
       "id": 17,
       "patch": "desktop/06-rsi.patch",
-      "sha256": "cbe56900428c4df3f1521c407d17c6575216859861f1e6e708648a337719c88f",
+      "sha256": "fe711d214de5833c949fb0d1ba9617a31d90a4dbb480f5984fe697c86569a664",
       "files": 6
     },
     {
       "id": 18,
       "patch": "desktop/07-auto-experience.patch",
-      "sha256": "ce4b102a46f3bb3fb2632ee70015c8d2b5bb3571b237523f4f99ce06e0c864d5",
+      "sha256": "e47295e2ccf7078f24169376ca33814885f41d5231625fed29e0dbf91b6f19e3",
       "files": 5
     },
     {
       "id": 19,
       "patch": "desktop/08-private-cloud-review.patch",
-      "sha256": "c5c8ab6bb4eb51e2e949db30300e357f23d258fd1f6046eea1f8bf631bd51a88",
+      "sha256": "b22e18f62de08afd117cea00a42599ea1b89b8d7f1a20ab5d05b7838e404fea9",
       "files": 6
     }
   ]

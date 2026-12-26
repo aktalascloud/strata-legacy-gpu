@@ -1,4 +1,9 @@
 {
+  "nemoQuant0": "Empfohlen · 99,9 % der Ausgangsqualität",
+  "nemoQuant1": "Nahezu verlustfrei · 99,8 % der Ausgangsqualität",
+  "nemoQuant2": "Ausgewogen · 98,7 % Qualität (ca. 95 % bei 32 GB VRAM)",
+  "nemoQuant3": "Kompakt · passt in 32 GB VRAM",
+  "nemoQuant4": "Empfohlen · 26,2 GiB, passt bequem in 32 GB VRAM",
   "agentReasoningFormat": "Reasoning-Format",
   "agentProgress5": "Strata hat nach zwei Wiederherstellungsversuchen angehalten. Bereits erledigte Arbeit bleibt erhalten. Schreiben Sie „weiter“, um fortzufahren.",
   "agentProgress4": "Der Assistent hat seine Überlegungen wiederholt. Strata hat den Lauf beendet. Schreiben Sie „weiter“ und nennen Sie den nächsten Schritt.",

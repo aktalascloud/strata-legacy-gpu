@@ -1,8 +1,8 @@
 diff --git a/engine/CMakeLists.txt b/engine/CMakeLists.txt
-index c47c1172d9e2ebed8a8b4114ef005cfb790962f0..d8012473909da217c450e85886ff06f2ff451298 100644
+index c1eaa85787addf6fab1308f96e06a00863ce8d4f..3abb1011ccb21f58e447f153ecd4ff160a09f54f 100644
 --- a/engine/CMakeLists.txt
 +++ b/engine/CMakeLists.txt
-@@ -411,6 +411,10 @@ if(STRATA_BUILD_TESTS)
+@@ -423,6 +423,10 @@ if(STRATA_BUILD_TESTS)
    add_executable(ink_draft_rule_test tests/core/ink_draft_rule_test.cpp)
    target_include_directories(ink_draft_rule_test PRIVATE include)
    add_test(NAME ink_draft_rule_test COMMAND ink_draft_rule_test)
@@ -257,7 +257,7 @@ index 0000000000000000000000000000000000000000..98bab77c65889398e77482dfed39fd98
 +
 +}  // namespace strata::spec
 diff --git a/engine/src/program/generate.cpp b/engine/src/program/generate.cpp
-index d560e65d122e43dff07405f4b51ea52c70cabcbd..0a3567219625bba0188fc1df4777be1ceab8cf85 100644
+index c5ab53b92f2671e5667ffdf5bc48db1e4f4ee893..431524ecfbdedf7602bc3de050c89d453300c669 100644
 --- a/engine/src/program/generate.cpp
 +++ b/engine/src/program/generate.cpp
 @@ -192,6 +192,7 @@
@@ -268,7 +268,7 @@ index d560e65d122e43dff07405f4b51ea52c70cabcbd..0a3567219625bba0188fc1df4777be1c
  #include "strata/spec/ubtree.hpp"
  #include "strata/spec/draft_controller.hpp"
  #include "strata/spec/draft_adapter.hpp"
-@@ -1527,6 +1528,7 @@ struct Options {
+@@ -1528,6 +1529,7 @@ struct Options {
      bool draft_mtp_spec_set = false;   ///< --draft-mtp-spec was given: it is also the window the MTP runs when --draft dflash2 falls back to it (the wider --spec was for DFlash2)
      double draft_mtp_min_p = -1.0;   ///< --draft-mtp-min-p P: the MTP requests' --spec-min-p under --draft auto (-1 = --spec-min-p)
      int draft_cap = 0;   ///< --draft-cap N: the widest verify window with --draft dflash2 (0 = by card class, see where the drafter loads)
@@ -276,7 +276,7 @@ index d560e65d122e43dff07405f4b51ea52c70cabcbd..0a3567219625bba0188fc1df4777be1c
      bool bw_deep_spec = false;   ///< Blackwell cc 12.0 >= 22 GiB wide-window adaptive chained DFlash2 + LOOK (T up to 17)
      /// A control vector on the residual stream (strata/kernels/cvec.hpp), with llama.cpp's flags: the
      /// `experimental-speed-projection` profile passes `--control-vector-scaled FILE:1.0 --control-vector-layer-range
-@@ -1729,6 +1731,7 @@ void usage() {
+@@ -1734,6 +1736,7 @@ void usage() {
                   "  --draft auto         (serve) both drafters stay current; a request picks one: draft=mtp|dflash2, else --draft-rule df2|mtp|learn;\n"
                   "                       MTP requests use --draft-mtp-spec N (default 4) and --draft-mtp-min-p P\n"
                   "  --draft-cap N        the widest verify window with --draft dflash2 (default by card: 8 on Strix Halo / iGPU and on desktop Blackwell cc 12.0 with 15 GB or more, 6 on other Blackwell, --spec as given elsewhere)\n"
@@ -284,7 +284,7 @@ index d560e65d122e43dff07405f4b51ea52c70cabcbd..0a3567219625bba0188fc1df4777be1c
                   "  --control-vector-scaled FILE:SCALE[,...]  a control vector GGUF on the residual stream (llama.cpp's\n"
                   "                       format; --control-vector FILE = scale 1).  --serve: requests switch it (cvec=0|1)\n"
                   "  --control-vector-layer-range A B  the layers it follows (inclusive; default 1 .. the last)\n"
-@@ -4471,6 +4474,7 @@ int main(int argc, char** argv) {
+@@ -4482,6 +4485,7 @@ int main(int argc, char** argv) {
              if (i + 1 >= argc) { std::fprintf(stderr, "%s needs a value\n", what); std::exit(2); }
              return argv[++i];
          };
@@ -292,7 +292,7 @@ index d560e65d122e43dff07405f4b51ea52c70cabcbd..0a3567219625bba0188fc1df4777be1c
          bool parsed = true;
          if (a == "--help" || a == "-h") { usage(); return 0; }
          else if (a == "--gpu") { (void) next("--gpu"); }   // applied at startup, before any CUDA call
-@@ -21756,6 +21760,9 @@ int main(int argc, char** argv) {
+@@ -21983,6 +21987,9 @@ int main(int argc, char** argv) {
  #endif
          strata::core::kfd_settle::settle_before_ready();   // integrated gfx11 under Linux: until the kernel has stopped moving the registered arena (nothing elsewhere)
          strata::core::manifest::instance().write("ready");   // STRATA_MANIFEST (a no-op unless it is set)
@@ -302,7 +302,7 @@ index d560e65d122e43dff07405f4b51ea52c70cabcbd..0a3567219625bba0188fc1df4777be1c
          // ---- window warm-up (lane DRAFT-COSTS): the first run of a window width builds its graph / pipeline (srv118 CUDA: a capture; Metal: the first execution), so a
          // width that the policy first picks inside a long request pays it there (M5 Max, IQ3_S: +60 ms on the first five-row lookup round, in the timed code request in 5 of 8 launches
          // with a table, because the release and the live costs happen to pay it in request 1).  One dummy window per allowed width 1..S, once, before the first request is read; it
-@@ -21786,6 +21793,15 @@ int main(int argc, char** argv) {
+@@ -22013,6 +22020,15 @@ int main(int argc, char** argv) {
                      std::snprintf(wb, sizeof wb, "%s%d:%.0f", wlist.empty() ? "" : " ", t,
                                    std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
                      wlist += wb;
@@ -318,7 +318,7 @@ index d560e65d122e43dff07405f4b51ea52c70cabcbd..0a3567219625bba0188fc1df4777be1c
                  }
                  std::fprintf(stderr, "strata serve: window warm-up: ms per width %s, total %.0f ms%s%s\n", wlist.c_str(),
                               std::chrono::duration<double, std::milli>(Clock::now() - w0).count(), wok ? "" : "; a window failed: ",
-@@ -33281,9 +33297,9 @@ int main(int argc, char** argv) {
+@@ -33527,9 +33543,9 @@ int main(int argc, char** argv) {
              static thread_local strata::core::Rtx30SpecSelector srv_rtx30_ev(!strata::core::rtx30_q4_resident_card());
  #endif  // STRATA_RTX30_CUDA
              static thread_local strata::core::R9700BigramSuffix srv_bigram;
@@ -330,7 +330,7 @@ index d560e65d122e43dff07405f4b51ea52c70cabcbd..0a3567219625bba0188fc1df4777be1c
                  ((!o.draft_conf_set && strata::core::rtx30_q4_feature_fast("STRATA_RTX30_Q4_SPEC_EV", true)) ||
                   (strata::core::rtx30_q4_active() && ::strata::program::RuntimeConfig::value("STRATA_RTX30_Q4_SPEC_EV") != nullptr &&
                    ::strata::program::RuntimeConfig::value("STRATA_RTX30_Q4_SPEC_EV")[0] == '1'));
-@@ -34097,6 +34113,7 @@ int main(int argc, char** argv) {
+@@ -34343,6 +34359,7 @@ int main(int argc, char** argv) {
                          wr.chain_rows = chain_rows; wr.cap = S_mtp; wr.start = T; wr.spec_min_p = req_spec_min_p;
                          wr.draft_conf = o.draft_conf; wr.dprob = dprob.data();
                          T = strata::spec::choose_window(wr);
@@ -338,7 +338,7 @@ index d560e65d122e43dff07405f4b51ea52c70cabcbd..0a3567219625bba0188fc1df4777be1c
                      }
                      if (o.bw_deep_spec && req_df2 && req_draft_on && !first_window && !srv_have_tree && srv_bw_avail_k > S_mtp - 1) {
                          const int bw_room = (int) std::min<int64_t>({(int64_t) S, (int64_t) strata::spec::BwDeepSpec::kMaxT, o.max_context - p});
-@@ -35148,6 +35165,8 @@ int main(int argc, char** argv) {
+@@ -35399,6 +35416,8 @@ int main(int argc, char** argv) {
                      tr_k = 0;
                  }
                  if (spec_cost && use_mtp && timed_round && !from_sfx && !win_forced) policy.observe_probs(dwin_s.data(), T_mtp - 1, a);
@@ -347,7 +347,7 @@ index d560e65d122e43dff07405f4b51ea52c70cabcbd..0a3567219625bba0188fc1df4777be1c
                  if (dc_learning || dc_calib) policy.set_busy_age(std::chrono::duration<double>(Clock::now() - dc_busy_since).count());
                  if (timed_round && !eos && chain_n == 0 && ((sfx_pad > 0 && from_sfx) || win_forced))   // a window run for its size's sake: its time only
                      policy.observe_forced(T, std::chrono::duration<double, std::milli>(Clock::now() - round0).count());
-@@ -35238,6 +35257,7 @@ int main(int argc, char** argv) {
+@@ -35489,6 +35508,7 @@ int main(int argc, char** argv) {
                      (long long) tr_hist[8], (long long) tr_hist[9], (long long) tr_hist[10], (long long) tr_hist[11],
                      (long long) tr_hist[12], (long long) tr_hist[13], (long long) tr_hist[14], (long long) tr_hist[15]);
              }
@@ -355,7 +355,7 @@ index d560e65d122e43dff07405f4b51ea52c70cabcbd..0a3567219625bba0188fc1df4777be1c
              if (draft_log && use_df2)
                  std::fprintf(stderr, "strata draft: request %lld drafter=%s window<=%d tokens=%lld rounds=%lld decode_ms=%.1f keep_ms=%.1f (%.3f per round)\n",
                               (long long) ++draft_req_count, req_df2 ? "dflash2" : "mtp", S_mtp, (long long) produced_n, (long long) (rounds - rounds_at_start),
-@@ -37616,6 +37636,8 @@ int main(int argc, char** argv) {
+@@ -37867,6 +37887,8 @@ int main(int argc, char** argv) {
                  chain_rows = chain_st.best_rows;
                  return k;
              });
@@ -364,7 +364,7 @@ index d560e65d122e43dff07405f4b51ea52c70cabcbd..0a3567219625bba0188fc1df4777be1c
          { const auto lm_ = lookup_size_mask(o); policy.set_sizes(lm_.lo, lm_.hi); }
          std::vector<int32_t> sbuf((size_t) o.spec, 0);
          int64_t sfx_windows = 0, sfx_drafts = 0, sfx_ok = 0;
-@@ -37955,6 +37977,7 @@ int main(int argc, char** argv) {
+@@ -38206,6 +38228,7 @@ int main(int argc, char** argv) {
                  wr.chain_rows = chain_rows; wr.cap = S_mtp; wr.start = T; wr.spec_min_p = o.spec_min_p;
                  wr.draft_conf = o.draft_conf; wr.dprob = dprob.data();
                  T = strata::spec::choose_window(wr);
@@ -372,7 +372,7 @@ index d560e65d122e43dff07405f4b51ea52c70cabcbd..0a3567219625bba0188fc1df4777be1c
              }
              if (o.bw_deep_spec && spec_uses_df2 && draft_on && !first_window && !have_tree && cli_bw_avail_k > S_mtp - 1) {
                  const int bw_room = (int) std::min<int64_t>({(int64_t) o.spec, (int64_t) strata::spec::BwDeepSpec::kMaxT, o.max_context - p});
-@@ -38277,6 +38300,8 @@ int main(int argc, char** argv) {
+@@ -38528,6 +38551,8 @@ int main(int argc, char** argv) {
                  ++t_cycle_n[(size_t) T];
              }
              if (spec_cost && use_mtp && timed_round && !from_sfx) policy.observe_probs(dwin.data(), T_mtp - 1, a);
@@ -381,7 +381,7 @@ index d560e65d122e43dff07405f4b51ea52c70cabcbd..0a3567219625bba0188fc1df4777be1c
              if (o.bw_deep_spec && spec_uses_df2 && timed_round) {
                  cli_bw_spec.observe_verify(T, std::max(0.1, round_ms - cli_bw_draft_ms));
                  double pb1 = 0.0, pb2 = 0.0, sv = 1.0;
-@@ -38311,7 +38336,8 @@ int main(int argc, char** argv) {
+@@ -38562,7 +38587,8 @@ int main(int argc, char** argv) {
          if (!follow.empty())
              std::printf("%-24s %lld of %lld emitted tokens differ from the argmax\n", "follow",
                          (long long) follow_differ, (long long) follow_emitted);

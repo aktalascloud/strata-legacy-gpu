@@ -96,7 +96,7 @@ index c738a36a76fe0f55e2efeaff3cd788b082e7a22d..b35e2f1b72022712cc2c92196d5e7a02
    signal.throwIfAborted();
    return results.flatMap(row => row.status === 'fulfilled' && row.value.answer ? [row.value] : []);
 diff --git a/app/host/server/index.mjs b/app/host/server/index.mjs
-index fead4fcd9ba2effb98e45768725bb5eac0a1f3e1..edb50698fc5ded1e71496a54cad533a0e3f00eed 100644
+index d4849b9080482ecb5842b316d58ccd70eca59d6d..f3a284516dc31a01e967eb9172278a20a6f0cc82 100644
 --- a/app/host/server/index.mjs
 +++ b/app/host/server/index.mjs
 @@ -26,7 +26,7 @@ import { agentWindowVerdict, agentWindowNote } from './agent/agent-window.mjs';
@@ -500,7 +500,7 @@ index a39731a7a48896f24054d488c45f13247552cb43..864bbff1920f891c78aacf1251f17af8
    activity?: { text: string; at: number }[];
    /** Tool calls the model is writing right now (a file, a command): live data for the writing card; see ToolDraft. */
 diff --git a/app/host/src/screens/Chat.tsx b/app/host/src/screens/Chat.tsx
-index 408dba314129068dc7599b245237d4da8904479d..bd1704c3ba27aeb6d841c6c78a96ed4f4db0e5f1 100644
+index dd300e33b5256fd4b77e3a0dff9d83dc4eef9161..d85a31f8687c8d7a5eae58a6d7ce007afd61cca2 100644
 --- a/app/host/src/screens/Chat.tsx
 +++ b/app/host/src/screens/Chat.tsx
 @@ -6,6 +6,7 @@ import { UsageDashboard } from '../components/UsageDashboard';
@@ -520,9 +520,26 @@ index 408dba314129068dc7599b245237d4da8904479d..bd1704c3ba27aeb6d841c6c78a96ed4f
              <ComposerControls draft={draft} onDraft={setDraft} session={session} onPreview={onPreview} streaming={streaming} onSlash={() => { setSlashDismissed(false); setSlashOpen(true); requestAnimationFrame(() => textareaRef.current?.focus()); }} onError={setFileError} onAttach={(name, text) => { setAttachedFiles(prev => [...prev, { id: crypto.randomUUID(), name, kind: 'text', content: text }]); requestAnimationFrame(() => textareaRef.current?.focus()); }} onAttachFile={(file) => { setAttachedFiles(prev => [...prev, { id: crypto.randomUUID(), ...file }]); requestAnimationFrame(() => textareaRef.current?.focus()); }}/>
              {streaming ? <>
 diff --git a/app/host/tests/freellm-swarm.test.mjs b/app/host/tests/freellm-swarm.test.mjs
-index d3a59025d5e65aa971259145cbd703be87988b3a..fd62028be37943653ba99ed51483481f0b5375df 100644
+index d3a59025d5e65aa971259145cbd703be87988b3a..c0cbac33469ba51e9824f68bf948999b60defad8 100644
 --- a/app/host/tests/freellm-swarm.test.mjs
 +++ b/app/host/tests/freellm-swarm.test.mjs
+@@ -19,14 +19,14 @@ const selection = allFree.slice(0, 3);
+ test('an existing FreeLLM connection can use the replacement for an unavailable model', t => {
+   const directory = mkdtempSync(join(tmpdir(), 'strata-swarm-replacement-'));
+   t.after(() => rmSync(directory, { recursive: true, force: true }));
+-  const old = { id: 'nvidia/nemotron-3.5-lightning:free', name: 'Old entry', vision: true, contextMax: 123 };
++  const old = { id: 'nvidia/nemotron-3-ultra-550b-a55b:free', name: 'Old entry', vision: true, contextMax: 123 };
+   const free = { id: 'saved-free', kind: 'provider', provider: 'freellm', protocol: 'openai-chat', baseUrl: FREELLM_URL, apiKey: '', models: [old, {id:'reflection/beam-contributor', name:'Beam'}, {id:'prime-intellect/intellect-4:free'}, {id:'meta/muse-ember-1.1:free'}] };
+   const other = { id: 'custom', kind: 'custom', models: [old] };
+   writeFileSync(join(directory, 'model-providers.json'), JSON.stringify([free, other]));
+   const providers = createModelProviders({ directory });
+   const [saved, custom] = providers.list().connections;
+   assert.equal(saved.id, free.id);
+-  assert.equal(saved.models[0].id, 'nvidia/nemotron-3.5-super-vl:free');
++  assert.equal(saved.models[0].id, 'nvidia/nemotron-3.5-lightning:free');
+   assert.equal(saved.models[1].id, 'upstage/solar-mini-4-5-free');
+   assert.equal(saved.models[2].id, 'recursive/flint-v1.1:free');
+   assert.equal(saved.models.length, 3);
 @@ -108,7 +108,7 @@ test('a KoboldCpp swarm helper can turn thinking off without advertised reasonin
        plan: async () => '["Give a short answer"]',
      });

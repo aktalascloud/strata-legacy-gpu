@@ -1,5 +1,5 @@
 diff --git a/engine/cmake/strata_gpu_engine.cmake b/engine/cmake/strata_gpu_engine.cmake
-index c29380c94704402ff3867afe60c23b64888af308..78301bd15c21ff7d8bea6011d84a1418761e26a1 100644
+index 699a8c90c6667c4b5dbaf3d75a5e006d7a241a83..548f25b7f4c5630e706150afde2818c5f51f49e5 100644
 --- a/engine/cmake/strata_gpu_engine.cmake
 +++ b/engine/cmake/strata_gpu_engine.cmake
 @@ -610,6 +610,9 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)

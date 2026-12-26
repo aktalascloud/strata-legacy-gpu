@@ -1,21 +1,22 @@
 # Strata Desktop · Tesla P40
 
-[Windows x64 Setup + SHA256SUMS](https://github.com/aktalascloud/strata-legacy-gpu/releases/latest) · [Русский](#русский) · [English](#english) · [CUDA patch](legacy-p40/patches/engine/03-p40-hc-wide.patch) · [Build](legacy-p40/desktop/installer/README.md) · [Upstream](https://github.com/Niko1221/Strata/tree/715c2c3b1d19d4b87b1a930e20a3286d25765d11)
+[Windows x64 Setup + SHA256SUMS](https://github.com/aktalascloud/strata-legacy-gpu/releases/latest) · [Русский](#русский) · [English](#english) · [CUDA patch](legacy-p40/patches/engine/03-p40-hc-wide.patch) · [Build](legacy-p40/desktop/installer/README.md) · [Upstream](https://github.com/Niko1221/Strata/tree/464a7bde8c67caf98a65a971fa8bc9856720941c)
 
 **Swift Qwen4 Heretic 35B IQ4_XS · Loop T2 · DFlash2 · 256K INT8 KV**
 
-Windows x64 · Tesla P40 24 GiB (sm_61) · CUDA 12.9 · Ivy Bridge AVX/F16C · Desktop 0.2.40 · Engine 0.1.92 (main)
+Windows x64 · Tesla P40 24 GiB (sm_61) · CUDA 12.9 · Ivy Bridge AVX/F16C · Desktop 0.2.44 · Engine 0.1.96 (main)
 
-**Setup r3** · [Замеры / Raw data](legacy-p40/research/swift-0240-r1.json) · [Benchmark](legacy-p40/research/swift-qwen4-bench.mjs) · [19 patches](legacy-p40/patches/index.json) · [PR #8804](https://github.com/Niko1221/Strata/pull/8804)
+**Setup r1** · [Замеры / Raw data](legacy-p40/research/swift-0244-r1.json) · [Benchmark](legacy-p40/research/swift-qwen4-bench.mjs) · [19 patches](legacy-p40/patches/index.json) · [PR #8804](https://github.com/Niko1221/Strata/pull/8804)
 
 **[Сравнение / Results](legacy-p40/research/swift-0235-quants.json)** · Swift Heretic UD-IQ4_XS [GGUF 1](https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF/blob/6e756eda6afacf513878395e435ba72364288f1d/Swift-Qwen4-35B-A3B-Uncensored-Heretic-UD-IQ4_XS-00001-of-00002.gguf) · [PLE 2](https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF/blob/6e756eda6afacf513878395e435ba72364288f1d/Swift-Qwen4-35B-A3B-Uncensored-Heretic-UD-IQ4_XS-00002-of-00002.gguf)
 
 | P40 · IQ4_XS · cold · r1 | Requests | Prefill tok/s | Decode tok/s | Median decode | Seconds / request |
 |---|---:|---:|---:|---:|---:|
-| 0.1.88 | 12 | 646.37 | 59.60 | 60.85 | 10.163 |
-| **0.1.92** | **16** | **665.72** | **60.12** | **60.70** | **9.898** |
-| SM61_PERF=0 | 8 | 664.65 | 60.53 | 60.90 | 9.897 |
-| PLE_COMPACT=0 | 8 | 652.64 | 59.40 | 59.00 | 10.084 |
+| 0.1.92 | 12 | 668.76 | 60.05 | 60.7 | 9.862 |
+| 0.1.96 | 16 | 664.54 | 60.62 | 61.1 | 9.896 |
+| `STRATA_GR_UP75=2` | 8 | 664.66 | 60.64 | 61.15 | 9.893 |
+| `STRATA_ARGMAX_ROWS=1` | 8 | 660.9 | 60.87 | 61.3 | 9.93 |
+| `STRATA_SELECT_SIMT=2` | 8 | 665.47 | 59.53 | 59.4 | 10.137 |
 
 ## Русский
 
@@ -27,7 +28,9 @@ Windows x64 · Tesla P40 24 GiB (sm_61) · CUDA 12.9 · Ivy Bridge AVX/F16C · D
 
 **Что уходит в облако** · Kilo получает текущий запрос, а в Рое — задания и результаты текущего хода. Из памяти допускаются только готовые общие подсказки по типу задачи. Личные записи, цитаты, история и пользовательские инструкции в них не входят. У Kilo изолированный чат без автоматического доступа к инструментам проекта. Не включайте секреты в отправляемый текст или вложения.
 
-44 холодных запроса, 815–9758 входных токенов. Все хеши ответов и рассуждений совпали для одинаковых входов. Префилл выше на 3%, медиана генерации почти не изменилась. Часть серий совпала со сборкой и тестами. Ускорение от отдельных флагов sm_61 не подтверждено. 256К — настройка окна. [Проверка DFlash2 с разными изображениями](https://github.com/Niko1221/Strata/pull/10884) прошла на P40.
+Обновлены оба движка и CPU Vision. В main вошло [исправление DFlash2 для Loop](https://github.com/Niko1221/Strata/pull/11245). В Рое Nemotron 3.5 Lightning заменил недоступный Ultra.
+
+52 запроса без кэша, по 815–816 и 9753–9758 входных токенов. Генерация +0,95%, префилл −0,63%, ответ в среднем на 34 мс дольше. Разница мала и может быть шумом. Хеши ответов и рассуждений в основном профиле совпали. Три флага проверены по отдельности и отключены, SELECT_SIMT изменил два ответа из восьми. 256К — размер окна, до предела в этом релизе не тестировали.
 
 ## English
 
@@ -39,7 +42,9 @@ No weights bundled. Select a folder containing both Swift Heretic UD-IQ4_XS shar
 
 **Cloud boundary** · Kilo receives the current request and, for swarms, current-turn tasks and results. Only predefined, generic task hints can cross the memory boundary. No personal notes, quotes, history or custom rules are inserted. Kilo chat runs without automatic project tools. Keep secrets out of submitted text and attachments.
 
-44 cold requests with 815–9758 input tokens. Per-prompt answer and reasoning hashes matched. Prefill rose 3%, median decode barely changed. Some rounds overlapped builds and tests. No isolated speed claim for the sm_61 switches. 256K is the configured window. [DFlash2 image identity tests](https://github.com/Niko1221/Strata/pull/10884) passed on P40.
+Rebuilt both CUDA engines and CPU Vision. Includes the upstream [DFlash2 fix for Loop](https://github.com/Niko1221/Strata/pull/11245). Nemotron 3.5 Lightning replaces the unavailable Ultra in the swarm.
+
+52 uncached requests with 815–816 and 9753–9758 input tokens. Decode +0.95%, prefill −0.63%, mean wall time +34 ms. Differences may be noise. Default answer and reasoning hashes matched. Each flag was tested separately and left unset. SELECT_SIMT changed two of eight answers. 256K is the configured window, not a near-limit test.
 
 Run `node legacy-p40/research/swift-qwen4-bench.mjs local MODEL_ID` with the local Desktop API. Set STRATA_BENCH_WIDE=near for the near-limit prompt. The JSON lists per-request timings, hashes and the tested settings. Nonstandard local benchmark with unlocked clocks.
 
@@ -54,4 +59,4 @@ Run `node legacy-p40/research/swift-qwen4-bench.mjs local MODEL_ID` with the loc
 - **OpenAI API** · `http://127.0.0.1:47831/v1`
 - **Desktop** · RU/EN · Ponytail · [Патчи / Patches](legacy-p40/patches/README.md) · [FreeLLM / Kilo](https://github.com/Kilo-Org/kilocode/blob/main/packages/kilo-docs/pages/gateway/authentication.md#anonymous-access)
 
-FreeLLM · Flint v1.1 (критик / critic), Solar Mini 4.5 (аналитик / analyst), Nemotron 3.5 Super VL (проверяющий / reviewer), Nemotron 3 Ultra 550B (архитектор / architect). [Artificial Analysis](https://artificialanalysis.ai/leaderboards/models) · AA означает округлённый индекс / rounded score. Проверены без ключа / anonymous requests verified. Availability varies.
+FreeLLM · Flint v1.1 (критик / critic), Solar Mini 4.5 (аналитик / analyst), Nemotron 3.5 Super VL (проверяющий / reviewer), Nemotron 3.5 Lightning (архитектор / architect). [Artificial Analysis](https://artificialanalysis.ai/leaderboards/models) · AA означает округлённый индекс / rounded score. Проверены без ключа / anonymous requests verified. Availability varies.

@@ -133,7 +133,7 @@ export function markLocalFilesOnDisk(catalog,folder){
 
 /** The plain words for "no usable engine": the model still downloads, but loading needs the engine (owner decision 2026-10-18). */
 export const ENGINE_NOT_RECOGNISED='Strata didn’t recognise an engine for this computer. The model is downloaded, but it can’t run until the right engine is installed. Open Settings → About.';
-export function createNativeControl({directory,requests=()=>[],changed=()=>{},spawnProcess=spawn,fetcher=fetch,createPortServer=createServer,modelsDirectory,nativeDataDirectory=value=>value,beforeUpdate=async()=>{},afterUpdate=async()=>{},beforeLoad=async()=>{},hardwareProbe=()=>[],control=null,ready=null,appUpdater=null,lockWaitMs=60000,lockPollMs=2000,connectWaitMs=8000,mcpIdleMs=Number(process.env.STRATA_MCP_IDLE_MS??60000),statfsImpl=statfsSync,defaultRepo=process.env.STRATA_NATIVE_REPO??resolve(ROOT,'../../Strata')}={}){
+export function createNativeControl({directory,requests=()=>[],changed=()=>{},spawnProcess=spawn,fetcher=fetch,createPortServer=createServer,modelsDirectory,nativeDataDirectory=value=>value,beforeUpdate=async()=>{},afterUpdate=async()=>{},beforeLoad=async()=>{},hardwareProbe=()=>[],control=null,ready=null,appUpdater=null,apiKey=()=>null,lockWaitMs=60000,lockPollMs=2000,connectWaitMs=8000,mcpIdleMs=Number(process.env.STRATA_MCP_IDLE_MS??60000),statfsImpl=statfsSync,defaultRepo=process.env.STRATA_NATIVE_REPO??resolve(ROOT,'../../Strata')}={}){
  const legacyProfile=desktopAutostartConfig();let legacyOwnerHeld=null;const legacyLoads=new Set();
  mkdirSync(directory,{recursive:true});
  const settingsPath=join(directory,'native-host.json');
@@ -1123,7 +1123,9 @@ return {summary:result.summary??(customRow?'Removed from Strata. Your model file
   cfg.port=await freePort(requestedPort);
   if(legacy)Object.assign(cfg,legacyLocalConfig(cfg,legacyProfile,args,legacyOwnerHeld.directories));
   else{
-   cfg.api_key=saved?.key??matching?.key??randomBytes(32).toString('hex');
+   const configuredKey=typeof apiKey==='function'?String(apiKey()??'').trim():'';
+   const existingKey=typeof cfg.api_key==='string'?cfg.api_key.trim():'';
+   cfg.api_key=saved?.key||matching?.key||configuredKey||existingKey||randomBytes(32).toString('hex');
    if(saved?.port!==cfg.port||saved?.key!==cfg.api_key){
     const temp=endpointsPath+'.tmp';
     writeFileSync(temp,JSON.stringify({...endpoints,[apiModelId]:{port:cfg.port,key:cfg.api_key}},null,2),{mode:0o600});

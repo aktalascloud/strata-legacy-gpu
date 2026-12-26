@@ -1,5 +1,5 @@
 diff --git a/app/host/server/agent/agent-bridge.mjs b/app/host/server/agent/agent-bridge.mjs
-index f87b4a692914e20f0b1d9f6b79bf75fe3e86537e..4ee53fd72fdcd042262de7b323255b076c50f784 100644
+index 50a5d05f65ba93060ae7269d7e73ecf43710fdb0..c9ccee1ff55e25043ac2c7912f334dfc72155a31 100644
 --- a/app/host/server/agent/agent-bridge.mjs
 +++ b/app/host/server/agent/agent-bridge.mjs
 @@ -158,7 +158,7 @@ const deferred = () => { let resolve; const promise = new Promise(r => { resolve
@@ -845,7 +845,7 @@ index cc293416c4880ba317b58a3f06d062f2e76a2fa6..65f96db56d0ccc7c2b8e6e35b7169462
        const { stdout } = await run('osascript', ['-e', MAC_SCRIPT(prompt)]);
 diff --git a/app/host/server/freellm-catalog.json b/app/host/server/freellm-catalog.json
 new file mode 100644
-index 0000000000000000000000000000000000000000..926586d34c41e779ec826c3d1af0d508514d028c
+index 0000000000000000000000000000000000000000..56a1da75f2e6f54090a9c8da7e7f27f61c5d3a70
 --- /dev/null
 +++ b/app/host/server/freellm-catalog.json
 @@ -0,0 +1,14 @@
@@ -854,8 +854,8 @@ index 0000000000000000000000000000000000000000..926586d34c41e779ec826c3d1af0d508
 +  "models": [
 +    { "id": "recursive/flint-v1.1:free", "name": "Flint v1.1", "replaces": ["meta/muse-ember-1.1:free", "prime-intellect/intellect-4:free"] },
 +    { "id": "upstage/solar-mini-4-5-free", "name": "Solar Mini 4.5 · AA 23", "replaces": "reflection/beam-contributor" },
-+    { "id": "nvidia/nemotron-3.5-super-vl:free", "name": "Nemotron 3.5 Super VL · AA 13", "replaces": "nvidia/nemotron-3.5-lightning:free" },
-+    { "id": "nvidia/nemotron-3-ultra-550b-a55b:free", "name": "Nemotron 3 Ultra 550B" }
++    { "id": "nvidia/nemotron-3.5-super-vl:free", "name": "Nemotron 3.5 Super VL · AA 13" },
++    { "id": "nvidia/nemotron-3.5-lightning:free", "name": "Nemotron 3.5 Lightning", "replaces": "nvidia/nemotron-3-ultra-550b-a55b:free" }
 +  ],
 +  "orchestrators": [
 +    "swift-1.5-iq3-s",
@@ -951,7 +951,7 @@ index d53889e996df22f70d7af587551fef3b16454239..c92c9902d5afb6b935a4e6bb3944f47d
  
    const hw = {
 diff --git a/app/host/server/index.mjs b/app/host/server/index.mjs
-index 401cf146fb2ea56dae85f66f5d7086cf63357a51..fead4fcd9ba2effb98e45768725bb5eac0a1f3e1 100644
+index e4745a3a27ac45e85b8bca521369e49dc778b12f..d4849b9080482ecb5842b316d58ccd70eca59d6d 100644
 --- a/app/host/server/index.mjs
 +++ b/app/host/server/index.mjs
 @@ -18,12 +18,17 @@ import { migrateSetup } from './setup.mjs';
@@ -1585,7 +1585,7 @@ index 5cfab39fb855bbd9a1e5449030fbb9dfc1933ef7..4beea04d5225e731b82b860c7f482c93
 +  return { list, save, remove, discover, discoverPendingLan, resolve, refresh, stream, withSecrets };
  }
 diff --git a/app/host/server/native-control.mjs b/app/host/server/native-control.mjs
-index f02065a49606583d602e981d5cc2cf91c930cbe3..c3b6a362029f6148eb38336f355a4cb5c1273436 100644
+index c0aa927316f8e06dba637013c9a0dd85d270ff46..966c794bc5201c80eb0d92124d0c92ca1ca5b2fb 100644
 --- a/app/host/server/native-control.mjs
 +++ b/app/host/server/native-control.mjs
 @@ -10,6 +10,8 @@ import { isDsv41, DSV41_ARCH, DSV41_DSPARK_KEY, DSV41_DSPARK_FILE, DSV41_VISION_
@@ -1601,8 +1601,8 @@ index f02065a49606583d602e981d5cc2cf91c930cbe3..c3b6a362029f6148eb38336f355a4cb5
  
  /** The plain words for "no usable engine": the model still downloads, but loading needs the engine (owner decision 2026-10-18). */
  export const ENGINE_NOT_RECOGNISED='Strata didn’t recognise an engine for this computer. The model is downloaded, but it can’t run until the right engine is installed. Open Settings → About.';
--export function createNativeControl({directory,requests=()=>[],changed=()=>{},spawnProcess=spawn,fetcher=fetch,modelsDirectory,nativeDataDirectory=value=>value,beforeUpdate=async()=>{},afterUpdate=async()=>{},beforeLoad=async()=>{},hardwareProbe=()=>[],control=null,ready=null,appUpdater=null,lockWaitMs=60000,lockPollMs=2000,connectWaitMs=8000,mcpIdleMs=Number(process.env.STRATA_MCP_IDLE_MS??60000),statfsImpl=statfsSync,defaultRepo=process.env.STRATA_NATIVE_REPO??resolve(ROOT,'../../Strata')}={}){
-+export function createNativeControl({directory,requests=()=>[],changed=()=>{},spawnProcess=spawn,fetcher=fetch,createPortServer=createServer,modelsDirectory,nativeDataDirectory=value=>value,beforeUpdate=async()=>{},afterUpdate=async()=>{},beforeLoad=async()=>{},hardwareProbe=()=>[],control=null,ready=null,appUpdater=null,lockWaitMs=60000,lockPollMs=2000,connectWaitMs=8000,mcpIdleMs=Number(process.env.STRATA_MCP_IDLE_MS??60000),statfsImpl=statfsSync,defaultRepo=process.env.STRATA_NATIVE_REPO??resolve(ROOT,'../../Strata')}={}){
+-export function createNativeControl({directory,requests=()=>[],changed=()=>{},spawnProcess=spawn,fetcher=fetch,modelsDirectory,nativeDataDirectory=value=>value,beforeUpdate=async()=>{},afterUpdate=async()=>{},beforeLoad=async()=>{},hardwareProbe=()=>[],control=null,ready=null,appUpdater=null,apiKey=()=>null,lockWaitMs=60000,lockPollMs=2000,connectWaitMs=8000,mcpIdleMs=Number(process.env.STRATA_MCP_IDLE_MS??60000),statfsImpl=statfsSync,defaultRepo=process.env.STRATA_NATIVE_REPO??resolve(ROOT,'../../Strata')}={}){
++export function createNativeControl({directory,requests=()=>[],changed=()=>{},spawnProcess=spawn,fetcher=fetch,createPortServer=createServer,modelsDirectory,nativeDataDirectory=value=>value,beforeUpdate=async()=>{},afterUpdate=async()=>{},beforeLoad=async()=>{},hardwareProbe=()=>[],control=null,ready=null,appUpdater=null,apiKey=()=>null,lockWaitMs=60000,lockPollMs=2000,connectWaitMs=8000,mcpIdleMs=Number(process.env.STRATA_MCP_IDLE_MS??60000),statfsImpl=statfsSync,defaultRepo=process.env.STRATA_NATIVE_REPO??resolve(ROOT,'../../Strata')}={}){
 + const legacyProfile=desktopAutostartConfig();let legacyOwnerHeld=null;const legacyLoads=new Set();
   mkdirSync(directory,{recursive:true});
   const settingsPath=join(directory,'native-host.json');
@@ -1714,7 +1714,7 @@ index f02065a49606583d602e981d5cc2cf91c930cbe3..c3b6a362029f6148eb38336f355a4cb5
    if(externalRunning().length)throw new Error('A Strata server is already running outside this UI. Stop it before loading here, or connect its API in Settings → Models.');
    if(args.multiple&&instances.size>=8)throw new Error('Unload an instance before adding another. Up to eight native instances can run here.');
    /* Ling-3.2-Air's Expert skip chosen in this Load is saved with the model, as the Terminal's `--expert-skip` saves it (the pair in the args and in user_args), so it is still there after a restart and in the Terminal. A Load that carries no choice leaves the saved config alone. */
-@@ -1067,23 +1104,40 @@ return {summary:result.summary??(customRow?'Removed from Strata. Your model file
+@@ -1067,25 +1104,42 @@ return {summary:result.summary??(customRow?'Removed from Strata. Your model file
    await prepareDrafter(job,args,cfg,configFile,drafts,{noSplit});if(job.state!=='running')return;
    const fingerprint=createHash('sha256').update(JSON.stringify({...cfg,api_key:undefined,port:undefined})).digest('hex');
    const placement=Array.isArray(cfg.gpu)?cfg.gpu:cfg.gpu===undefined?[]:[cfg.gpu];const matching=[...instances.values()].find(i=>i.model===args.model&&JSON.stringify(i.gpus)===JSON.stringify(placement));
@@ -1729,7 +1729,9 @@ index f02065a49606583d602e981d5cc2cf91c930cbe3..c3b6a362029f6148eb38336f355a4cb5
 +  if(requestedPort!==undefined&&!validModelPort(requestedPort))throw new Error('Choose a port from 1024 to 65535.');
 +  if(matching?.status==='ready'&&matching.fingerprint===fingerprint&&matching.port===requestedPort&&(args.multiple||instances.size===1))return {summary:`${matching.label} is already ready.`,instanceId:matching.id};
    cfg.aliases=[...new Set([...(Array.isArray(cfg.aliases)?cfg.aliases:typeof cfg.aliases==='string'?cfg.aliases.split(',').map(s=>s.trim()).filter(Boolean):[]),apiModelId])];
--  const key=randomBytes(32).toString('hex');cfg.api_key=key;cfg.port=await freePort(args.port);
+-  const configuredKey=typeof apiKey==='function'?String(apiKey()??'').trim():'';
+-  const existingKey=typeof cfg.api_key==='string'?cfg.api_key.trim():'';
+-  const key=configuredKey||existingKey||randomBytes(32).toString('hex');cfg.api_key=key;cfg.port=await freePort(args.port);
    const work=join(directory,'native-instances');mkdirSync(work,{recursive:true});const configPath=join(work,`${id}.json`);
    const py=packaged?null:venvPython(repo());if(!packaged&&!existsSync(py))throw new Error('The Strata Python environment is missing. Use Download / repair first.');
    if(job.state!=='running')return;
@@ -1739,7 +1741,9 @@ index f02065a49606583d602e981d5cc2cf91c930cbe3..c3b6a362029f6148eb38336f355a4cb5
 +  cfg.port=await freePort(requestedPort);
 +  if(legacy)Object.assign(cfg,legacyLocalConfig(cfg,legacyProfile,args,legacyOwnerHeld.directories));
 +  else{
-+   cfg.api_key=saved?.key??matching?.key??randomBytes(32).toString('hex');
++   const configuredKey=typeof apiKey==='function'?String(apiKey()??'').trim():'';
++   const existingKey=typeof cfg.api_key==='string'?cfg.api_key.trim():'';
++   cfg.api_key=saved?.key||matching?.key||configuredKey||existingKey||randomBytes(32).toString('hex');
 +   if(saved?.port!==cfg.port||saved?.key!==cfg.api_key){
 +    const temp=endpointsPath+'.tmp';
 +    writeFileSync(temp,JSON.stringify({...endpoints,[apiModelId]:{port:cfg.port,key:cfg.api_key}},null,2),{mode:0o600});
@@ -1758,7 +1762,7 @@ index f02065a49606583d602e981d5cc2cf91c930cbe3..c3b6a362029f6148eb38336f355a4cb5
    /* Another model on the same graphics card: the engine takes the card's free memory, so a second one usually finds none. Loading goes on (recommend, never force); if it fails, the reason is said. */
    const sharedWith=instance.gpus.length?[...instances.values()].find(i=>i.id!==id&&i.status!=='error'&&i.model!==args.model&&i.gpus.some(g=>instance.gpus.includes(g))):null;
    const sharedSentence=sharedWith?`GPU ${instance.gpus.find(g=>sharedWith.gpus.includes(g))+1} is already used by ${sharedWith.label}, so this model did not fit there. Load it on another GPU, or unload ${sharedWith.label} first.`:null;
-@@ -1113,7 +1167,7 @@ return {summary:result.summary??(customRow?'Removed from Strata. Your model file
+@@ -1115,7 +1169,7 @@ return {summary:result.summary??(customRow?'Removed from Strata. Your model file
      finally{for(const f of [input,output]){try{rmSync(f,{force:true});}catch{/* best effort */}}}
      return value;
     };
@@ -1767,7 +1771,7 @@ index f02065a49606583d602e981d5cc2cf91c930cbe3..c3b6a362029f6148eb38336f355a4cb5
     /* A Control whose wait ran out has NOT stopped the engine: `runtime start` answers "startup_wait_expired" (exit 8), or "runtime operation wait expired" when the owner was too busy to answer in time, while the engine is still loading (#5177 #4293). That is not a failure: Control is asked, and a start it still reports as starting (or ready) is kept and watched below instead of being stopped and marked failed. */
     const stillLoading=async e=>{if(!/startup_wait_expired|runtime operation wait expired/i.test(String(e?.message??'')+JSON.stringify(e?.output??'')))return false;if(!instance.profile||typeof control.status!=='function'||job.state!=='running')return false;try{const st=await control.status(instance.profile);return st?.state==='starting'||st?.state==='ready';}catch{return false;}};
     started=startWith(cfg);
-@@ -1121,7 +1175,7 @@ return {summary:result.summary??(customRow?'Removed from Strata. Your model file
+@@ -1123,7 +1177,7 @@ return {summary:result.summary??(customRow?'Removed from Strata. Your model file
     try{await started;}catch(firstError){let error=firstError;
      /* A settings, profile or run file an elevated run made can be closed to this user: repair the access in Strata's own folders and start again (this is not the memory try below). */
      const isAccess=e=>/PermissionError|access is denied|EACCES/i.test(String(e?.message??'')+JSON.stringify(e?.output??''));
@@ -1776,7 +1780,7 @@ index f02065a49606583d602e981d5cc2cf91c930cbe3..c3b6a362029f6148eb38336f355a4cb5
      if(error&&await stillLoading(error)){adopted=true;error=null;}
      if(error&&sharedSentence&&!isAccess(error)){instance.status='error';instance.error=sharedSentence;emit();throw new Error(sharedSentence);}
      if(error){const said=humanStartError(error);
-@@ -1167,7 +1221,7 @@ return {summary:result.summary??(customRow?'Removed from Strata. Your model file
+@@ -1169,7 +1223,7 @@ return {summary:result.summary??(customRow?'Removed from Strata. Your model file
    for(let port=base;port<=Math.min(65535,base+20);port++){
     if(!allow8080&&port===8080)continue;
     if([...instances.values()].some(i=>i.port===port)){if(requested)throw new Error('This private engine port is already in use. Choose another model server port in Settings → General, or stop the other program.');continue;}
@@ -1785,7 +1789,7 @@ index f02065a49606583d602e981d5cc2cf91c930cbe3..c3b6a362029f6148eb38336f355a4cb5
     if(available)return port;
     if(requested)throw new Error('This private engine port is already in use. Choose another model server port in Settings → General, or stop the other program.');
    }
-@@ -1548,7 +1602,7 @@ return {summary:result.summary??(customRow?'Removed from Strata. Your model file
+@@ -1550,7 +1604,7 @@ return {summary:result.summary??(customRow?'Removed from Strata. Your model file
    if(snapshot.available||closing||!OPERATION_KINDS.includes(kind)||(packaged&&(COMPONENT_KINDS.includes(kind)||kind==='restart-models')))return operationNow(kind,args);
    return waitForConnection().then(()=>operationNow(kind,args));
   }
@@ -1794,7 +1798,7 @@ index f02065a49606583d602e981d5cc2cf91c930cbe3..c3b6a362029f6148eb38336f355a4cb5
   /* ---- The models folder card (0.2.2): what a picked folder means, and the three choices. The copying is Control's (strata models move). ---- */
   const currentModelsFolder=()=>preferences.downloadDirectory??(modelsDirectory?modelsDirectory():snapshot.installed?.data_folder)??null;
   const moveFile=()=>join(directory,'models-move.cancel');
-@@ -1663,12 +1717,12 @@ return {summary:result.summary??(customRow?'Removed from Strata. Your model file
+@@ -1665,12 +1719,12 @@ return {summary:result.summary??(customRow?'Removed from Strata. Your model file
    /* What a job started with a signal ends first. The drafter and the picture reader are fetched (and packed, for minutes) by a Control program under the job's engineAbort / abort: only job.abort was
       aborted here, so a quit during "Prepare and load" at that step left the drafter download running and writing (0.2.16 retest, p1004: the disk fell to 13 GB free after the app had stopped). */
    for(const job of jobs.values()){job.abort?.abort();job.engineAbort?.abort();}
@@ -1810,39 +1814,13 @@ index f02065a49606583d602e981d5cc2cf91c930cbe3..c3b6a362029f6148eb38336f355a4cb5
 + return {state:publicState,downloadSource,saveDownloadSource,hasPendingResume:()=>existsSync(resumePath),writeUpdateResume,ramReserve,saveRamReserve,modelPort,saveModelPort,promptCacheSpread,savePromptCacheSpread,autoLoad,saveAutoLoad,settingsHints,tuneStatus,tuneEffective,tuneOff,tunePresets:{list:()=>autotuner.list(),action:(kind,id,extra)=>autotuner.action(kind,id,extra),undoFor:async args=>withTuneConfig(directory,tuneConfig(args),path=>autotuner.undoFor(path))},refresh,localPreview,configure,setDownloadDirectory,planModelsFolder,startModelsFolder,interruptedMove,finishInterruptedMove,leaveInterruptedMove,plan,settings,save,settingsFile,openSettingsFile,operation,enableLegacyAutostart(value){legacyOwnerHeld=value;},resetPlan,dismissRestart,cancel,unload,resolveInstance,poll,hasPollTimer:()=>timer!==null,hasMcpClient:()=>child!==null,logs:()=>logs.slice(),benchmarkReport:()=>readJson(join(directory,'native-benchmark.json'),null),setDefault(id){defaultId=resolveInstance(id).id;emit();return publicState();},hasLive:()=>[...instances.values()].some(i=>i.status==='ready'),hasActiveWork:()=>[...instances.values()].some(i=>i.status==='loading'||(i.status==='ready'&&i.phase&&i.phase!=='idle'&&i.phase!=='unavailable'))||busy(requests().filter(r=>instances.has(r.instanceId))),readyInstances:()=>[...instances.values()].filter(i=>i.status==='ready'),defaultInstanceId:()=>defaultId,close};
  }
 diff --git a/app/host/server/native-gateway.mjs b/app/host/server/native-gateway.mjs
-index d94a0605a398fc35c44cecce4513592a90baacf7..8dd1ad98891338381af73e69a5ca753cd4a0f098 100644
+index f1c65d26b7d40aea6634055daa951c1b0847251a..4f2d1d87c0afa6cfba624b201572476b52196742 100644
 --- a/app/host/server/native-gateway.mjs
 +++ b/app/host/server/native-gateway.mjs
-@@ -1,5 +1,7 @@
- /** Preserve native protocol events and tool payloads; the gateway owns identity and cancellation. */
- import { once } from 'node:events';
-+import { request } from 'node:http';
-+import { Readable } from 'node:stream';
- import { cancelOnAbort } from './stream-abort.mjs';
- import { looksLikeStrataModelId, sameModelName, notLoadedMessage } from './model-ids.mjs';
- /** FIX-APP A4: more than one model is loaded and the request named none of them: say which names work (the same IDs /v1/models lists). The engine's own sentence stays when there is nothing to list. */
-@@ -9,7 +11,39 @@ export function unknownModelMessage(error,asked,control){
-  return `The model "${asked.slice(0,80)}" is not loaded. Loaded models: ${ids.join(', ')}. Use one of these names as "model".`;
+@@ -19,6 +19,21 @@ function engineFetch(url,{signal,body,...options}){
+  }).then(reply=>new Response(Readable.toWeb(reply),{status:reply.statusCode,headers:reply.headers}));
  }
  /* #5661: mcpAllowed(model) says whether this request may use the model's MCP tools (serving.mjs mcpToolsAllowed); without it they stay off. */
--export async function nativeGateway({req,res,path,body,control,serving,fetcher=fetch,mcpAllowed=()=>false}){
-+// Local prefill at 256K can exceed fetch's five-minute header timeout.
-+function engineRequest(url, { method, headers, signal, body }) {
-+  return new Promise((resolve, reject) => {
-+    const call = request(url, { method, headers: { ...headers, 'content-length': Buffer.byteLength(body) }, signal }, incoming => {
-+      const status = incoming.statusCode;
-+      const contentType = incoming.headers['content-type'] ?? 'application/json';
-+      const empty = [204, 205, 304].includes(status);
-+      if (empty) incoming.resume();
-+      resolve(new Response(empty ? null : Readable.toWeb(incoming), { status, headers: { 'content-type': contentType } }));
-+    });
-+    call.on('error', reject);
-+    call.setTimeout(30 * 60 * 1000, () => call.destroy(new Error('Local inference timed out after 30 minutes of inactivity.')));
-+    call.end(body);
-+  });
-+}
-+
-+// Keep the document checkpoint available when a client changes just the question.
 +export function documentPrefix(body) {
 +  if ('strata_prefix' in body || body.strata_checkpoint === false || body.tools ||
 +      !Array.isArray(body.messages)) return;
@@ -1858,11 +1836,10 @@ index d94a0605a398fc35c44cecce4513592a90baacf7..8dd1ad98891338381af73e69a5ca753c
 +  return { message: index, chars };
 +}
 +
-+export async function nativeGateway({req,res,path,body,control,serving,fetcher=engineRequest,mcpAllowed=()=>false}){
+ export async function nativeGateway({req,res,path,body,control,serving,fetcher=engineFetch,mcpAllowed=()=>false}){
   let instance;try{instance=control.resolveInstance(body.model);}catch(e){/* #5312: an Anthropic client sends a model name of its own (Claude Desktop: claude-5-5-sonnet) and cannot change it: with exactly one model loaded the route answers with it.
     FIX-APP A4 (0.2.16 test round): the same for chat completions and responses, as `strata serve` has always done ("Other names are still served"): an app that sends "gpt-4o" or "x" to the one
-    loaded model got HTTP 400 here but works against the Terminal's server. With two or more loaded, an unknown name stays a 400, and it names the loaded IDs. */
-@@ -29,6 +63,10 @@ export async function nativeGateway({req,res,path,body,control,serving,fetcher=f
+@@ -39,6 +54,10 @@ export async function nativeGateway({req,res,path,body,control,serving,fetcher=e
   let tokensIn=null,tokensOut=null,tps=null,promptTps=null;
   const observe=value=>{/* Anthropic's stream carries the prompt count in message_start (message.usage) and only the output count in message_delta (usage): both are read (#4678). */for(const usage of [value.message?.usage,value.usage??value.response?.usage])if(usage){tokensIn=usage.prompt_tokens??usage.input_tokens??tokensIn;tokensOut=usage.completion_tokens??usage.output_tokens??tokensOut;}if(value.timings){tps=value.timings.predicted_per_second??tps;promptTps=value.timings.prompt_per_second??promptTps;}};
   try{

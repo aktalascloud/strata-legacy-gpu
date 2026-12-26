@@ -398,10 +398,10 @@ index be473d578a6e91f1e24b71744c4a9ca3c10b67da..f833680d48759eb0c675baa157e60738
      // 1023 / 1024 / 1025 and 16383 / 16385: the v2 merge's U = 16 chunks x 64 cells block edges
      const int32_t widths[] = {-1, 0, 1, 63, 64, 65, 1023, 1024, 1025, 2051, 4096, 16383, 16384, 16385, 32768, std::numeric_limits<int32_t>::max()};
 diff --git a/engine/src/prefill/prefill.cpp b/engine/src/prefill/prefill.cpp
-index d925802d30329e11d3a404cd5f5d12b00f2d4678..4215ae7d77fbada45c7d5fda0faf9e492c2936f3 100644
+index 204b8b7c4141620535d495a1947267135b31d67b..53fd0383c990ec78c999f18cd73ce7c89e3173b0 100644
 --- a/engine/src/prefill/prefill.cpp
 +++ b/engine/src/prefill/prefill.cpp
-@@ -7352,6 +7352,11 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
+@@ -7367,6 +7367,11 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
  #endif
                          for (int64_t t0 = 0; t0 < T; t0 += m.attn_batch) {
                              const int64_t nb = std::min(m.attn_batch, T - t0);
@@ -413,7 +413,7 @@ index d925802d30329e11d3a404cd5f5d12b00f2d4678..4215ae7d77fbada45c7d5fda0faf9e49
                              strata::kernels::qsa_decode_attn_batch(m.q + t0 * kQW, pools, m.sel_ids + t0 * m.cap,
                                                                     m.steps_dev + t0 * strata::kernels::kStepCount, m.cap,
                                                                     s, m.attn_scratch, m.attn + t0 * kQW, nb, m.cs);
-@@ -13297,6 +13302,11 @@ bool Prefill::lm_run(const std::vector<Seg>& segs, int depth, const std::vector<
+@@ -13314,6 +13319,11 @@ bool Prefill::lm_run(const std::vector<Seg>& segs, int depth, const std::vector<
                                                                                              m.attn, T, cs)))
                              for (int64_t q0 = 0; q0 < T; q0 += m.attn_batch) {
                                  const int64_t nb = std::min(m.attn_batch, T - q0);
