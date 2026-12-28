@@ -102,7 +102,7 @@ FunctionEnd
 
 Function PickModel
 !ifdef QWEN4
-  nsDialogs::SelectFolderDialog "Выберите папку Swift Heretic IQ4_XS или Qwen4 IQ3_XXS с двумя GGUF и адаптером Loop T2" "$ModelDir"
+  nsDialogs::SelectFolderDialog "Выберите папку Glimmer Open GSQ-RCO или Swift Qwen4 с Loop T2" "$ModelDir"
 !else
   nsDialogs::SelectFolderDialog "Выберите папку с ОБЕИМИ частями Swift IQ3_S GGUF" "$ModelDir"
 !endif
@@ -129,7 +129,7 @@ Function ModelPage
     Abort
   ${EndIf}
 !ifdef QWEN4
-  ${NSD_CreateLabel} 0 0 100% 28u "Выберите папку Swift Heretic IQ4_XS, IQ3_XXS или Qwen4 GSQ-RCO IQ3_XXS с двумя GGUF и адаптером Loop T2. Установщик не содержит веса модели."
+  ${NSD_CreateLabel} 0 0 100% 28u "Выберите папку Muse Glimmer Open GSQ-RCO или Swift Qwen4 с двумя GGUF и Loop T2. Установщик не содержит веса модели."
 !else
   ${NSD_CreateLabel} 0 0 100% 28u "Выберите существующую папку Swift IQ3_S. Файлы модели не входят в установщик и не копируются."
 !endif
@@ -165,6 +165,8 @@ Function ModelPageLeave
   ${If} $ModelDir == ""
     Goto MissingQwen4
   ${EndIf}
+  IfFileExists "$ModelDir\Muse-Glimmer-Open-GSQ-RCO.gguf" 0 +2
+    Return
   IfFileExists "$ModelDir\Swift-Qwen4-35B-A3B-Uncensored-Heretic-UD-IQ4_XS-00001-of-00002.gguf" +2 0
     Goto CheckIQ3
   IfFileExists "$ModelDir\Swift-Qwen4-35B-A3B-Uncensored-Heretic-UD-IQ4_XS-00002-of-00002.gguf" +2 0
@@ -186,7 +188,7 @@ CheckLoop:
     Goto MissingQwen4
   Return
 MissingQwen4:
-  MessageBox MB_ICONEXCLAMATION "В выбранной папке нужны обе части Swift Heretic IQ4_XS, IQ3_XXS или Qwen4 GSQ-RCO IQ3_XXS и Qwen4-35B-A3B-Loop.safetensors."
+  MessageBox MB_ICONEXCLAMATION "Нужен Muse-Glimmer-Open-GSQ-RCO.gguf или обе части Swift Heretic IQ4_XS, IQ3_XXS или Qwen4 GSQ-RCO IQ3_XXS и Qwen4-35B-A3B-Loop.safetensors."
   Abort
 !else
   ${StrStr} $0 $MtpDir '$\"'

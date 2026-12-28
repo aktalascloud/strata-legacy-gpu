@@ -28,7 +28,52 @@ def local_asset(folder, name, checksum):
     return path
 
 
+GLIMMER = 'Muse-Glimmer-Open-GSQ-RCO.gguf'
+GLIMMER_ID = 'glimmer-open-gsq'
+
+
+def glimmer_profile(root, model_dir, libraries=None):
+    model = model_dir / GLIMMER
+    control = root / 'app' / 'control'
+    install = root / 'install'
+    install.mkdir(parents=True, exist_ok=True)
+    libraries = libraries or root
+    engine, = (root / 'components/shapes/glimmer/engine').glob('*/strata-glimmer.exe')
+    tok = install / 'packs' / GLIMMER_ID / 'tokenizer'
+    tok.mkdir(parents=True, exist_ok=True)
+    dlls = [str(libraries / name) for name in ('cuda', 'vision')]
+    env = {**os.environ, 'PATH': os.pathsep.join(dlls + [os.environ.get('PATH','')])}
+    subprocess.run([str(engine), '--export-tokenizer', str(model), str(tok)], env=env, check=True)
+    flags = ['--model', str(model), '--ctx', '262144', '--parallel', '1', '--kv', 'q8_0',
+             '--kv-swa', 'q8_0', '--elastic', '0', '--cpu-ffn', '0', '--host-selector', '0',
+             '--prefill-chunk', '512', '--suffix', '0']
+    profile = install / f'strata-{GLIMMER_ID}.json'
+    cfg = dict(exe='component:strata-glimmer', family='glimmer', arch='muse-glimmer',
+               model_name=GLIMMER_ID, display_name='Muse Glimmer 1.5 30B Open GSQ-RCO',
+               cwd=str(control), tokenizer=str(tok), port=18500, host='127.0.0.1', gpu=0,
+               log=str(profile.with_suffix('.log')), lib_dirs=dlls, open_browser=False,
+               drafting='off', reasoning_effort='low', ui_resource_profile='performance',
+               ui_context_chosen=True, args=flags, args_written=flags, user_args=[],
+               own_gguf_dir=str(model_dir), own_gguf_files=[model.name],
+               sampling=dict(temperature=1.0,top_p=0.95,top_k=64))
+    draft = local_asset(model_dir, 'dflash-Muse-Glimmer-1.5-30B-Q4_K.gguf', '0293c28e24edb27727b0609e0bcf26a19dc1b9b3d19bdf5f34274e08a0be1745')
+    vision = local_asset(model_dir, 'mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf', '8934867026bc5c3a34ae42a2fc56b122c30c4e3e8c6724c3ec5ab598371dc107')
+    if draft:
+        cfg['glimmer_draft'] = str(draft)
+        flags.extend(['--draft',str(draft),'--draft-k','7'])
+    if vision:
+        cfg.update(glimmer_mmproj=str(vision),glimmer_vision_device='cpu',
+                   ui_vision_enabled=True,ui_vision_chosen=True,ui_vision_device='cpu')
+        flags.extend(['--mmproj',str(vision),'--vision-mode','cpu','--mmproj-ram','1'])
+    profile.write_text(json.dumps(cfg, ensure_ascii=False, indent=2) + '\n',encoding='utf-8')
+    return profile, vision
+
+
 def prepare(root, model_dir):
+    if (model_dir / GLIMMER).is_file():
+        profile, vision = glimmer_profile(root, model_dir)
+        return finish(root, model_dir, profile, vision)
+
     pairs = [(model_dir / pattern.format(1), model_dir / pattern.format(2)) for pattern in (SWIFT4, SWIFT, SHARD)]
     complete = [pair for pair in pairs if all(path.is_file() for path in pair)]
     if not complete or (len(complete) > 1 and complete[0] != pairs[0]):
@@ -116,13 +161,18 @@ def prepare(root, model_dir):
         cfg['display_name'] = 'Swift Qwen4 Heretic ' + ('IQ4_XS ' if iq4 else '') + 'Loop T2 + ' + ('DFlash2' if draft else 'MTP Cyrillic')
     cfg['ui_resource_profile'] = 'performance'
     profile.write_text(json.dumps(cfg, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    finish(root, model_dir, profile, mmproj)
+
+
+def finish(root, model_dir, profile, mmproj):
+    install = root / 'install'
     (install / 'models-directory.txt').write_text(str(model_dir) + '\n', encoding='utf-8')
     home = root / 'home' / 'data'
     home.mkdir(parents=True, exist_ok=True)
     native = home / 'native-host.json'
     preferences = {'autoLoadLastModel': True, 'lastLoaded': {'model': profile.stem[len('strata-'):],
                                                            'resourceProfile': 'performance',
-                                                           'vision': 'yes' if mmproj else 'no'}}
+                                                           'vision': ('cpu' if profile.stem == 'strata-' + GLIMMER_ID else 'yes') if mmproj else 'no'}}
     with native.open('x', encoding='utf-8') as out:
         json.dump(preferences, out, indent=2)
     seed = """
@@ -136,7 +186,7 @@ if (!providers.list().connections.some(connection => connection.provider === 'fr
 """
     subprocess.run([str(root / 'app' / 'node' / 'node.exe'), '--input-type=module', '-e', seed, str(home)],
                    cwd=root / 'app' / 'host', check=True)
-    print(f'Prepared Qwen4 at 262144 tokens, resident INT8 KV and Loop T2 with {"DFlash2" if draft else "Cyrillic MTP"}.')
+    print(f'Prepared {profile.stem} at 262144 tokens.')
 
 
 if __name__ == '__main__':

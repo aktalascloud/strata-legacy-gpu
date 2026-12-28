@@ -1,13 +1,14 @@
 {
   "url": "https://ai-gateway.kilo.ai/api/v1",
   "models": [
-    { "id": "recursive/flint-v1.1:free", "name": "Flint v1.1", "mark": "◆", "recommended": {"temperature": 1, "max_tokens": 16384, "top_p": 0.95}, "replaces": "meta/muse-ember-1.1:free" },
-    { "id": "upstage/solar-mini-4-5-free", "name": "Solar Mini 4.5 · AA 23", "mark": "☀", "recommended": {"temperature": 1, "max_tokens": 8192}, "replaces": "reflection/beam-contributor" },
-    { "id": "nvidia/nemotron-3.5-super-vl:free", "name": "Nemotron 3.5 Super VL · AA 13", "mark": "◉", "recommended": {"temperature": 1, "max_tokens": 8192, "top_p": 0.95, "visionTemperature": 0.6} },
-    { "id": "nvidia/nemotron-3.5-lightning:free", "name": "Nemotron 3.5 Lightning", "mark": "ϟ", "recommended": {"temperature": 1, "max_tokens": 8192, "top_p": 0.95}, "replaces": "nvidia/nemotron-3-ultra-550b-a55b:free" },
-    { "id": "prime-intellect/intellect-4:free", "name": "Intellect-4", "mark": "✦", "recommended": {"temperature": 1, "max_tokens": 16384, "top_p": 0.95} }
+    {"id": "upstage/solar-mini-4-5-free", "name": "Solar Mini 4.5 · AA 22.76", "mark": "☀", "recommended": {"temperature": 1, "max_tokens": 8192}, "role": "Аналитик"},
+    {"id": "reflection/beam-contributor", "name": "Beam 1.0 Contributor · AA 15.40", "mark": "◆", "recommended": {"temperature": 1, "max_tokens": 8192}, "role": "Критик"},
+    {"id": "nvidia/nemotron-3.5-super-vl:free", "name": "Nemotron 3.5 Super VL · AA 12.51", "mark": "◉", "recommended": {"temperature": 1, "max_tokens": 8192, "top_p": 0.95, "visionTemperature": 0.6}, "role": "Проверяющий"},
+    {"id": "nvidia/nemotron-3.5-lightning:free", "name": "Nemotron 3.5 Lightning · HLE 10.57%", "mark": "ϟ", "recommended": {"temperature": 1, "max_tokens": 8192, "top_p": 0.95}, "replaces": "nvidia/nemotron-3-ultra-550b-a55b:free", "role": "Архитектор"},
+    {"id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", "name": "Nemotron 3 Nano Omni · HLE 4.82%", "mark": "✦", "recommended": {"temperature": 1, "max_tokens": 8192, "top_p": 0.95}, "role": "Исследователь"}
   ],
   "orchestrators": [
+    "glimmer-open-gsq",
     "swift-1.5-iq3-s",
     "qwen4-35b-a3b-custom-qwen4-35b-uncensored-loop-t2-mtp-cyrillic",
     "qwen4-35b-a3b-custom-qwen4-35b-uncensored-loop-t2-mtp-cyrilli"

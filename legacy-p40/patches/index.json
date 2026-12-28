@@ -23,7 +23,10 @@
     19,
     20,
     21,
-    22
+    22,
+    23,
+    24,
+    25
   ],
   "entries": [
     {
@@ -156,6 +159,24 @@
       "id": 22,
       "patch": "desktop/11-translation-match.patch",
       "sha256": "ee91220e39a418775f766259308ca0e7b918b48bd94a329a7aed310ddf7ff991",
+      "files": 2
+    },
+    {
+      "id": 23,
+      "patch": "desktop/12-glimmer-free.patch",
+      "sha256": "edf5b721e7fd813928905aeb3b129e9caa335d6edbb9db1f8b968dd99f4a0a1b",
+      "files": 10
+    },
+    {
+      "id": 24,
+      "patch": "engine/10-glimmer-dp4a.patch",
+      "sha256": "adb2ce09c8311a66f9fbe9b4a9cc5a51375d2701a69c6ee41132689f33646a88",
+      "files": 2
+    },
+    {
+      "id": 25,
+      "patch": "engine/11-vision-avx.patch",
+      "sha256": "7562daba0ad51e8f9b4f2ee14ed63f30f36fb830cf16604b443d1f2bc39dd0dc",
       "files": 2
     }
   ]

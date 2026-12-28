@@ -135,7 +135,7 @@ export function createModelProviders({ directory, changed = () => {}, fetchImpl 
           connection.protocol !== 'openai-chat' || connection.apiKey || !Array.isArray(connection.models)) return connection;
       return { ...connection, models: connection.models.flatMap(model => {
         const replacement = FREELLM_REPLACEMENTS.get(model.id);
-        if (!replacement) return FREELLM_NAMES.has(model.id) ? [{ ...model, name: FREELLM_NAMES.get(model.id) }] : [model];
+        if (!replacement) return FREELLM_NAMES.has(model.id) ? [{ ...model, name: FREELLM_NAMES.get(model.id) }] : [];
         return connection.models.some(row => row.id === replacement.id) || connection.models.find(row => FREELLM_REPLACEMENTS.get(row.id)?.id === replacement.id) !== model ? [] : [{ ...replacement, contextMax: null, maxOutput: null, vision: null, reasoning: null }];
       }) };
     });
@@ -287,7 +287,7 @@ export function createModelProviders({ directory, changed = () => {}, fetchImpl 
     const requested = typeof thinking === 'string' ? thinking.toLowerCase() : '';
     const temperature = pics.length ? params?.visionTemperature ?? params?.temperature : params?.temperature;
     if (temperature != null) payload.temperature = temperature;
-    if (params?.top_p != null && model.id !== 'upstage/solar-mini-4-5-free') payload.top_p = params.top_p;
+    if (params?.top_p != null && !['upstage/solar-mini-4-5-free','reflection/beam-contributor'].includes(model.id)) payload.top_p = params.top_p;
     if (params?.max_tokens) maxTokens = Math.min(maxTokens || Infinity, params.max_tokens);
     const lanKobold = isLanKobold(connection);
     if ((connection.provider === 'freellm' || lanKobold) && Number.isInteger(maxTokens) && maxTokens > 0) {
@@ -302,8 +302,7 @@ export function createModelProviders({ directory, changed = () => {}, fetchImpl 
           payload.chat_template_kwargs = { enable_thinking: choice !== 'off', ...(effort ? { reasoning_effort: effort } : {}) };
           break;
         case 'openrouter':
-          // Flint requires reasoning and returns HTTP 400 for effort=none.
-          if (!(connection.provider === 'freellm' && ['recursive/flint-v1.1:free', 'prime-intellect/intellect-4:free'].includes(model.id) && effort === 'none')) payload.reasoning = { effort };
+          payload.reasoning = { effort };
           break;
         case 'deepseek':
           payload.thinking = { type: choice === 'off' ? 'disabled' : 'enabled' };

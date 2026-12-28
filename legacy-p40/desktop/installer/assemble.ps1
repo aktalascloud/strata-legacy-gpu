@@ -19,6 +19,8 @@ param(
   [Parameter(Mandatory)][string]$LicensesDir,
   [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string[]]$PrivatePrefix,
   [Parameter(Mandatory)][string]$Stage,
+  [string]$GlimmerComponentRoot,
+  [ValidatePattern('^[a-fA-F0-9]{64}$')][string]$GlimmerManifestSha256,
   [string]$QwenComponentRoot,
   [ValidatePattern('^[a-fA-F0-9]{64}$')][string]$QwenComponentManifestSha256,
   [string]$QwenDraftVocab,
@@ -99,6 +101,21 @@ try {
     New-Item -ItemType Directory -Path (Join-Path $stage 'vision/qwen4') -Force | Out-Null
     Copy-Item -LiteralPath $QwenVision -Destination (Join-Path $stage $reader)
     $componentRecords += @{path=$reader;sha256=$QwenVisionSha256.ToLowerInvariant()}
+  }
+  if ($GlimmerComponentRoot) {
+    $gm = Join-Path $GlimmerComponentRoot 'engine-component.json'
+    if ((Get-FileHash -LiteralPath $gm).Hash -ine $GlimmerManifestSha256) { throw 'Glimmer manifest mismatch.' }
+    $g = Get-Content -LiteralPath $gm -Raw | ConvertFrom-Json
+    if ($g.id -ne 'strata-glimmer' -or $g.shape -ne 'glimmer' -or $g.version -ne $engine.version -or
+        'sm_61' -notin $g.archs -or $g.files.Count -ne 1 -or $g.files[0].path -ne 'strata-glimmer.exe') { throw 'Unexpected Glimmer engine.' }
+    $relative = 'components/shapes/glimmer/engine/' + (Split-Path -Leaf $GlimmerComponentRoot)
+    $dest = New-Item -ItemType Directory -Path (Join-Path $stage $relative) -Force
+    Copy-Item -LiteralPath $gm,(Join-Path $GlimmerComponentRoot 'strata-glimmer.exe') -Destination $dest.FullName
+    if ((Get-FileHash -LiteralPath (Join-Path $dest.FullName 'strata-glimmer.exe')).Hash -ine $g.files[0].sha256) { throw 'Glimmer engine mismatch.' }
+    $componentRecords = @($componentRecords) + @(
+      @{path="$relative/engine-component.json";sha256=$GlimmerManifestSha256.ToLowerInvariant()}
+      @{path="$relative/strata-glimmer.exe";sha256=$g.files[0].sha256}
+    )
   }
   $externalRecords = foreach ($item in @(@('cuda',$CudaRoot,@('cudart64_12.dll','cublas64_12.dll','cublasLt64_12.dll')), @('vision',$VisionRoot,@('libomp.dll')))) {
     foreach ($name in $item[2]) {

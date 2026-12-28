@@ -27,15 +27,13 @@ test('an existing FreeLLM connection can use the replacement for an unavailable 
   const [saved, custom] = providers.list().connections;
   assert.equal(saved.id, free.id);
   assert.equal(saved.models[0].id, 'nvidia/nemotron-3.5-lightning:free');
-  assert.equal(saved.models[1].id, 'upstage/solar-mini-4-5-free');
-  assert.equal(saved.models[2].id, 'prime-intellect/intellect-4:free');
-  assert.equal(saved.models[3].id, 'recursive/flint-v1.1:free');
-  assert.equal(saved.models.length, 4);
+  assert.equal(saved.models[1].id, 'reflection/beam-contributor');
+  assert.equal(saved.models.length, 2);
   assert.equal(saved.models[0].vision, null);
   assert.equal(saved.models[0].contextMax, null);
   assert.deepEqual(custom.models, [old]);
   const helpers = saved.models.map(model => ({connectionId:saved.id, modelId:model.id}));
-  assert.equal(selectSwarmHelpers(helpers, providers).length, 4);
+  assert.equal(selectSwarmHelpers(helpers, providers).length, 2);
 });
 
 test('the swarm targets saved KoboldCpp LAN models without requiring Kilo', async () => {
@@ -115,7 +113,8 @@ test('a KoboldCpp swarm helper can turn thinking off without advertised reasonin
 
 test('swarm accepts distinct saved FreeLLM models at the official endpoint only', () => {
   assert.throws(() => selectSwarmHelpers(allFree, { resolve }), /up to four/);
-  assert.equal(selectSwarmHelpers(allFree.slice(1), { resolve }).at(-1).role, 'Исследователь');
+  assert.equal(selectSwarmHelpers(allFree.slice(1,5), { resolve }).at(-1).role, 'Исследователь');
+  assert.equal(selectSwarmHelpers(allFree.slice(0,1), { resolve })[0].role, 'Аналитик');
   assert.throws(() => selectSwarmHelpers([selection[0], selection[0]], { resolve }), /distinct/);
   assert.throws(() => selectSwarmHelpers([{ connectionId: 'kilo', modelId: 'paid' }], { resolve }), /distinct/);
   for (const fields of [{ provider: 'custom' }, { baseUrl: 'http://example.test' }, { apiKey: 'key' }]) {
@@ -181,7 +180,7 @@ test('Kilo can delegate to the loaded local model and limits keep the assigned r
   const row = {connectionId:'@local', modelId:'swift'};
   assert.throws(() => selectSwarmHelpers([row], {resolve}));
   assert.throws(() => selectSwarmHelpers([{...row,modelId:'other'}], {resolve}, local));
-  const helpers = selectSwarmHelpers([selection[0],row], {resolve},local);
+  const helpers = selectSwarmHelpers([selection[1],row], {resolve},local);
   const calls = [], events = [];
   const notes = await consultSwarm({
     message:'task', helpers, signal:AbortSignal.timeout(5000), skill:'Ponytail Lite',
@@ -224,6 +223,6 @@ test('temporary failure or empty response retries once on the other selected hel
         onFrame({type:'delta',text:message});
       }}});
     assert.deepEqual(notes.map(n=>n.answer), ['first','second']);
-    assert.equal(notes[0].role,'Критик');
+    assert.equal(notes[0].role,'Аналитик');
   }
 });

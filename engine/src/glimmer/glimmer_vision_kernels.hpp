@@ -11,8 +11,9 @@ namespace strata::glimmer::vision_cpu {
 
 enum class SimdLevel : int {
     Scalar = 0,
-    Avx2   = 1,
-    Avx512 = 2,
+    Avx    = 1,
+    Avx2   = 2,
+    Avx512 = 3,
 };
 
 #if defined(__x86_64__) || defined(_M_X64)

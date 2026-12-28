@@ -25,7 +25,7 @@ def verify(root, integrity_sha256):
         if sha256(path) != record(root, item, fresh=True)['sha256']:
             raise ValueError(f'Bundle file hash mismatch: {item["path"]}')
 
-    engines = [root / item['path'] for item in data['components'] if Path(item['path']).name == 'strata.exe']
+    engines = [root / item['path'] for item in data['components'] if Path(item['path']).name in ('strata.exe','strata-glimmer.exe')]
     if not engines:
         raise ValueError('No engine in the payload.')
     control = root / 'app/control'

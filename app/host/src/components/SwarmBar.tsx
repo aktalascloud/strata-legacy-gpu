@@ -37,6 +37,7 @@ function FreeDialog({ connection, initial, close }: { connection: ModelConnectio
       <select aria-label="Параметры модели" value={model.id} onChange={e => choose(e.target.value)}>
         {models.map(m => <option key={m.id} value={m.id}>{mark(m.id)} {m.name}</option>)}
       </select>
+      {model.id === 'reflection/beam-contributor' && <small>Beam Contributor может использовать запросы и ответы для обучения.</small>}
       <div className="free-limits"><span>Контекст {tokens(model.contextMax)}</span><span>Вывод {tokens(model.maxOutput)}</span>
         {model.reasoning && <span>Рассуждения</span>}{model.vision && <span>Изображения</span>}</div>
       <div className="free-numbers" key={model.id}>
@@ -117,7 +118,7 @@ export function SwarmBar({ session, streaming }: { session: Session | null; stre
       <details className="swarm-info">
         <summary>Как работает Рой и что видит Kilo</summary>
         <p>Помощники получают текст без инструментов. При лимите задачу подхватит другой выбранный участник. Для кода включён Ponytail.</p>
-        <p>Локальный ведущий видит историю. Kilo получает текущий запрос и результаты помощников без истории и личных записей. При смене ведущего их получит и резервная модель. Провайдеры могут использовать данные для обучения.</p>
+        <p>Локальный ведущий видит историю. Kilo получает текущий запрос и результаты помощников без истории и личных записей. При смене ведущего их получит и резервная модель. Beam Contributor и другие провайдеры могут использовать запросы и ответы для обучения.</p>
       </details>
       <small className="swarm-notice">Не отправляйте секреты облачным моделям.</small>
       </div>

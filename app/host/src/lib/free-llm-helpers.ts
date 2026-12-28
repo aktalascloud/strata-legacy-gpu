@@ -35,7 +35,7 @@ export function swarmChoices(providers: ModelProviders | null, remote: RemoteMod
   const kilo = cloud.some(h => sameModel(h, remote));
   const ready = local?.status === 'ready' && isSwarmOrchestrator(local.model);
   const choices = saved.filter(h => !sameModel(h, remote)).map(h => ({ ...h, role: h.route === 'lan' ? 'Эксперт LAN' :
-    ['Критик','Аналитик','Проверяющий','Архитектор','Исследователь'][catalog.models.findIndex(m => m.id === h.modelId)] }));
+    catalog.models.find(m => m.id === h.modelId)!.role }));
   const machine = ready && local ? [{connectionId:'@local', modelId:local.model, name:local.label, role:'Локальный эксперт', route:'local'}] : [];
   return { cloud, helpers: kilo ? [...machine, ...choices] : !remote && ready ? choices : [] };
 }

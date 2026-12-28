@@ -2936,7 +2936,7 @@ async function api(req, res, path, method, url) {
         if (leader && modelProviders.resolve(leader.selection).connection.provider !== 'freellm') throw new Error('Choose a FreeLLM leader.');
         const needsLocal = !leader || body.freeLlmHelpers.some(h => h?.connectionId === '@local');
         const instance = needsLocal ? native.resolveInstance(body.nativeModelId ?? native.state().defaultId) : null;
-        if (instance && !SWARM_ORCHESTRATORS.includes(instance.model)) throw new Error('Load Swift or Qwen4.');
+        if (instance && !SWARM_ORCHESTRATORS.includes(instance.model)) throw new Error('Load Glimmer, Swift or Qwen4.');
         const helpers = selectSwarmHelpers(body.freeLlmHelpers, modelProviders, leader ? instance : null);
         if (helpers.some(h => h.selection.modelId === leader?.selection.modelId && !h.local)) throw new Error('Select another helper.');
         swarm = { instance, leader, helpers };

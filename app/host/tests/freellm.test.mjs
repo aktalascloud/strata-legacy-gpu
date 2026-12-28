@@ -47,8 +47,8 @@ test('FreeLLM discovers only eligible free models and refreshes live limits with
   assert.equal(service.list().connections[0].models[0].name, 'My model');
   await service.stream({ selection: { connectionId: connection.id, modelId: FREELLM_MODELS[0] }, message: 'test', thinking: 'max', onFrame() {} });
   assert.deepEqual(JSON.parse(calls.at(-1).options.body).reasoning, { effort: 'high' });
-  await service.stream({ selection: { connectionId: connection.id, modelId: 'recursive/flint-v1.1:free' }, message: 'test', thinking: 'off', signal: AbortSignal.timeout(5000), onFrame() {} });
-  assert.equal(JSON.parse(calls.at(-1).options.body).reasoning, undefined);
+  await service.stream({ selection: { connectionId: connection.id, modelId: FREELLM_MODELS[0] }, message: 'test', thinking: 'off', signal: AbortSignal.timeout(5000), onFrame() {} });
+  assert.deepEqual(JSON.parse(calls.at(-1).options.body).reasoning, {effort:'none'});
 
   available = false;
   const before = calls.length;
@@ -102,26 +102,14 @@ test('a Harness agent turn reaches an anonymous model without the placeholder to
   assert.ok(frames.some(f => f.type === 'delta' && f.text.includes('hello')));
 });
 
-test('Intellect-4 requires reasoning even when helpers ask for thinking off', async t => {
-  const directory = mkdtempSync(join(tmpdir(), 'strata-intellect-'));
-  t.after(() => rmSync(directory, { recursive: true, force: true }));
-  const modelId = 'prime-intellect/intellect-4:free';
-  let sent;
-  const service = createModelProviders({ directory, fetchImpl: async (url, options) => {
-    if (url.endsWith('/models')) return Response.json({data:[row(modelId)]});
-    sent = JSON.parse(options.body);
-    return new Response('data: {"choices":[{"delta":{"content":"OK"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n');
-  } });
-  const connection = service.save({ ...draft, models: (await service.discover(draft)).models }).connections[0];
-  await service.stream({ selection: {connectionId:connection.id, modelId}, message:'test', thinking:'off', onFrame() {} });
-  assert.equal(sent.model, modelId);
-  assert.equal(sent.reasoning, undefined);
+test('only the five ranked Kilo routes are offered in benchmark order', () => {
+  assert.deepEqual(FREELLM_MODELS, ["upstage/solar-mini-4-5-free", "reflection/beam-contributor", "nvidia/nemotron-3.5-super-vl:free", "nvidia/nemotron-3.5-lightning:free", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"]);
 });
 
 test('FreeLLM settings survive restart and isolate model parameters, helper opt-in and planning', async t => {
   const directory = mkdtempSync(join(tmpdir(), 'strata-free-settings-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
-  const [a,b] = FREELLM_MODELS;
+  const [b,,a] = FREELLM_MODELS;
   let sent;
   const open = () => createModelProviders({ directory, fetchImpl: async (url, options) => {
     if (url.endsWith('/models')) return Response.json({data:[row(a),row(b)]});

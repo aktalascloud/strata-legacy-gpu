@@ -40,3 +40,9 @@
 [Desktop 10](desktop/10-free-settings.patch) · Значки, параметры FreeLLM и отдельный облачный мастер-промпт / FreeLLM badges, model presets and cloud-only master prompt.
 
 [Desktop 11](desktop/11-translation-match.patch) · Быстрая проверка шаблонов перевода и числовых полей по мотивам [#11772](https://github.com/Niko1221/Strata/pull/11772) / Match literal edges before regex, restrict count slots to numbers.
+
+[12-glimmer-free](desktop/12-glimmer-free.patch) · Glimmer и пять моделей Kilo по AA и HLE / Glimmer and five benchmarked Kilo models.
+
+[10-glimmer-dp4a](engine/10-glimmer-dp4a.patch) · [ibbobud, PR #12087](https://github.com/Niko1221/Strata/pull/12087) · sm_61 Q4_K, общие суммы и векторные загрузки / shared activation sums and vector loads (e9c70a5d9).
+
+[11-vision-avx](engine/11-vision-avx.patch) · CPU Vision 4×16 для Ivy Bridge без FMA / AVX1 CPU vision, 4×16, no FMA.

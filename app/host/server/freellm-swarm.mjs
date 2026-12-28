@@ -1,4 +1,4 @@
-import { FREELLM_MODELS, FREELLM_URL } from './freellm.mjs';
+import { FREELLM_ROLES, FREELLM_MODELS, FREELLM_URL } from './freellm.mjs';
 import { isLanKobold } from './lan-kobold.mjs';
 import { providerTarget } from './model-providers.mjs';
 
@@ -27,7 +27,7 @@ export function selectSwarmHelpers(value, providers, local = null) {
       throw new Error('Choose distinct saved FreeLLM or KoboldCpp LAN models.');
     }
     chosen.add(id);
-    const role = free ? ['Критик', 'Аналитик', 'Проверяющий', 'Архитектор', 'Исследователь'][FREELLM_MODELS.indexOf(model.id)] : 'Эксперт LAN';
+    const role = free ? FREELLM_ROLES.get(model.id) : 'Эксперт LAN';
     return { selection, label: model.name || model.id, role, target: providerTarget(connection) };
   });
 }

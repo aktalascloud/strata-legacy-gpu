@@ -19,6 +19,9 @@
 #define STBI_ONLY_BMP
 #include "stb_image.h"
 
+#if defined(__AVX__)
+#include <immintrin.h>
+#endif
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -89,7 +92,7 @@ SimdLevel detect_x86_simd() noexcept {
     const bool has_avx     = (r[2] & (1u << 28)) != 0;
     const bool has_fma     = (r[2] & (1u << 12)) != 0;
     const bool has_f16c    = (r[2] & (1u << 29)) != 0;
-    if (!has_osxsave || !has_avx || !has_fma || !has_f16c) return SimdLevel::Scalar;
+    if (!has_osxsave || !has_avx) return SimdLevel::Scalar;
 
     const uint64_t xcr0 = vision_xgetbv0();
     const bool os_ymm = (xcr0 & 0x6u) == 0x6u;
@@ -97,7 +100,13 @@ SimdLevel detect_x86_simd() noexcept {
 
     vision_cpuid(7, 0, r);
     const bool has_avx2 = (r[1] & (1u << 5)) != 0;
-    if (!has_avx2) return SimdLevel::Scalar;
+    if (!has_avx2 || !has_fma || !has_f16c) {
+#if defined(__AVX__)
+        return SimdLevel::Avx;
+#else
+        return SimdLevel::Scalar;
+#endif
+    }
 
     const bool os_zmm       = (xcr0 & 0xE6u) == 0xE6u;
     const bool has_avx512f  = (r[1] & (1u << 16)) != 0;
@@ -137,6 +146,7 @@ const char* simd_level_name(SimdLevel lvl) noexcept {
     switch (lvl) {
         case SimdLevel::Avx512: return "avx512";
         case SimdLevel::Avx2:   return "avx2";
+        case SimdLevel::Avx:    return "avx";
         default:                return "scalar";
     }
 #endif
@@ -329,6 +339,38 @@ void softmax_tile_scalar(float* scores, float* o_acc, float* m_row, float* l_row
         l_row[i] += row_sum;
     }
 }
+
+#if defined(__AVX__)
+// Ivy Bridge: four rows reuse each 16-float panel. Preserve scalar K order
+// and keep multiply and add separate on the AVX1 target.
+void gemm_ukernel_4x16_avx(int kb, const float* ap, const float* bp,
+                           float* c, int ldc, int mr, int nr,
+                           const float* bias, bool accum) noexcept {
+    __m256 lo[4] = {}, hi[4] = {};
+    for (int k = 0; k < kb; ++k, ap += 4, bp += 16) {
+        const __m256 x = _mm256_loadu_ps(bp);
+        const __m256 y = _mm256_loadu_ps(bp + 8);
+        for (int i = 0; i < 4; ++i) {
+            const __m256 a = _mm256_broadcast_ss(ap + i);
+            lo[i] = _mm256_add_ps(lo[i], _mm256_mul_ps(a, x));
+            hi[i] = _mm256_add_ps(hi[i], _mm256_mul_ps(a, y));
+        }
+    }
+    for (int i = 0; i < mr; ++i) {
+        float* row = c + static_cast<size_t>(i) * ldc;
+        const float* add = accum ? row : bias;
+        if (nr == 16) {
+            _mm256_storeu_ps(row, add ? _mm256_add_ps(lo[i], _mm256_loadu_ps(add)) : lo[i]);
+            _mm256_storeu_ps(row+8, add ? _mm256_add_ps(hi[i], _mm256_loadu_ps(add+8)) : hi[i]);
+        } else {
+            float tail[16];
+            _mm256_storeu_ps(tail, lo[i]);
+            _mm256_storeu_ps(tail+8, hi[i]);
+            for (int j = 0; j < nr; ++j) row[j] = add ? tail[j] + add[j] : tail[j];
+        }
+    }
+}
+#endif
 
 void gemm_ukernel_4x8_scalar(int kb, const float* ap, const float* bp,
                              float* c, int ldc, int mr_valid, int nr_valid,
@@ -597,6 +639,14 @@ VisionSimdOps select_simd_ops(SimdLevel lvl) noexcept {
         ops.softmax_tile = &vision_cpu::softmax_tile_avx2;
         ops.pack_bf16 = &vision_cpu::pack_bf16_panel_16_avx2;
         ops.pack_f16 = &vision_cpu::pack_f16_panel_16_avx2;
+#if defined(__AVX__)
+    } else if (lvl == SimdLevel::Avx) {
+        ops.mr = 4;
+        ops.nr = 16;
+        ops.ukernel = &gemm_ukernel_4x16_avx;
+        ops.gelu = &gelu_f32_scalar;
+        ops.softmax_tile = &softmax_tile_scalar;
+#endif
     } else {
         ops.mr = 4;
         ops.nr = 8;

@@ -2,53 +2,50 @@
 
 [Windows x64 Setup + SHA256SUMS](https://github.com/aktalascloud/strata-legacy-gpu/releases/latest) · [Русский](#русский) · [English](#english) · [CUDA patch](legacy-p40/patches/engine/03-p40-hc-wide.patch) · [Build](legacy-p40/desktop/installer/README.md) · [Upstream](https://github.com/Niko1221/Strata/tree/464a7bde8c67caf98a65a971fa8bc9856720941c)
 
-**Swift Qwen4 Heretic 35B IQ4_XS · Loop T2 · DFlash2 · 256K INT8 KV**
+**Desktop 0.2.44 r3 · Engine 0.1.96 · Windows x64 · Tesla P40 sm_61 · CUDA 12.9 · Ivy Bridge AVX/F16C**
 
-Windows x64 · Tesla P40 24 GiB (sm_61) · CUDA 12.9 · Ivy Bridge AVX/F16C · Desktop 0.2.44 · Engine 0.1.96 (main)
+[GGUF build / Сборка](legacy-p40/glimmer/) · [Raw data / Замеры](legacy-p40/research/glimmer-p40-r3.json) · [25 patches](legacy-p40/patches/index.json)
 
-**Setup r2** · [Замеры r2 / Raw data](legacy-p40/research/swift-0244-r2.json) · [UI benchmark](legacy-p40/research/translation-bench.mjs) · [r1](legacy-p40/research/swift-0244-r1.json) · [Benchmark](legacy-p40/research/swift-qwen4-bench.mjs) · [22 patches](legacy-p40/patches/index.json) · [PR #8804](https://github.com/Niko1221/Strata/pull/8804)
+[OpenUncensored BF16](https://huggingface.co/OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored/tree/efcdce88c6f18667ce7e03fc3b03a910c06586ef) · [GSQ-RCO IQ3_S](https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF/blob/910b6e20c9764098ef08b708df2e2be98a3c8394/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_S.gguf) · [DFlash2 Q4_K](https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF/blob/910b6e20c9764098ef08b708df2e2be98a3c8394/dflash-Muse-Glimmer-1.5-30B-Q4_K.gguf) · [mmproj Q8_0](https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF/blob/910b6e20c9764098ef08b708df2e2be98a3c8394/mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf)
 
-**[Сравнение / Results](legacy-p40/research/swift-0235-quants.json)** · Swift Heretic UD-IQ4_XS [GGUF 1](https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF/blob/6e756eda6afacf513878395e435ba72364288f1d/Swift-Qwen4-35B-A3B-Uncensored-Heretic-UD-IQ4_XS-00001-of-00002.gguf) · [PLE 2](https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF/blob/6e756eda6afacf513878395e435ba72364288f1d/Swift-Qwen4-35B-A3B-Uncensored-Heretic-UD-IQ4_XS-00002-of-00002.gguf)
-
-| P40 · IQ4_XS · cold · r1 | Requests | Prefill tok/s | Decode tok/s | Median decode | Seconds / request |
+| Glimmer · DFlash2 ×7 | Prefill tok/s | Decode tok/s | Short decode | Long decode | Est. seconds/request |
 |---|---:|---:|---:|---:|---:|
-| 0.1.92 | 12 | 668.76 | 60.05 | 60.7 | 9.862 |
-| 0.1.96 | 16 | 664.54 | 60.62 | 61.1 | 9.896 |
-| `STRATA_GR_UP75=2` | 8 | 664.66 | 60.64 | 61.15 | 9.893 |
-| `STRATA_ARGMAX_ROWS=1` | 8 | 660.9 | 60.87 | 61.3 | 9.93 |
-| `STRATA_SELECT_SIMT=2` | 8 | 665.47 | 59.53 | 59.4 | 10.137 |
+| Stock 464a7bde8 | 265.92 | 30.47 | 33.23 | 27.92 | 12.977 |
+| **P40 r3** | **270.06** | **34.41** | **37.80** | **31.32** | **12.319** |
 
 ## Русский
 
-**r2** · В Рое появился Intellect-4. У пяти FreeLLM есть значки и параметры. Общий мастер-промпт для Kilo по умолчанию пустой. Для помощников он включается отдельно. RSI работает в фоне. На 6 000 вызовов перевода в Node медиана снизилась с 328 до 81 мс. Это отдельный тест подписей, без отрисовки окна. На 32 запросах Swift пороги DFlash2 0,35 и 0,65 не дали устойчивого выигрыша. Оставлен 0,50. Генерация 60,85 ток/с, префилл 663,55 ток/с.
+**Muse Glimmer 1.5 30B OpenUncensored** · Для установки выберите папку с `Muse-Glimmer-Open-GSQ-RCO.gguf`. Положите рядом DFlash2 Q4_K и mmproj Q8_0. Setup не содержит весов. Поддержка Swift Qwen4 сохранена.
 
-Установщик без весов. Поддерживает Swift Heretic UD-IQ4_XS и прежние варианты IQ3_XXS. Выберите папку с двумя GGUF и Loop T2. Для измеренного профиля нужны также DFlash2 и BF16 mmproj. Автозапуск при входе в Windows. На P40 все 10 240 экспертов в VRAM, PLE в ОЗУ. Резерв 200 МиБ, Vision CPU ×16, бюджет 1024 токена.
+Гибридный GGUF занимает 16,34 ГиБ. Из локального BF16 заново квантованы 283 матрицы, включая все 104 изменённые. Остальные 448 тензоров взяты из GSQ-RCO IQ3_S. Подбор масштабов снизил относительную ошибку этих 283 матриц с 7,265% до 7,117% по норме Фробениуса. Полное обучение GSQ не проводилось.
 
-**Автоматическая память RSI** · Swift отбирает факты и исправления для проекта. «Сработало» и «не помогло» связываются с предыдущим способом. Агент учитывает проверки после правок. «Не запоминай» исключает сообщение из автообучения. Хранение в локальной SQLite, без изменения весов.
+На P40 [PR #12087](https://github.com/Niko1221/Strata/pull/12087) от ibbobud ускорил генерацию с 30,47 до 34,41 токена/с. Восемь одинаковых запросов на каждую сборку, без кэша. На 474 и 3966 входных токенах совпали все выходные токены. Окно 262 144 выделено с Q8_0 KV, все 13 глобальных слоёв KV на GPU. Заполнение окна до предела не тестировалось. Новый AVX-кодировщик на CPU обработал 448×448 за 18,97 с вместо 110,08 с, выходные векторы побайтно совпали.
 
-**FreeLLM и Рой** · Выберите ведущего под полем ввода и отметьте до четырёх помощников. При лимите задача переходит другому выбранному участнику. Swift проверяет ответы FreeLLM и Роя на этом ПК. Оценка модели может быть ошибочной. Отдельная проверка добавляет время и требует загруженной Swift.
+**Автоматическая память RSI** · Локальная модель отбирает факты и исправления для проекта. «Сработало» и «не помогло» связываются с предыдущим способом. Агент учитывает проверки после правок. «Не запоминай» исключает сообщение из автообучения. Хранение в локальной SQLite, без изменения весов.
+
+**FreeLLM и Рой** · Выберите ведущего под полем ввода и отметьте до четырёх помощников. При лимите задача переходит другому выбранному участнику. Локальная модель проверяет ответы FreeLLM и Роя на этом ПК. Оценка модели может быть ошибочной. Отдельная проверка добавляет время и требует загруженной локальной модели.
 
 **Что уходит в облако** · Kilo получает текущий запрос, а в Рое — задания и результаты текущего хода. Из памяти допускаются только готовые общие подсказки по типу задачи. Личные записи, цитаты, история и пользовательские инструкции в них не входят. У Kilo изолированный чат без автоматического доступа к инструментам проекта. Не включайте секреты в отправляемый текст или вложения.
 
-В r1 обновлены оба движка и CPU Vision. В r2 эти бинарники сохранены. В main вошло [исправление DFlash2 для Loop](https://github.com/Niko1221/Strata/pull/11245). В Рое Nemotron 3.5 Lightning заменил недоступный Ultra.
-
-52 запроса без кэша, по 815–816 и 9753–9758 входных токенов. Генерация +0,95%, префилл −0,63%, ответ в среднем на 34 мс дольше. Разница мала и может быть шумом. Хеши ответов и рассуждений в основном профиле совпали. Три флага проверены по отдельности и отключены, SELECT_SIMT изменил два ответа из восьми. 256К — размер окна, до предела в этом релизе не тестировали.
-
 ## English
 
-**r2** · Five FreeLLM profiles with badges and sampling presets, including Intellect-4. The Kilo prompt starts blank. Sharing it with helpers is opt-in. RSI runs in the background. Median time for 6,000 Russian translation calls fell from 328 to 81 ms in Node. This excludes rendering. Across 32 uncached Swift requests neither alternative DFlash2 threshold showed a reliable gain. Retained 0.50 at 60.85 decode and 663.55 prefill tok/s.
+**Muse Glimmer 1.5 30B OpenUncensored** · Select the folder containing `Muse-Glimmer-Open-GSQ-RCO.gguf`. Put DFlash2 Q4_K and mmproj Q8_0 beside it. No weights are bundled. Swift Qwen4 remains available.
 
-No weights bundled. Select a folder containing both Swift Heretic UD-IQ4_XS shards and Loop T2. Add DFlash2 and BF16 mmproj to match these tests. Legacy IQ3_XXS profiles remain supported. Windows sign-in startup, 200 MiB reserve, CPU vision ×16 with a 1024-token image budget.
+The 16.34 GiB hybrid uses 283 matrices fitted from BF16, including all 104 edited projections. The other 448 tensors come from GSQ-RCO IQ3_S. Relative Frobenius error on the 283 matrices fell from 7.265% to 7.117%. No new GSQ training run.
 
-**Automatic RSI memory** · Swift extracts project facts and corrections locally. Feedback such as “that worked” or “didn't work” is linked to the previous approach. The agent considers post-edit checks. Say “do not remember” to skip automatic learning for a turn. Local SQLite storage, no weight training.
+On P40, ibbobud’s [PR #12087](https://github.com/Niko1221/Strata/pull/12087) raised decode from 30.47 to 34.41 tok/s. Eight uncached requests per binary, 474 and 3,966 prompt tokens, identical generated IDs. The engine allocated a 262,144-token Q8_0 cache with all 13 global KV layers on GPU. No near-limit stress test. The new CPU AVX vision kernel reduced 448×448 encoding from 110.08 to 18.97 s with identical output bytes.
 
-**FreeLLM and Swarm** · Choose a lead below the input and up to four helpers under «Рой». Another selected helper can take over a rate-limited task. Swift reviews FreeLLM and swarm answers locally. Reviews are model judgments, can be wrong, take extra time and require Swift to be loaded.
+**Automatic RSI memory** · The local model extracts project facts and corrections locally. Feedback such as “that worked” or “didn't work” is linked to the previous approach. The agent considers post-edit checks. Say “do not remember” to skip automatic learning for a turn. Local SQLite storage, no weight training.
+
+**FreeLLM and Swarm** · Choose a lead below the input and up to four helpers under «Рой». Another selected helper can take over a rate-limited task. The local model reviews FreeLLM and swarm answers locally. Reviews are model judgments, can be wrong, take extra time and require Swift to be loaded.
 
 **Cloud boundary** · Kilo receives the current request and, for swarms, current-turn tasks and results. Only predefined, generic task hints can cross the memory boundary. No personal notes, quotes, history or custom rules are inserted. Kilo chat runs without automatic project tools. Keep secrets out of submitted text and attachments.
 
-The CUDA engines and CPU Vision were rebuilt in r1 and remain unchanged in r2. Includes the upstream [DFlash2 fix for Loop](https://github.com/Niko1221/Strata/pull/11245). Nemotron 3.5 Lightning replaces the unavailable Ultra in the swarm.
+## Swift Qwen4
 
-52 uncached requests with 815–816 and 9753–9758 input tokens. Decode +0.95%, prefill −0.63%, mean wall time +34 ms. Differences may be noise. Default answer and reasoning hashes matched. Each flag was tested separately and left unset. SELECT_SIMT changed two of eight answers. 256K is the configured window, not a near-limit test.
+**Swift r2** · [Замеры r2 / Raw data](legacy-p40/research/swift-0244-r2.json) · [UI benchmark](legacy-p40/research/translation-bench.mjs) · [r1](legacy-p40/research/swift-0244-r1.json) · [Benchmark](legacy-p40/research/swift-qwen4-bench.mjs) · [22 patches](legacy-p40/patches/index.json) · [PR #8804](https://github.com/Niko1221/Strata/pull/8804)
+
+**[Сравнение / Results](legacy-p40/research/swift-0235-quants.json)** · Swift Heretic UD-IQ4_XS [GGUF 1](https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF/blob/6e756eda6afacf513878395e435ba72364288f1d/Swift-Qwen4-35B-A3B-Uncensored-Heretic-UD-IQ4_XS-00001-of-00002.gguf) · [PLE 2](https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF/blob/6e756eda6afacf513878395e435ba72364288f1d/Swift-Qwen4-35B-A3B-Uncensored-Heretic-UD-IQ4_XS-00002-of-00002.gguf)
 
 Run `node legacy-p40/research/swift-qwen4-bench.mjs local MODEL_ID` with the local Desktop API. Set STRATA_BENCH_WIDE=near for the near-limit prompt. The JSON lists per-request timings, hashes and the tested settings. Nonstandard local benchmark with unlocked clocks.
 
@@ -63,6 +60,18 @@ Run `node legacy-p40/research/swift-qwen4-bench.mjs local MODEL_ID` with the loc
 - **OpenAI API** · `http://127.0.0.1:47831/v1`
 - **Desktop** · RU/EN · Ponytail · [Патчи / Patches](legacy-p40/patches/README.md) · [FreeLLM / Kilo](https://github.com/Kilo-Org/kilocode/blob/main/packages/kilo-docs/pages/gateway/authentication.md#anonymous-access)
 
-FreeLLM · Flint v1.1 (критик / critic), Solar Mini 4.5 (аналитик / analyst), Nemotron 3.5 Super VL (проверяющий / reviewer), Nemotron 3.5 Lightning (архитектор / architect). Intellect-4 (исследователь / researcher). [Artificial Analysis](https://artificialanalysis.ai/leaderboards/models) · AA означает округлённый индекс / rounded score. Проверены без ключа / anonymous requests verified. Availability varies.
+## FreeLLM · Kilo
 
-**FreeLLM · r2** · Кнопка со слайдерами открывает параметры каждой модели. Общий мастер-промпт отправляется в Kilo, для помощников требуется отдельная галочка. / Use the sliders next to the model menu for per-model sampling. The shared prompt goes to Kilo. Sending it to helpers requires a separate opt-in.
+[Artificial Analysis](https://artificialanalysis.ai/leaderboards/models) · 2026-12-28. Сначала индекс AA, затем HLE для моделей без индекса. AA scores first, then HLE for models without an index. HLE Diamond is excluded. Scores refer to model versions, not independent tests of the Kilo routes.
+
+| Модель / Model | Оценка / Score | Роль / Role |
+|---|---:|---|
+| [Solar Mini 4.5](https://artificialanalysis.ai/models/solar-mini-4-5) | AA 22.76 | Аналитик / Analyst |
+| [Beam 1.0](https://artificialanalysis.ai/models/reflection-beam) · Contributor | AA 15.40 | Критик / Critic |
+| [Nemotron 3.5 Super VL](https://artificialanalysis.ai/models/nemotron-3-5-super-vl) | AA 12.51 | Проверяющий / Reviewer |
+| [Nemotron 3.5 Lightning](https://artificialanalysis.ai/models/nemotron-3-5-lightning) | HLE 10.57% | Архитектор / Architect |
+| [Nemotron 3 Nano Omni Reasoning](https://artificialanalysis.ai/models/nemotron-3-nano-omni-30b-a3b) | HLE 4.82% | Исследователь / Researcher |
+
+Beam Contributor может использовать запросы и ответы для обучения. / Beam Contributor may use inputs and outputs for training.
+
+**FreeLLM · r3** · Кнопка со слайдерами открывает параметры каждой модели. Общий мастер-промпт отправляется в Kilo, для помощников требуется отдельная галочка. / Use the sliders next to the model menu for per-model sampling. The shared prompt goes to Kilo. Sending it to helpers requires a separate opt-in.
