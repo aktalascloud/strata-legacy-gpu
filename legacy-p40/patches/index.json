@@ -26,7 +26,8 @@
     22,
     23,
     24,
-    25
+    25,
+    26
   ],
   "entries": [
     {
@@ -178,6 +179,12 @@
       "patch": "engine/11-vision-avx.patch",
       "sha256": "7562daba0ad51e8f9b4f2ee14ed63f30f36fb830cf16604b443d1f2bc39dd0dc",
       "files": 2
+    },
+    {
+      "id": 26,
+      "patch": "desktop/13-five-helpers.patch",
+      "sha256": "c4c609034ac04723404ae5458fdb26db6da980fd31f265793c4f1395e825f676",
+      "files": 7
     }
   ]
 }

@@ -7,8 +7,8 @@ export function limited(error) {
 }
 
 export function selectSwarmHelpers(value, providers, local = null) {
-  if (!Array.isArray(value) || value.length < 1 || value.length > 4) {
-    throw new Error('Choose up to four saved helpers.');
+  if (!Array.isArray(value) || value.length < 1 || value.length > FREELLM_MODELS.length) {
+    throw new Error('Choose up to ' + FREELLM_MODELS.length + ' saved helpers.');
   }
   const chosen = new Set();
   return value.map(row => {

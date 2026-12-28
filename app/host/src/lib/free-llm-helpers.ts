@@ -1,6 +1,8 @@
 import type { ModelProviders, RemoteModelSelection } from './types';
 import catalog from '../../server/freellm-catalog.json';
 
+export const swarmLimit = catalog.models.length;
+
 export function isSwarmOrchestrator(model: string): boolean {
   return catalog.orchestrators.includes(model);
 }
@@ -16,7 +18,7 @@ export function availableFreeLlmHelpers(providers: ModelProviders | null) {
 
 export function selectedFreeLlmHelpers(providers: ModelProviders | null, choices: RemoteModelSelection[] | undefined): RemoteModelSelection[] {
   if (!Array.isArray(choices)) return [];
-  return availableFreeLlmHelpers(providers).filter(helper => choices.some(choice => choice?.connectionId === helper.connectionId && choice?.modelId === helper.modelId)).slice(0, 4)
+  return availableFreeLlmHelpers(providers).filter(helper => choices.some(choice => choice?.connectionId === helper.connectionId && choice?.modelId === helper.modelId)).slice(0, swarmLimit)
     .map(({ connectionId, modelId }) => ({ connectionId, modelId }));
 }
 

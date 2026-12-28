@@ -112,7 +112,12 @@ test('a KoboldCpp swarm helper can turn thinking off without advertised reasonin
 });
 
 test('swarm accepts distinct saved FreeLLM models at the official endpoint only', () => {
-  assert.throws(() => selectSwarmHelpers(allFree, { resolve }), /up to four/);
+  const five = selectSwarmHelpers(allFree, { resolve });
+  assert.equal(five.length, 5);
+  assert.equal(new Set(five.map(h => h.role)).size, 5);
+  const local = {connectionId:'@local',modelId:'glimmer-open-gsq'};
+  assert.equal(selectSwarmHelpers([...allFree.slice(1),local], {resolve}, {model:local.modelId}).length, 5);
+  assert.throws(() => selectSwarmHelpers([...allFree,local], { resolve }), /up to 5/);
   assert.equal(selectSwarmHelpers(allFree.slice(1,5), { resolve }).at(-1).role, 'Исследователь');
   assert.equal(selectSwarmHelpers(allFree.slice(0,1), { resolve })[0].role, 'Аналитик');
   assert.throws(() => selectSwarmHelpers([selection[0], selection[0]], { resolve }), /distinct/);
@@ -225,4 +230,19 @@ test('temporary failure or empty response retries once on the other selected hel
     assert.deepEqual(notes.map(n=>n.answer), ['first','second']);
     assert.equal(notes[0].role,'Аналитик');
   }
+});
+
+test('all five Kilo helpers can be in flight together', async () => {
+  let count = 0;
+  const helpers = selectSwarmHelpers(allFree, {resolve});
+  const signal = AbortSignal.timeout(3000);
+  const notes = await consultSwarm({message:'test',helpers,signal,
+    plan:async () => JSON.stringify(helpers.map(h => h.role)),
+    providers:{stream:async ({message,onFrame}) => {
+      ++count;
+      await new Promise(done => setImmediate(done));
+      assert.equal(count,5);
+      onFrame({type:'delta',text:message});
+    }}});
+  assert.deepEqual(notes.map(n => n.answer),helpers.map(h => h.role));
 });

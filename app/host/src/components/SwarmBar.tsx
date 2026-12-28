@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useNative } from '../lib/native';
-import { sameModel, swarmChoices } from '../lib/free-llm-helpers';
+import { sameModel, swarmChoices, swarmLimit } from '../lib/free-llm-helpers';
 import { newSession, saveModelConnection, selectRemoteModel, setChatPreferences, useStore } from '../lib/store';
 import type { FreeSettings, ModelConnection, Session, RemoteModelSelection } from '../lib/types';
 import { Btn, Dialog, IconBtn } from './ui';
@@ -65,6 +65,7 @@ export function SwarmBar({ session, streaming }: { session: Session | null; stre
   const providers = useStore(s => s.providers);
   const { cloud, helpers } = swarmChoices(providers, remote, local);
   const [draft, edit] = useState<RemoteModelSelection[] | null>(null);
+  const capacity = Math.min(helpers.length, swarmLimit);
   const chosen = helpers.filter(h => session?.preferences?.freeLlmHelpers?.some(c => sameModel(h,c)));
   const leader = remote ? cloud.findIndex(c => sameModel(c,remote)) : -1;
   const [settings, configure] = useState(false);
@@ -97,19 +98,21 @@ export function SwarmBar({ session, streaming }: { session: Session | null; stre
     <Btn variant={chosen.length ? 'primary' : undefined} size="sm" icon="experts" disabled={streaming || !helpers.length}
       onClick={() => edit(chosen)}>Рой{chosen.length ? ' · '+chosen.length : ''}</Btn>
     <Dialog open={draft !== null} compact title="Участники Роя" onClose={() => edit(null)}
-      actions={<><Btn onClick={() => edit([])}>Снять все</Btn>
+      actions={<><Btn onClick={() => edit(draft?.length === capacity ? [] : helpers.slice(0, swarmLimit))}>
+        {draft?.length === capacity ? 'Снять все' : 'Выбрать всех'}
+      </Btn>
         <Btn variant="primary" disabled={streaming} onClick={() => {
           setChatPreferences(session?.id ?? newSession().id, { freeLlmHelpers: (draft ?? []).map(({connectionId,modelId}) => ({connectionId,modelId})) });
           edit(null);
         }}>Сохранить</Btn></>}>
       <div className="swarm-panel">
       <div className="swarm-lead"><span>Ведущий</span><strong title={cloud[leader]?.name ?? local?.label}>{cloud[leader]?.name ?? local?.label.replace(/ Loop T2.*$/, '')}</strong></div>
-      <div className="swarm-count"><span>Помощники</span><span aria-live="polite">{draft?.length ?? 0} из 4</span></div>
+      <div className="swarm-count"><span>Помощники</span><span aria-live="polite">{draft?.length ?? 0} из {capacity}</span></div>
       <div className="swarm-list">
       {helpers.map(h => {
         const checked = !!draft?.some(c => sameModel(h,c));
         return <label key={h.connectionId + ':' + h.modelId} className="swarm-row">
-          <input type="checkbox" checked={checked} disabled={!checked && (draft?.length ?? 0) >= 4}
+          <input type="checkbox" checked={checked} disabled={!checked && (draft?.length ?? 0) >= swarmLimit}
             onChange={() => edit(checked ? (draft ?? []).filter(c => !sameModel(h,c)) : [...(draft ?? []),h])}/>
           <span><b>{h.role}</b><small>{h.route === 'local' ? 'Этот ПК' : h.route === 'cloud' ? mark(h.modelId) : 'KoboldCpp'} · {h.name.replace(/ Loop T2.*$/, '')}</small></span>
         </label>;

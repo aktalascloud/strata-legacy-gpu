@@ -2,9 +2,9 @@
 
 [Windows x64 Setup + SHA256SUMS](https://github.com/aktalascloud/strata-legacy-gpu/releases/latest) · [Русский](#русский) · [English](#english) · [CUDA patch](legacy-p40/patches/engine/03-p40-hc-wide.patch) · [Build](legacy-p40/desktop/installer/README.md) · [Upstream](https://github.com/Niko1221/Strata/tree/464a7bde8c67caf98a65a971fa8bc9856720941c)
 
-**Desktop 0.2.44 r3 · Engine 0.1.96 · Windows x64 · Tesla P40 sm_61 · CUDA 12.9 · Ivy Bridge AVX/F16C**
+**Desktop 0.2.44 r4 · Engine 0.1.96 · Windows x64 · Tesla P40 sm_61 · CUDA 12.9 · Ivy Bridge AVX/F16C**
 
-[GGUF build / Сборка](legacy-p40/glimmer/) · [Raw data / Замеры](legacy-p40/research/glimmer-p40-r3.json) · [25 patches](legacy-p40/patches/index.json)
+[GGUF build / Сборка](legacy-p40/glimmer/) · [Raw data / Замеры](legacy-p40/research/glimmer-p40-r3.json) · [26 patches](legacy-p40/patches/index.json)
 
 [OpenUncensored BF16](https://huggingface.co/OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored/tree/efcdce88c6f18667ce7e03fc3b03a910c06586ef) · [GSQ-RCO IQ3_S](https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF/blob/910b6e20c9764098ef08b708df2e2be98a3c8394/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_S.gguf) · [DFlash2 Q4_K](https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF/blob/910b6e20c9764098ef08b708df2e2be98a3c8394/dflash-Muse-Glimmer-1.5-30B-Q4_K.gguf) · [mmproj Q8_0](https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF/blob/910b6e20c9764098ef08b708df2e2be98a3c8394/mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf)
 
@@ -23,7 +23,7 @@
 
 **Автоматическая память RSI** · Локальная модель отбирает факты и исправления для проекта. «Сработало» и «не помогло» связываются с предыдущим способом. Агент учитывает проверки после правок. «Не запоминай» исключает сообщение из автообучения. Хранение в локальной SQLite, без изменения весов.
 
-**FreeLLM и Рой** · Выберите ведущего под полем ввода и отметьте до четырёх помощников. При лимите задача переходит другому выбранному участнику. Локальная модель проверяет ответы FreeLLM и Роя на этом ПК. Оценка модели может быть ошибочной. Отдельная проверка добавляет время и требует загруженной локальной модели.
+**FreeLLM и Рой** · Выберите ведущего под полем ввода и отметьте до пяти помощников. Кнопка «Выбрать всех» включает все пять Kilo при локальном ведущем. При лимите задача переходит другому выбранному участнику. Локальная модель проверяет ответы FreeLLM и Роя на этом ПК. Оценка модели может быть ошибочной. Отдельная проверка добавляет время и требует загруженной локальной модели.
 
 **Что уходит в облако** · Kilo получает текущий запрос, а в Рое — задания и результаты текущего хода. Из памяти допускаются только готовые общие подсказки по типу задачи. Личные записи, цитаты, история и пользовательские инструкции в них не входят. У Kilo изолированный чат без автоматического доступа к инструментам проекта. Не включайте секреты в отправляемый текст или вложения.
 
@@ -37,7 +37,7 @@ On P40, ibbobud’s [PR #12087](https://github.com/Niko1221/Strata/pull/12087) r
 
 **Automatic RSI memory** · The local model extracts project facts and corrections locally. Feedback such as “that worked” or “didn't work” is linked to the previous approach. The agent considers post-edit checks. Say “do not remember” to skip automatic learning for a turn. Local SQLite storage, no weight training.
 
-**FreeLLM and Swarm** · Choose a lead below the input and up to four helpers under «Рой». Another selected helper can take over a rate-limited task. The local model reviews FreeLLM and swarm answers locally. Reviews are model judgments, can be wrong, take extra time and require Swift to be loaded.
+**FreeLLM and Swarm** · Choose a lead below the input and up to five helpers under «Рой». Another selected helper can take over a rate-limited task. The local model reviews FreeLLM and swarm answers locally. Reviews are model judgments, can be wrong, take extra time and require Swift to be loaded.
 
 **Cloud boundary** · Kilo receives the current request and, for swarms, current-turn tasks and results. Only predefined, generic task hints can cross the memory boundary. No personal notes, quotes, history or custom rules are inserted. Kilo chat runs without automatic project tools. Keep secrets out of submitted text and attachments.
 
@@ -74,4 +74,4 @@ Run `node legacy-p40/research/swift-qwen4-bench.mjs local MODEL_ID` with the loc
 
 Beam Contributor может использовать запросы и ответы для обучения. / Beam Contributor may use inputs and outputs for training.
 
-**FreeLLM · r3** · Кнопка со слайдерами открывает параметры каждой модели. Общий мастер-промпт отправляется в Kilo, для помощников требуется отдельная галочка. / Use the sliders next to the model menu for per-model sampling. The shared prompt goes to Kilo. Sending it to helpers requires a separate opt-in.
+**FreeLLM · r4** · Кнопка со слайдерами открывает параметры каждой модели. Общий мастер-промпт отправляется в Kilo, для помощников требуется отдельная галочка. / Use the sliders next to the model menu for per-model sampling. The shared prompt goes to Kilo. Sending it to helpers requires a separate opt-in.

@@ -24,10 +24,10 @@ test('the local Qwen4 profile can orchestrate the same swarm as Swift', () => {
   assert.equal(isSwarmOrchestrator('upstage/solar-mini-4-5-free'), false);
 });
 
-test('registered LAN models can join the same selection up to its four-model limit', () => {
+test('registered LAN models can join the same selection up to its five-model limit', () => {
   const models = Array.from({ length: 6 }, (_, n) => ({ id: `lan-${n}`, name: `Model ${n}` }));
   const providers = { connections: [{ id: 'lan', kind: 'provider', provider: 'koboldcpp-lan', protocol: 'openai-chat', models }] };
-  assert.deepEqual(selectedFreeLlmHelpers(providers, models.map(m => ({ connectionId: 'lan', modelId: m.id }))), models.slice(0, 4).map(m => ({ connectionId: 'lan', modelId: m.id })));
+  assert.deepEqual(selectedFreeLlmHelpers(providers, models.map(m => ({ connectionId: 'lan', modelId: m.id }))), models.slice(0, 5).map(m => ({ connectionId: 'lan', modelId: m.id })));
 });
 
 test('only an explicit composer text message can use cloud helpers', () => {

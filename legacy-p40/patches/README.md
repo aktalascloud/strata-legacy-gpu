@@ -46,3 +46,5 @@
 [10-glimmer-dp4a](engine/10-glimmer-dp4a.patch) · [ibbobud, PR #12087](https://github.com/Niko1221/Strata/pull/12087) · sm_61 Q4_K, общие суммы и векторные загрузки / shared activation sums and vector loads (e9c70a5d9).
 
 [11-vision-avx](engine/11-vision-avx.patch) · CPU Vision 4×16 для Ivy Bridge без FMA / AVX1 CPU vision, 4×16, no FMA.
+
+[13-five-helpers](desktop/13-five-helpers.patch) · Пять одновременных помощников и ведущий, проверка шести ответов / Five concurrent helpers plus leader and six-answer review.
