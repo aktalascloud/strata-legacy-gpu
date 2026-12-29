@@ -48,3 +48,7 @@
 [11-vision-avx](engine/11-vision-avx.patch) · CPU Vision 4×16 для Ivy Bridge без FMA / AVX1 CPU vision, 4×16, no FMA.
 
 [13-five-helpers](desktop/13-five-helpers.patch) · Пять одновременных помощников и ведущий, проверка шести ответов / Five concurrent helpers plus leader and six-answer review.
+
+[12-glimmer-sm61-registers](engine/12-glimmer-sm61-registers.patch) · Бюджет регистров для проверки DFlash2 ×7 на P40 / Register budget for eight-token Q4_K verification on sm_61.
+
+[13-glimmer-vision-panels](engine/13-glimmer-vision-panels.patch) · Панели AVX1 по 128 столбцов, без изменения разрешения / 128-column AVX1 panels at original resolution.

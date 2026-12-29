@@ -823,7 +823,8 @@ void linear_batch_cpu(LinearContext& ctx, const RawTensor& w, const float* bias,
     const int NR = ctx.ops.nr;
     constexpr int KC = 256;
     constexpr int MC = 96; // Exact multiple of MR=8, 6, 4
-    const int NC = std::max(NR, (64 / NR) * NR); // 64 for AVX512/AVX2/NEON/Scalar
+    // AVX1 4x16: reuse a packed input panel over eight output tiles on Ivy Bridge.
+    const int NC = (MR == 4 && NR == 16) ? 128 : std::max(NR, (64 / NR) * NR);
 
     const int n_tiles_n = (N + NC - 1) / NC;
     const int n_tiles_m = (T + MC - 1) / MC;

@@ -2,24 +2,26 @@
 
 [Windows x64 Setup + SHA256SUMS](https://github.com/aktalascloud/strata-legacy-gpu/releases/latest) · [Русский](#русский) · [English](#english) · [CUDA patch](legacy-p40/patches/engine/03-p40-hc-wide.patch) · [Build](legacy-p40/desktop/installer/README.md) · [Upstream](https://github.com/Niko1221/Strata/tree/464a7bde8c67caf98a65a971fa8bc9856720941c)
 
-**Desktop 0.2.44 r4 · Engine 0.1.96 · Windows x64 · Tesla P40 sm_61 · CUDA 12.9 · Ivy Bridge AVX/F16C**
+**Desktop 0.2.44 r5 · Engine 0.1.96 · Windows x64 · Tesla P40 sm_61 · CUDA 12.9 · Ivy Bridge AVX/F16C**
 
-[GGUF build / Сборка](legacy-p40/glimmer/) · [Raw data / Замеры](legacy-p40/research/glimmer-p40-r3.json) · [26 patches](legacy-p40/patches/index.json)
+[GGUF build / Сборка](legacy-p40/glimmer/) · [r5 · Raw data / Замеры](legacy-p40/research/glimmer-p40-r5.json) · [r3](legacy-p40/research/glimmer-p40-r3.json) · [28 patches](legacy-p40/patches/index.json)
 
 [OpenUncensored BF16](https://huggingface.co/OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored/tree/efcdce88c6f18667ce7e03fc3b03a910c06586ef) · [GSQ-RCO IQ3_S](https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF/blob/910b6e20c9764098ef08b708df2e2be98a3c8394/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_S.gguf) · [DFlash2 Q4_K](https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF/blob/910b6e20c9764098ef08b708df2e2be98a3c8394/dflash-Muse-Glimmer-1.5-30B-Q4_K.gguf) · [mmproj Q8_0](https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF/blob/910b6e20c9764098ef08b708df2e2be98a3c8394/mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf)
 
 | Glimmer · DFlash2 ×7 | Prefill tok/s | Decode tok/s | Short decode | Long decode | Est. seconds/request |
 |---|---:|---:|---:|---:|---:|
-| Stock 464a7bde8 | 265.92 | 30.47 | 33.23 | 27.92 | 12.977 |
-| **P40 r3** | **270.06** | **34.41** | **37.80** | **31.32** | **12.319** |
+| r4 | 271.39 | 34.53 | 37.75 | 31.58 | 12.264 |
+| **r5** | **277.79** | **35.84** | **39.20** | **32.76** | **11.926** |
 
 ## Русский
+
+**r5 · Tesla P40 и два Xeon E5-2697 v2.** Изменён бюджет регистров CUDA при проверке черновика DFlash2 ×7. На 32 запросах без кэша генерация ускорилась на 3,8%. Сумма времени префилла и генерации сократилась на 2,8%. Токены ответов и число принятых токенов совпали. Ядро префилла прежнее, его показатели менялись между прогонами.
+
+CPU Vision на 16 потоках с более широкими панелями AVX1. Среднее время кодирования 448×448 снизилось с 22,20 до 18,15 с, 672×392 — с 33,24 до 30,31 с. Выходные векторы совпали побайтно. Вторая серия шла во время упаковки. Окно 256К выделено, тестовые запросы занимали 474 и 3966 токенов.
 
 **Muse Glimmer 1.5 30B OpenUncensored** · Для установки выберите папку с `Muse-Glimmer-Open-GSQ-RCO.gguf`. Положите рядом DFlash2 Q4_K и mmproj Q8_0. Setup не содержит весов. Поддержка Swift Qwen4 сохранена.
 
 Гибридный GGUF занимает 16,34 ГиБ. Из локального BF16 заново квантованы 283 матрицы, включая все 104 изменённые. Остальные 448 тензоров взяты из GSQ-RCO IQ3_S. Подбор масштабов снизил относительную ошибку этих 283 матриц с 7,265% до 7,117% по норме Фробениуса. Полное обучение GSQ не проводилось.
-
-На P40 [PR #12087](https://github.com/Niko1221/Strata/pull/12087) от ibbobud ускорил генерацию с 30,47 до 34,41 токена/с. Восемь одинаковых запросов на каждую сборку, без кэша. На 474 и 3966 входных токенах совпали все выходные токены. Окно 262 144 выделено с Q8_0 KV, все 13 глобальных слоёв KV на GPU. Заполнение окна до предела не тестировалось. Новый AVX-кодировщик на CPU обработал 448×448 за 18,97 с вместо 110,08 с, выходные векторы побайтно совпали.
 
 **Автоматическая память RSI** · Локальная модель отбирает факты и исправления для проекта. «Сработало» и «не помогло» связываются с предыдущим способом. Агент учитывает проверки после правок. «Не запоминай» исключает сообщение из автообучения. Хранение в локальной SQLite, без изменения весов.
 
@@ -29,11 +31,13 @@
 
 ## English
 
+**r5 · Tesla P40 and dual Xeon E5-2697 v2.** Adjusted the CUDA register budget for DFlash2 ×7 verification. Across 32 uncached requests, decode improved by 3.8% and estimated prefill plus decode time fell by 2.8%. Output token IDs and accepted draft counts matched. The prefill kernel is unchanged and rates varied across runs.
+
+Wider AVX1 panels on 16 CPU threads reduced mean vision encoding time from 22.20 to 18.15 s at 448×448 and from 33.24 to 30.31 s at 672×392. Output vectors matched byte for byte. The second series overlapped packaging. 256K allocated, 474 and 3,966 prompt tokens tested.
+
 **Muse Glimmer 1.5 30B OpenUncensored** · Select the folder containing `Muse-Glimmer-Open-GSQ-RCO.gguf`. Put DFlash2 Q4_K and mmproj Q8_0 beside it. No weights are bundled. Swift Qwen4 remains available.
 
 The 16.34 GiB hybrid uses 283 matrices fitted from BF16, including all 104 edited projections. The other 448 tensors come from GSQ-RCO IQ3_S. Relative Frobenius error on the 283 matrices fell from 7.265% to 7.117%. No new GSQ training run.
-
-On P40, ibbobud’s [PR #12087](https://github.com/Niko1221/Strata/pull/12087) raised decode from 30.47 to 34.41 tok/s. Eight uncached requests per binary, 474 and 3,966 prompt tokens, identical generated IDs. The engine allocated a 262,144-token Q8_0 cache with all 13 global KV layers on GPU. No near-limit stress test. The new CPU AVX vision kernel reduced 448×448 encoding from 110.08 to 18.97 s with identical output bytes.
 
 **Automatic RSI memory** · The local model extracts project facts and corrections locally. Feedback such as “that worked” or “didn't work” is linked to the previous approach. The agent considers post-edit checks. Say “do not remember” to skip automatic learning for a turn. Local SQLite storage, no weight training.
 
@@ -62,7 +66,7 @@ Run `node legacy-p40/research/swift-qwen4-bench.mjs local MODEL_ID` with the loc
 
 ## FreeLLM · Kilo
 
-[Artificial Analysis](https://artificialanalysis.ai/leaderboards/models) · 2026-12-28. Сначала индекс AA, затем HLE для моделей без индекса. AA scores first, then HLE for models without an index. HLE Diamond is excluded. Scores refer to model versions, not independent tests of the Kilo routes.
+[Artificial Analysis](https://artificialanalysis.ai/leaderboards/models) · 2026-12-29. Сначала индекс AA, затем HLE для моделей без индекса. AA scores first, then HLE for models without an index. HLE Diamond is excluded. Scores refer to model versions, not independent tests of the Kilo routes.
 
 | Модель / Model | Оценка / Score | Роль / Role |
 |---|---:|---|
@@ -74,4 +78,4 @@ Run `node legacy-p40/research/swift-qwen4-bench.mjs local MODEL_ID` with the loc
 
 Beam Contributor может использовать запросы и ответы для обучения. / Beam Contributor may use inputs and outputs for training.
 
-**FreeLLM · r4** · Кнопка со слайдерами открывает параметры каждой модели. Общий мастер-промпт отправляется в Kilo, для помощников требуется отдельная галочка. / Use the sliders next to the model menu for per-model sampling. The shared prompt goes to Kilo. Sending it to helpers requires a separate opt-in.
+**FreeLLM · r5** · Кнопка со слайдерами открывает параметры каждой модели. Общий мастер-промпт отправляется в Kilo, для помощников требуется отдельная галочка. / Use the sliders next to the model menu for per-model sampling. The shared prompt goes to Kilo. Sending it to helpers requires a separate opt-in.

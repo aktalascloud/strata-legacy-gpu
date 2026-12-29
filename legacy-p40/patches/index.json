@@ -27,7 +27,9 @@
     23,
     24,
     25,
-    26
+    26,
+    27,
+    28
   ],
   "entries": [
     {
@@ -185,6 +187,18 @@
       "patch": "desktop/13-five-helpers.patch",
       "sha256": "c4c609034ac04723404ae5458fdb26db6da980fd31f265793c4f1395e825f676",
       "files": 7
+    },
+    {
+      "id": 27,
+      "patch": "engine/12-glimmer-sm61-registers.patch",
+      "sha256": "e07f570ca4aa10be2a096f4401cef9d535b7de54f3f5dc7c9f91c0b00393c036",
+      "files": 1
+    },
+    {
+      "id": 28,
+      "patch": "engine/13-glimmer-vision-panels.patch",
+      "sha256": "f37c365c1ffbbd55075112565ae4dd8acd4d66c1b8f1bee741fa4c33d19b27fe",
+      "files": 1
     }
   ]
 }

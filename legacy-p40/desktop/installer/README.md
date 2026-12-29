@@ -1,4 +1,4 @@
-# Windows Setup r4 for Tesla P40
+# Windows Setup r5 for Tesla P40
 
 The installer bundles Desktop 0.2.44, the main 0.1.96 Pascal CUDA 12.9 engines, CPU vision, Control and Harness. It uses local model files. A clean installation registers the Windows sign-in entry and loads the selected model.
 
@@ -17,4 +17,4 @@ Run `Setup.exe /VERIFYONLY /D=<empty-directory>` for an extraction and component
 
 Build the Windows shell with Cargo release, tauri/custom-protocol, target-cpu=ivybridge, +avx,+f16c,-avx2,-fma and --remap-path-prefix for the checkout and user directory. Stage in a fresh directory named `payload`. Patch 08 removes machine paths from diagnostics.
 
-The r4 host includes automatic project memory and local FreeLLM/swarm answer review. The installer contains no memory database or personal configuration. The Swift engines and Rust shell match r1. Glimmer includes AVX CPU Vision. New profiles include five FreeLLM models with sampling presets and a blank cloud prompt.
+The r5 host includes automatic project memory and local FreeLLM/swarm answer review. The installer contains no memory database or personal configuration. The Swift engines and Rust shell match r1. Glimmer includes AVX CPU Vision. New profiles include five FreeLLM models with sampling presets and a blank cloud prompt.
