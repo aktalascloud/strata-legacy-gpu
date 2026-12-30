@@ -72,7 +72,9 @@ export function subagentArgs(routes, args) {
 
 export function apply(ctx, config = {}) {
   const routes = Array.isArray(config.routes) ? config.routes : [];
-  ctx.systemPrompt?.variable('model_name', context => modelNameOf(routes, currentRoute(context?.agent)));
+  // Display metadata never extends the local-only delegation allowlist.
+  const names = Array.isArray(config.displayNames) ? config.displayNames : routes;
+  ctx.systemPrompt?.variable('model_name', context => modelNameOf(names, currentRoute(context?.agent)));
   const blocked = new Set(Array.isArray(config.blockedInheritedProviders) ? config.blockedInheritedProviders : []);
   const allowed = Array.isArray(config.localDelegationRoutes) ? config.localDelegationRoutes : [];
   let guarded = false;
@@ -123,7 +125,7 @@ export function apply(ctx, config = {}) {
           const selected = spec?.request?.agentOptions ?? {};
           const provider = selected.provider ?? current?.provider;
           const model = selected.model ?? current?.model;
-          if (!permits(provider, model)) throw new Error('Helpers may use local models only.');
+          if (!permits(provider, model)) throw new Error('Helpers may use local models only. A cloud model cannot be inherited or selected by a helper.');
           return original.call(this, spec);
         };
         service.startActivation = guard;

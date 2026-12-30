@@ -31,10 +31,10 @@ export async function appHostAnswers(port, host = '127.0.0.1', { timeoutMs = 200
   }
 }
 
-function tryListen(port, host) {
+export function tryListen(port, host, reportError) {
   return new Promise(resolve => {
     const probe = net.createServer();
-    probe.once('error', () => resolve(null));
+    probe.once('error', error => { reportError?.(error); resolve(null); });
     probe.listen(port, host, () => { const got = probe.address().port; probe.close(() => resolve(got)); });
   });
 }

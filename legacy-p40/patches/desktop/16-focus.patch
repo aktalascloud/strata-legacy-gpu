@@ -1,0 +1,112 @@
+diff --git a/app/host/src/lib/composer-focus.ts b/app/host/src/lib/composer-focus.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..67954de11872d9fa361e88a1fdf3e19ece16fcc5
+--- /dev/null
++++ b/app/host/src/lib/composer-focus.ts
+@@ -0,0 +1,66 @@
++/**
++ * Restores keyboard focus to the Chat composer when the window regains focus
++ * (e.g., Alt+Tab on Windows WebView2) so typing Space never activates the
++ * sidebar "New chat" button (.nav-new) and spawns empty chats (#12255).
++ */
++
++const OPEN_OVERLAY_SELECTOR = [
++  '[role="dialog"]:not([inert]):not([hidden])',
++  '[role="alertdialog"]:not([inert]):not([hidden])',
++  '[role="menu"]:not([inert]):not([hidden])',
++  '[role="listbox"]:not([inert]):not([hidden])',
++  '.dialog-backdrop:not([hidden])',
++  '.dialog-surface:not([hidden])',
++  '.palette:not([hidden])',
++].join(', ');
++
++const EDITABLE_SELECTOR = 'textarea, input, select, [contenteditable="true"], [contenteditable=""], [role="textbox"]';
++const RESTORABLE_CHROME_SELECTOR = '.nav-new, .nav, .titlebar, .main__head, .sidebar-opener';
++
++export function findChatComposer(doc: Document | null | undefined): HTMLTextAreaElement | null {
++  if (!doc) return null;
++  const el = doc.querySelector<HTMLTextAreaElement>('.main .st-composer textarea:not(:disabled)')
++    ?? doc.querySelector<HTMLTextAreaElement>('.st-composer textarea:not(:disabled)');
++  if (!el) return null;
++  if (el.closest?.('[inert], [hidden], [aria-hidden="true"]')) return null;
++  return el;
++}
++
++export function hasOpenOverlay(doc: Document | null | undefined): boolean {
++  if (!doc) return false;
++  const matches = doc.querySelectorAll<HTMLElement>(OPEN_OVERLAY_SELECTOR);
++  for (const node of matches) {
++    if (node.closest?.('[inert], [hidden]')) continue;
++    return true;
++  }
++  return false;
++}
++
++export function shouldRestoreComposerFocus(doc: Document | null | undefined, active?: Element | null): boolean {
++  if (!doc || doc.hidden) return false;
++  if (hasOpenOverlay(doc)) return false;
++  const composer = findChatComposer(doc);
++  if (!composer) return false;
++  const focused = active !== undefined ? active : doc.activeElement;
++  if (!focused || focused === doc.body || focused === doc.documentElement) return true;
++  if (focused === composer) return false;
++  if (focused.matches?.(EDITABLE_SELECTOR)) return false;
++  if (focused.closest?.(RESTORABLE_CHROME_SELECTOR)) return true;
++  return false;
++}
++
++export function restoreChatComposerFocus(doc: Document | null | undefined): boolean {
++  if (!shouldRestoreComposerFocus(doc)) return false;
++  const composer = findChatComposer(doc);
++  if (!composer) return false;
++  composer.focus({ preventScroll: true });
++  return true;
++}
++
++export function focusChatComposer(doc: Document | null | undefined): boolean {
++  if (!doc || doc.hidden || hasOpenOverlay(doc)) return false;
++  const composer = findChatComposer(doc);
++  if (!composer) return false;
++  composer.focus({ preventScroll: true });
++  return true;
++}
+diff --git a/app/host/src/screens/Chat.tsx b/app/host/src/screens/Chat.tsx
+index d85a31f8687c8d7a5eae58a6d7ce007afd61cca2..35debfbc4cd983aa7f5c0c4e865a5f3381895f20 100644
+--- a/app/host/src/screens/Chat.tsx
++++ b/app/host/src/screens/Chat.tsx
+@@ -1,3 +1,4 @@
++import { restoreChatComposerFocus } from '../lib/composer-focus';
+ import {localeTag} from '../lib/i18n';
+ import { tr } from '../lib/i18n';
+ import { sessionTitle } from '../lib/session-title';
+@@ -567,6 +568,30 @@ export function ChatScreen() {
+     }, [focusMode]);
+     const nativeReady = useNative(n => !!n?.instances.some(i => i.status === 'ready')), queuedPhotos = useChatPhotos(session?.id);
+     const readyForChat = !!loaded || nativeReady;
++    // Restore focus to the chat composer when the window regains focus (e.g., Alt+Tab on Windows WebView2)
++    // so typing Space never lands on the sidebar "New chat" button (#12255).
++    useEffect(() => {
++        if (setupVisible) return;
++        let frame = 0;
++        const scheduleRestore = () => {
++            if (document.hidden || getState().navOpen || getState().paletteOpen || getState().shortcutsOpen) return;
++            cancelAnimationFrame(frame);
++            frame = requestAnimationFrame(() => {
++                if (document.hidden || getState().navOpen || getState().paletteOpen || getState().shortcutsOpen) return;
++                restoreChatComposerFocus(document);
++            });
++        };
++        const onVisibility = () => { if (!document.hidden) scheduleRestore(); };
++        window.addEventListener('focus', scheduleRestore);
++        window.addEventListener('strata:window-focus', scheduleRestore);
++        document.addEventListener('visibilitychange', onVisibility);
++        return () => {
++            cancelAnimationFrame(frame);
++            window.removeEventListener('focus', scheduleRestore);
++            window.removeEventListener('strata:window-focus', scheduleRestore);
++            document.removeEventListener('visibilitychange', onVisibility);
++        };
++    }, [setupVisible]);
+     useEffect(() => {
+         if (setupVisible || !readyForChat || messageCount)
+             return;

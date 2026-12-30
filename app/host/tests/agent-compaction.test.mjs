@@ -1,5 +1,7 @@
 // Automatic compaction for a LOCAL model: it starts before the window is full, the chat goes on after it, and helpers get it too.
 import test from 'node:test';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -8,6 +10,11 @@ import { startScriptedWorker } from './helpers/scripted-worker.mjs';
 import { createAgentBridge } from '../server/agent/agent-bridge.mjs';
 import { resolveHarness } from '../server/agent/harness-runtime.mjs';
 import { buildProfile, compactionHeadroom, localOutputBudget } from '../server/agent/profile.mjs';
+
+test('the separately loaded retention plugin parses even without a staged Harness', () => {
+  const plugin = new URL('../server/agent/plugins/strata-compaction-retention.mjs', import.meta.url);
+  execFileSync(process.execPath, ['--check', fileURLToPath(plugin)]);
+});
 
 const HARNESS = process.env.STRATA_HARNESS_DIR;
 const skip = !HARNESS || !resolveHarness({ env: process.env }).ok ? 'STRATA_HARNESS_DIR is not set to a built Harness' : false;

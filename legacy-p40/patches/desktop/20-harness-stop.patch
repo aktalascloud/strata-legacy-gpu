@@ -1,0 +1,14 @@
+diff --git a/app/host/server/agent/agent-bridge.mjs b/app/host/server/agent/agent-bridge.mjs
+index c9ccee1ff55e25043ac2c7912f334dfc72155a31..4ed48ef43003f741cf74175ee2a4af19dd375b50 100644
+--- a/app/host/server/agent/agent-bridge.mjs
++++ b/app/host/server/agent/agent-bridge.mjs
+@@ -2288,6 +2288,9 @@ ${note.text}
+   }
+ 
+   async function close() {
++    // Stop can cancel a task while the shared Harness is still opening.
++    // Wait for its owner to publish the handles before taking them down.
++    if (!rt && starting) await starting.catch(() => {});
+     clearIdleReap();
+     for (const c of chats.values()) { c.wake?.close(); c.wake = null; }
+     const r = rt; rt = null;

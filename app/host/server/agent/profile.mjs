@@ -559,7 +559,7 @@ export function buildProfile({ local = [], connections = [], gate = true, tools 
     ...(!tools.off.has('questions') ? [{ insert: [{ id: 'strata-questions', name: QUESTIONS_PLUGIN, config: {} }] }] : []),
     // Helper agents on a model the person names: every model the app can reach is allowed, and the plugin makes the choice forgiving (plugins/strata-models.mjs).
     ...(subagentRoutes.length ? [{ id: 'subagent-model-selection-settings', config: { enabled: true, allowedModels: subagentRoutes.map(r => ({ provider: r.provider, model: r.model })) } }] : []),
-    ...(subagentRoutes.length || privateSubagentProviders.size ? [{ insert: [{ id: 'strata-models', name: MODELS_PLUGIN, config: { routes: subagentRoutes, ...(privateSubagentProviders.size ? { blockedInheritedProviders: [...privateSubagentProviders], localDelegationRoutes } : {}) } }] }] : []),
+    ...(subagentRoutes.length || privateSubagentProviders.size ? [{ insert: [{ id: 'strata-models', name: MODELS_PLUGIN, config: { routes: subagentRoutes, displayNames: routes.map(r => ({ provider: r.route, model: r.modelId, name: r.name })), ...(privateSubagentProviders.size ? { blockedInheritedProviders: [...privateSubagentProviders], localDelegationRoutes } : {}) } }] }] : []),
     ...(mcp.length || ownRows.length ? [{ insert: [...mcp, ...ownRows] }] : []),
     ...webRows,
     // The reminder tools would be a second scheduler beside the app's Tasks. The tool groups the person switched off in Settings -> Tools are left out.

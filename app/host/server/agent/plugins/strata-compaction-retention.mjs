@@ -15,3 +15,4 @@ export default class StrataCompaction extends BasicCompactionEngine {
     const range = protectedCompactionRange(agent.session, start, end, keep, toolPairingBalancedBefore);
     return super.compactRegion(range.start, range.end, agent, signal);
   }
+}

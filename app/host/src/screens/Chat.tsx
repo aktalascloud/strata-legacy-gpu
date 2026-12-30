@@ -1,3 +1,4 @@
+import { restoreChatComposerFocus } from '../lib/composer-focus';
 import {localeTag} from '../lib/i18n';
 import { tr } from '../lib/i18n';
 import { sessionTitle } from '../lib/session-title';
@@ -567,6 +568,30 @@ export function ChatScreen() {
     }, [focusMode]);
     const nativeReady = useNative(n => !!n?.instances.some(i => i.status === 'ready')), queuedPhotos = useChatPhotos(session?.id);
     const readyForChat = !!loaded || nativeReady;
+    // Restore focus to the chat composer when the window regains focus (e.g., Alt+Tab on Windows WebView2)
+    // so typing Space never lands on the sidebar "New chat" button (#12255).
+    useEffect(() => {
+        if (setupVisible) return;
+        let frame = 0;
+        const scheduleRestore = () => {
+            if (document.hidden || getState().navOpen || getState().paletteOpen || getState().shortcutsOpen) return;
+            cancelAnimationFrame(frame);
+            frame = requestAnimationFrame(() => {
+                if (document.hidden || getState().navOpen || getState().paletteOpen || getState().shortcutsOpen) return;
+                restoreChatComposerFocus(document);
+            });
+        };
+        const onVisibility = () => { if (!document.hidden) scheduleRestore(); };
+        window.addEventListener('focus', scheduleRestore);
+        window.addEventListener('strata:window-focus', scheduleRestore);
+        document.addEventListener('visibilitychange', onVisibility);
+        return () => {
+            cancelAnimationFrame(frame);
+            window.removeEventListener('focus', scheduleRestore);
+            window.removeEventListener('strata:window-focus', scheduleRestore);
+            document.removeEventListener('visibilitychange', onVisibility);
+        };
+    }, [setupVisible]);
     useEffect(() => {
         if (setupVisible || !readyForChat || messageCount)
             return;

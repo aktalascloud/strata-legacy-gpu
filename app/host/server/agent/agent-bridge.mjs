@@ -2288,6 +2288,9 @@ ${note.text}
   }
 
   async function close() {
+    // Stop can cancel a task while the shared Harness is still opening.
+    // Wait for its owner to publish the handles before taking them down.
+    if (!rt && starting) await starting.catch(() => {});
     clearIdleReap();
     for (const c of chats.values()) { c.wake?.close(); c.wake = null; }
     const r = rt; rt = null;

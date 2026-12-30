@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "upstream": "464a7bde8c67caf98a65a971fa8bc9856720941c",
+  "upstream": "60ae5d102c20aa51bde0eeb77ab4cb21d935973b",
   "application_order": [
     1,
     2,
@@ -29,7 +29,8 @@
     25,
     26,
     27,
-    28
+    28,
+    29
   ],
   "entries": [
     {
@@ -41,13 +42,13 @@
     {
       "id": 2,
       "patch": "control/02-qwen4-loop-drafting.patch",
-      "sha256": "f22d3ebd908097a719a40bfb9d6054da598d9e9dc1e071fa7eefe0c495728712",
+      "sha256": "f853cb9549bbf440fd177aeb75b73cf2c7788e059d18d3bcc8f6cabdc0324e50",
       "files": 2
     },
     {
       "id": 3,
       "patch": "desktop/01-windows-shell.patch",
-      "sha256": "dc951fa84a2d1abe56b0d62873b37a1ed15a05c5d8074619b09bb3cf0ceecf81",
+      "sha256": "76aa838f67e28eb44c55f053d2987ce1fc90507836e0edd091d143051c7abafc",
       "files": 8
     },
     {
@@ -71,134 +72,147 @@
     {
       "id": 7,
       "patch": "engine/01-sm61-prefill-dp4a.patch",
-      "sha256": "bff97ec6f37eb5ea9e0db4f5e147762ffb49210960c406fb787acec8dac019d8",
-      "files": 4
+      "sha256": "84dc055ad1aa80acfc3a1e5719c0f2659fe99ec04329e292e52e0a0394d36bdc",
+      "files": 6
     },
     {
       "id": 8,
       "patch": "engine/02-optional-iq-down-int8-prefill.patch",
-      "sha256": "9f33e5024db092a1d4fd6d2ae085f84859d0ae55f85f2aa7870f930f920dc264",
+      "sha256": "b865f9476bdd622950021cba83db6fcd3572347317fdadcd539b95f6eda71553",
       "files": 2
     },
     {
       "id": 9,
       "patch": "engine/03-p40-hc-wide.patch",
-      "sha256": "437eaada687a0874d6777ad81d9d084f813ec2c433dddf3d653da03cc6d0bf03",
+      "sha256": "98177dc07a85f5cc53d8ff3780fa8e98571070a4f3615588c0a702d2338e1629",
       "files": 1
     },
     {
       "id": 10,
-      "patch": "engine/04-qwen4-system-root.patch",
-      "sha256": "9ef041d2b615431326d5014c232b45f2d6d5ba9830a8eab1be2c28ed626ecfed",
-      "files": 6
+      "patch": "engine/04-system-root-hybridspec.patch",
+      "sha256": "7d991cd4c47ffe9d0ec5c6631b90b4c1c6fa0277351726f95ba9b9f018fb6c1b",
+      "files": 9
     },
     {
       "id": 11,
-      "patch": "engine/05-hybridspec.patch",
-      "sha256": "009c57116bc3f225dadd734d9d57a8cb43c8db0ca9a0c2114d51c6ceb57ea1ad",
-      "files": 4
-    },
-    {
-      "id": 12,
-      "patch": "engine/06-help-percent.patch",
-      "sha256": "b26ff7514897b97a6a08784b16f30fb2c5aaf3b8c7443200b0883144f31246d1",
-      "files": 1
-    },
-    {
-      "id": 13,
-      "patch": "engine/07-iq4-prefill-threshold.patch",
-      "sha256": "704a5260d02e756967e969b5db986eacbb58c4c539e4831d091935132501fce2",
-      "files": 3
-    },
-    {
-      "id": 14,
       "patch": "engine/08-portable-diagnostics.patch",
-      "sha256": "bd7a19894137f6c246ef065fd7a228c12f81ba325707551e7cd1072e75d09042",
+      "sha256": "aa8612d04baadbb1331ee3c6a3f4913ceaaa5dcaea04b3d0acb102ed08e9e073",
       "files": 2
     },
     {
-      "id": 15,
-      "patch": "engine/09-dflash2-image-key.patch",
-      "sha256": "bd4f0e5c5989e5a7c3d0f57d0e2586de7c77a24adaa433a837fa0591e5352f57",
-      "files": 7
-    },
-    {
-      "id": 16,
+      "id": 12,
       "patch": "desktop/05-swarm.patch",
       "sha256": "a2bcfe76182133506f333c701e74a6c006595645bb5f619624530de58ddd57fd",
       "files": 12
     },
     {
-      "id": 17,
+      "id": 13,
       "patch": "desktop/06-rsi.patch",
       "sha256": "fe711d214de5833c949fb0d1ba9617a31d90a4dbb480f5984fe697c86569a664",
       "files": 6
     },
     {
-      "id": 18,
+      "id": 14,
       "patch": "desktop/07-auto-experience.patch",
       "sha256": "e47295e2ccf7078f24169376ca33814885f41d5231625fed29e0dbf91b6f19e3",
       "files": 5
     },
     {
-      "id": 19,
+      "id": 15,
       "patch": "desktop/08-private-cloud-review.patch",
       "sha256": "b22e18f62de08afd117cea00a42599ea1b89b8d7f1a20ab5d05b7838e404fea9",
       "files": 6
     },
     {
-      "id": 20,
+      "id": 16,
       "patch": "desktop/09-swarm-picker.patch",
       "sha256": "936b54f7b844e6b3f2ec659eb41ca7e0f66e94c5a4422eae3f676dccba2d9f13",
       "files": 9
     },
     {
-      "id": 21,
+      "id": 17,
       "patch": "desktop/10-free-settings.patch",
       "sha256": "b1ed794404c6fbb2a3c18908489454ba08039ccbb470e145a0d058dae8d5f116",
       "files": 8
     },
     {
-      "id": 22,
+      "id": 18,
       "patch": "desktop/11-translation-match.patch",
       "sha256": "ee91220e39a418775f766259308ca0e7b918b48bd94a329a7aed310ddf7ff991",
       "files": 2
     },
     {
-      "id": 23,
+      "id": 19,
       "patch": "desktop/12-glimmer-free.patch",
       "sha256": "edf5b721e7fd813928905aeb3b129e9caa335d6edbb9db1f8b968dd99f4a0a1b",
       "files": 10
     },
     {
-      "id": 24,
+      "id": 20,
       "patch": "engine/10-glimmer-dp4a.patch",
-      "sha256": "adb2ce09c8311a66f9fbe9b4a9cc5a51375d2701a69c6ee41132689f33646a88",
+      "sha256": "894214685ab2915e47932976566341b05d1fb1cfee4a7132191e310fe44ba48f",
       "files": 2
     },
     {
-      "id": 25,
+      "id": 21,
       "patch": "engine/11-vision-avx.patch",
-      "sha256": "7562daba0ad51e8f9b4f2ee14ed63f30f36fb830cf16604b443d1f2bc39dd0dc",
+      "sha256": "d4e88b59c11a1f23c26c6431eea3e9626226e82c787cb5ff3da30ac262f4f66d",
       "files": 2
     },
     {
-      "id": 26,
+      "id": 22,
       "patch": "desktop/13-five-helpers.patch",
       "sha256": "c4c609034ac04723404ae5458fdb26db6da980fd31f265793c4f1395e825f676",
       "files": 7
     },
     {
+      "id": 23,
+      "patch": "desktop/14-glimmer-draft.patch",
+      "sha256": "c9efa65258f5d9794c73990b7f142cc69b740a2e5066210baa39d342b980227a",
+      "files": 3
+    },
+    {
+      "id": 24,
+      "patch": "desktop/15-windows-start.patch",
+      "sha256": "cb6d331b4cd88accf992b21eaf527b14f1cdc7edf93e8ca3531426eadc9166c3",
+      "files": 2
+    },
+    {
+      "id": 25,
+      "patch": "desktop/16-focus.patch",
+      "sha256": "509a0837200c2c59a01f6b4a845a221d0f2c26fa0940c5be64162264c7542f3c",
+      "files": 2
+    },
+    {
+      "id": 26,
+      "patch": "desktop/17-host-compat.patch",
+      "sha256": "8e5e11764702965b8ad2b5e056d6f180a56586d8bdfcb8340ae19b2341df5ade",
+      "files": 4
+    },
+    {
       "id": 27,
-      "patch": "engine/12-glimmer-sm61-registers.patch",
-      "sha256": "e07f570ca4aa10be2a096f4401cef9d535b7de54f3f5dc7c9f91c0b00393c036",
-      "files": 1
+      "patch": "desktop/18-compaction.patch",
+      "sha256": "e8b64325587e2bb208b482d1aa551b39b4487bc10428e354d99a65e9d33194f8",
+      "files": 3
     },
     {
       "id": 28,
-      "patch": "engine/13-glimmer-vision-panels.patch",
-      "sha256": "f37c365c1ffbbd55075112565ae4dd8acd4d66c1b8f1bee741fa4c33d19b27fe",
+      "patch": "desktop/19-agent-display.patch",
+      "sha256": "9d4a3b798cf2beec3ac6d95c3de116514b0ef35e58a471956f2c75fa92a36058",
+      "files": 2
+    },
+    {
+      "id": 29,
+      "patch": "desktop/20-harness-stop.patch",
+      "sha256": "2e9b318c80ab5ebeadd98bbd6ae28de175f2f85f61d4bd38a8fe94375ca2620f",
       "files": 1
     }
+  ],
+  "host_base": "464a7bde8c67caf98a65a971fa8bc9856720941c",
+  "host_paths": [
+    "app/host",
+    "app/desktop/harness-pin.json",
+    "app/desktop/scripts",
+    "app/desktop/strata-harness"
   ]
 }

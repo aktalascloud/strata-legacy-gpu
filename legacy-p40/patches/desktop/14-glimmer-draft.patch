@@ -1,0 +1,46 @@
+diff --git a/app/host/server/glimmer.mjs b/app/host/server/glimmer.mjs
+index ddc095db07a9b10bd993c693d183405394bceb61..3f7131b8ff1aea08e68f59bc0fe84732ee093a5e 100644
+--- a/app/host/server/glimmer.mjs
++++ b/app/host/server/glimmer.mjs
+@@ -203,7 +203,9 @@ export const glimmerMtpChoice = config =>
+   config?.mtp === false ? 'off' : config?.mtp === true || !!config?.[GLIMMER_DRAFT_KEY] ? 'on' : 'auto';
+ 
+ export const glimmerMtpPatch = choice =>
+-  choice === 'off' ? { mtp: false, [GLIMMER_DRAFT_KEY]: null } : choice === 'on' ? { mtp: true } : { mtp: null };
++  choice === 'off' ? { mtp: false, drafting: null, [GLIMMER_DRAFT_KEY]: null }
++  : choice === 'on' ? { mtp: true, drafting: null }
++  : { mtp: null, drafting: null };
+ 
+ export const glimmerEffortChoice = config => {
+   const w = String(config?.reasoning_effort ?? '').toLowerCase();
+diff --git a/app/host/server/native-control.mjs b/app/host/server/native-control.mjs
+index 966c794bc5201c80eb0d92124d0c92ca1ca5b2fb..3bbd7dcf7e65ec1ce529137ca502d445f9569fcf 100644
+--- a/app/host/server/native-control.mjs
++++ b/app/host/server/native-control.mjs
+@@ -739,7 +739,8 @@ return {summary:result.summary??(customRow?'Removed from Strata. Your model file
+   if(isNemochonk(cfg)&&cfg.ling_mtp!==undefined){if(cfg.ling_mtp!==null)for(const [k,v] of Object.entries(nemochonkMtpPatch(cfg.ling_mtp))){if(v===null)delete cfg[k];else cfg[k]=v;}delete cfg.ling_mtp;}   /* NemoChonk-Nano-95B-A7B: the same Draft layer menu (off / on / auto) over its DMTP5 shard */
+   if(isNemochonk(cfg)){if(cfg.mtp===false)delete cfg[NEMOCHONK_DMTP5_KEY];else if(cfg.mtp===true&&!cfg[NEMOCHONK_DMTP5_KEY]){const at=(cfg.args??[]).indexOf('--model'),model=at>=0?cfg.args[at+1]:null,side=model?join(dirname(resolve(repo(),model)),NEMOCHONK_DMTP5_FILE):null;if(side&&existsSync(side))cfg[NEMOCHONK_DMTP5_KEY]=side;}}   /* off leaves the shard out of this start (the saved file keeps it); on, with no key saved, takes the shard the installer put beside the model */
+   if(isGlimmer(cfg)&&cfg.ling_mtp!==undefined){if(cfg.ling_mtp!==null)for(const [k,v] of Object.entries(glimmerMtpPatch(cfg.ling_mtp))){if(v===null)delete cfg[k];else cfg[k]=v;}delete cfg.ling_mtp;}
+-  if(isGlimmer(cfg)){if(cfg.mtp===false){delete cfg[GLIMMER_DRAFT_KEY];if(Array.isArray(cfg.args)){const a=[];for(let i=0;i<cfg.args.length;i++){if(cfg.args[i]==='--draft'){if(i+1<cfg.args.length&&!String(cfg.args[i+1]).startsWith('--'))i++;continue;}a.push(cfg.args[i]);}cfg.args=a;}}else if(cfg.mtp===true&&!cfg[GLIMMER_DRAFT_KEY]){const at=(cfg.args??[]).indexOf('--model'),model=at>=0?cfg.args[at+1]:null,side=model?join(dirname(resolve(repo(),model)),GLIMMER_DFLASH_FILE):null;if(side&&existsSync(side)){cfg[GLIMMER_DRAFT_KEY]=side;if(Array.isArray(cfg.args)&&!cfg.args.includes('--draft'))cfg.args=[...cfg.args,'--draft',side];}}}
++  if(isGlimmer(cfg)){delete cfg.drafting; // Glimmer uses mtp and --draft, not the old generic drafting choice.
++   if(cfg.mtp===false){delete cfg[GLIMMER_DRAFT_KEY];if(Array.isArray(cfg.args)){const a=[];for(let i=0;i<cfg.args.length;i++){if(cfg.args[i]==='--draft'){if(i+1<cfg.args.length&&!String(cfg.args[i+1]).startsWith('--'))i++;continue;}a.push(cfg.args[i]);}cfg.args=a;}}else if(cfg.mtp===true&&!cfg[GLIMMER_DRAFT_KEY]){const at=(cfg.args??[]).indexOf('--model'),model=at>=0?cfg.args[at+1]:null,side=model?join(dirname(resolve(repo(),model)),GLIMMER_DFLASH_FILE):null;if(side&&existsSync(side)){cfg[GLIMMER_DRAFT_KEY]=side;if(Array.isArray(cfg.args)&&!cfg.args.includes('--draft'))cfg.args=[...cfg.args,'--draft',side];}}}
+   if(isDsv41(cfg)&&cfg.ling_mtp!==undefined){if(cfg.ling_mtp!==null)for(const [k,v] of Object.entries(dsv41MtpPatch(cfg.ling_mtp))){if(v===null)delete cfg[k];else cfg[k]=v;}delete cfg.ling_mtp;}
+   if(isDsv41(cfg)){if(cfg.mtp===false){delete cfg[DSV41_DSPARK_KEY];if(Array.isArray(cfg.args)){const a=[];for(let i=0;i<cfg.args.length;i++){if(cfg.args[i]==='--dspark-gguf'||cfg.args[i]==='--dspark'){if(i+1<cfg.args.length&&!String(cfg.args[i+1]).startsWith('--'))i++;continue;}a.push(cfg.args[i]);}cfg.args=[...a,'--dspark','off'];}}else if(cfg.mtp===true&&!cfg[DSV41_DSPARK_KEY]){const at=(cfg.args??[]).indexOf('--model'),model=at>=0?cfg.args[at+1]:null,side=model?join(dirname(resolve(repo(),model)),DSV41_DSPARK_FILE):null;if(side&&existsSync(side)){cfg[DSV41_DSPARK_KEY]=side;if(Array.isArray(cfg.args)&&!cfg.args.includes('--dspark-gguf'))cfg.args=[...cfg.args,'--dspark-gguf',side];}}}
+   if(isLing32(cfg)&&cfg.ling_mtp!==undefined){if(cfg.ling_mtp!==null)for(const [k,v] of Object.entries(ling32MtpPatch(cfg.ling_mtp))){if(v===null)delete cfg[k];else cfg[k]=v;}delete cfg.ling_mtp;}   /* the Draft layer menu of the Models page (a Load's values) or the settings: off / on / auto */
+diff --git a/app/host/tests/glimmer-p40-draft.test.mjs b/app/host/tests/glimmer-p40-draft.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..3bfd8a5875cdafd2593d3d05d74af204bd44b556
+--- /dev/null
++++ b/app/host/tests/glimmer-p40-draft.test.mjs
+@@ -0,0 +1,11 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { glimmerMtpPatch } from '../server/glimmer.mjs';
++
++test('Glimmer: changing the draft layer clears stale drafting=off', () => {
++  for (const choice of ['on', 'off', 'auto']) {
++    const patch = glimmerMtpPatch(choice);
++    assert.equal(patch.drafting, null);
++    assert.equal(patch.mtp, choice === 'auto' ? null : choice === 'on');
++  }
++});

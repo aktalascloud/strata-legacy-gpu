@@ -1,13 +1,13 @@
 # Strata Desktop · P40
 
-База / Base [464a7bde8](https://github.com/Niko1221/Strata/tree/464a7bde8c67caf98a65a971fa8bc9856720941c). Порядок и SHA-256 в [index.json](index.json). Apply each patch once from the upstream repository root in index order. The desktop branch already includes them.
+База / Base [60ae5d102](https://github.com/Niko1221/Strata/tree/60ae5d102c20aa51bde0eeb77ab4cb21d935973b). Для веб-клиента / Web host only: `git restore --source=464a7bde8c67caf98a65a971fa8bc9856720941c --staged --worktree -- app/host app/desktop/harness-pin.json app/desktop/scripts app/desktop/strata-harness`. Затем / Then apply [index.json](index.json) in order. The desktop branch already includes all changes.
 
 | Патч / Patch | Назначение / Purpose |
 |---|---|
 | [Engine 01](engine/01-sm61-prefill-dp4a.patch) | Опциональный Q15 DP4A для префилла / Approximate Q15 attention, off by default |
 | [Engine 02](engine/02-optional-iq-down-int8-prefill.patch) | INT8 для экспертов / INT8 i-quant down projections |
 | [Engine 03](engine/03-p40-hc-wide.patch) | Широкие загрузки Q8 / Pascal HC wide loads |
-| [Engine 04](engine/04-qwen4-system-root.patch) | Кэш системных инструкций / System prefix checkpoint |
+| [Engine 04](engine/04-system-root-hybridspec.patch) | Кэш системных инструкций / System prefix checkpoint |
 | [Control 01](control/01-split-gguf-cache-budget.patch) | Бюджет ОЗУ / Split GGUF memory accounting |
 | [Control 02](control/02-qwen4-loop-drafting.patch) | Loop T2 с MTP или DFlash2 / Explicit drafting with Loop T2 |
 | [Desktop 01](desktop/01-windows-shell.patch) | Оболочка Ivy Bridge / Rust release, native dialogs, tray |
@@ -17,15 +17,15 @@
 
 Уже в main / Included upstream · [AVX1 PLE #5830](https://github.com/Niko1221/Strata/commit/dee9d8357) · [sm_61 INT8 #7775](https://github.com/Niko1221/Strata/commit/b569fd723). No duplicate patches. Windows packaging lives in legacy-p40/desktop/installer.
 
-[Engine 05](engine/05-hybridspec.patch) · [HybridSpec by Nils Jannasch](https://github.com/Niko1221/Strata/pull/10246) · MSVC C1061 fix. Swift автоматически выбирает окно DFlash2 при включённом STRATA_HYBRIDSPEC=1. Adaptive DFlash2 width for Swift. Set STRATA_HYBRIDSPEC=0 to disable.
+[Engine 05](engine/04-system-root-hybridspec.patch) · [HybridSpec by Nils Jannasch](https://github.com/Niko1221/Strata/pull/10246) · MSVC C1061 fix. Swift автоматически выбирает окно DFlash2 при включённом STRATA_HYBRIDSPEC=1. Adaptive DFlash2 width for Swift. Set STRATA_HYBRIDSPEC=0 to disable.
 
-[Engine 06](engine/06-help-percent.patch) · [sm_61 PR #13](https://github.com/7mz4-dev/sm_61-Strata-Special-Kernels/pull/13) · Исправление вывода % / Escape literal percent in --help.
+[Engine 06](engine/04-system-root-hybridspec.patch) · [sm_61 PR #13](https://github.com/7mz4-dev/sm_61-Strata-Special-Kernels/pull/13) · Исправление вывода % / Escape literal percent in --help.
 
-[Engine 07](engine/07-iq4-prefill-threshold.patch) · Порог объединения операций на префилле IQ4_XS / STRATA_PF_FUSION_MIN_T limits four opt-in fusion paths to chunks of at least 512 tokens in the Swift IQ4_XS profile. Unset retains upstream behavior.
+[Engine 07](engine/01-sm61-prefill-dp4a.patch) · Порог объединения операций на префилле IQ4_XS / STRATA_PF_FUSION_MIN_T limits four opt-in fusion paths to chunks of at least 512 tokens in the Swift IQ4_XS profile. Unset retains upstream behavior.
 
 [Engine 08](engine/08-portable-diagnostics.patch) · Убирает путь сборки из диагностики CUDA и ссылки на PDB / Omit local build paths from CUDA errors and the Windows PDB reference.
 
-[Engine 09](engine/09-dflash2-image-key.patch) · [Strata #10884](https://github.com/Niko1221/Strata/pull/10884) · Кэш DFlash2 сверяет изображения при возврате к диалогу / Match image keys when restoring the draft ring.
+Учёт изображений DFlash2 теперь в main / DFlash2 image matching is upstream.
 
 [Desktop 05](desktop/05-swarm.patch) · Роли Роя, локальный помощник, резерв при лимите, Ponytail / Chat swarm roles, local helper, quota fallback and Ponytail.
 
@@ -49,6 +49,20 @@
 
 [13-five-helpers](desktop/13-five-helpers.patch) · Пять одновременных помощников и ведущий, проверка шести ответов / Five concurrent helpers plus leader and six-answer review.
 
-[12-glimmer-sm61-registers](engine/12-glimmer-sm61-registers.patch) · Бюджет регистров для проверки DFlash2 ×7 на P40 / Register budget for eight-token Q4_K verification on sm_61.
+[12-glimmer-sm61-registers](engine/10-glimmer-dp4a.patch) · Бюджет регистров для проверки DFlash2 ×7 на P40 / Register budget for eight-token Q4_K verification on sm_61.
 
-[13-glimmer-vision-panels](engine/13-glimmer-vision-panels.patch) · Панели AVX1 по 128 столбцов, без изменения разрешения / 128-column AVX1 panels at original resolution.
+[13-glimmer-vision-panels](engine/11-vision-avx.patch) · Панели AVX1 по 128 столбцов, без изменения разрешения / 128-column AVX1 panels at original resolution.
+
+[Desktop 14](desktop/14-glimmer-draft.patch) · Очистка устаревшего drafting=off / Clear stale Glimmer draft selection (#12263).
+
+[Desktop 15](desktop/15-windows-start.patch) · Проверка порта до открытия БД / Check the host port before starting workers on Windows.
+
+[Desktop 16](desktop/16-focus.patch) · Фокус при возврате в чат / Alt+Tab focus (#12255).
+
+[Desktop 17](desktop/17-host-compat.patch) · Согласование версий, зеркала и тестов Windows / Package version, mirror and Windows junction test.
+
+[Desktop 18](desktop/18-compaction.patch) · Автокомпакт, проверка синтаксиса и динамический размер теста переполнения / Retention plugin, syntax check and calibrated overflow test.
+
+[Desktop 19](desktop/19-agent-display.patch) · Имя выбранной модели без расширения доступа помощников / Display names independent of delegation permissions.
+
+[Desktop 20](desktop/20-harness-stop.patch) · Завершение запуска при остановке задания / Close a pending Harness startup without orphaning the child process.

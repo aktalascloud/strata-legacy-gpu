@@ -51,8 +51,7 @@ float tap_value(uint32_t lineage, int64_t pos, int i) {
 // feeds the rows [from, to) of `lineage` (tokens: token_of(lineage, pos)) as context updates, 256 rows a call, and notes the tokens
 int32_t token_of(uint32_t lineage, int64_t pos) { return (int32_t) (1000 + ((uint32_t) pos * 7919u + lineage * 104729u) % 50000u); }
 
-bool feed(Dflash2Drafter& d, float* dev, uint32_t lineage, int64_t from, int64_t to, std::string& err,
-          const std::vector<strata::core::ConversationImageKey>& images = {}) {
+bool feed(Dflash2Drafter& d, float* dev, uint32_t lineage, int64_t from, int64_t to, std::string& err) {
     const int tap_w = d.n_taps() * d.n_embd();
     std::vector<float> h((size_t) 256 * (size_t) tap_w);
     for (int64_t p0 = from; p0 < to; p0 += 256) {
@@ -62,8 +61,8 @@ bool feed(Dflash2Drafter& d, float* dev, uint32_t lineage, int64_t from, int64_t
         if (cudaMemcpy(dev, h.data(), (size_t) n * (size_t) tap_w * 4, cudaMemcpyHostToDevice) != cudaSuccess) { err = "upload"; return false; }
         if (!d.context(dev, n, p0, err)) return false;
         std::vector<int32_t> tk((size_t) n);
-        for (int64_t r = 0; r < n; ++r) tk[(size_t) r] = token_of(images.empty() ? lineage : 1, p0 + r);
-        d.note_rows(tk.data(), n, p0, images);
+        for (int64_t r = 0; r < n; ++r) tk[(size_t) r] = token_of(lineage, p0 + r);
+        d.note_rows(tk.data(), n, p0);
     }
     return true;
 }
@@ -105,7 +104,33 @@ int count_bad(Dflash2Drafter& d, const std::vector<float>& ref, int64_t lo, int6
 }  // namespace
 
 int main(int argc, char** argv) {
-    if (argc < 2) { std::printf("usage: dflash2_ring_test PACK [device]\n"); return 2; }
+    if (argc < 2) { std::printf("usage: dflash2_ring_test PACK [device] | dflash2_ring_test --unit\n"); return 2; }
+    if (std::strcmp(argv[1], "--unit") == 0) {
+        std::printf("dflash2_ring_test --unit (image-hash prefix key #10884)\n");
+        const int64_t P = 4227, N = 4232;
+        const std::vector<int32_t> same_ids = ids_of(1, N);
+        const std::vector<int32_t> diff_ids = ids_of(2, N);
+        const Dflash2Drafter::ImageKey imgA[1] = {{128, 0x1111222233334444ull}};
+        const Dflash2Drafter::ImageKey imgB[1] = {{128, 0xAAAABBBBCCCCDDDDull}};
+        const Dflash2Drafter::ImageKey img2A[2] = {{128, 0x1111222233334444ull}, {512, 0x5555666677778888ull}};
+        const Dflash2Drafter::ImageKey img2B[2] = {{128, 0x1111222233334444ull}, {512, 0x9999000011112222ull}};
+        check(Dflash2Drafter::prefix_lcp_with_images(same_ids.data(), N, imgA, 1, same_ids.data(), P, imgA, 1) == P,
+              "identical token IDs + identical image hash -> full LCP");
+        check(Dflash2Drafter::prefix_lcp_with_images(same_ids.data(), N, imgA, 1, same_ids.data(), P, imgB, 1) == 128,
+              "identical token IDs + different image hash at pos 128 -> LCP truncated at 128");
+        check(Dflash2Drafter::prefix_lcp_with_images(same_ids.data(), N, imgA, 1, same_ids.data(), P, nullptr, 0) == 128,
+              "identical token IDs + missing image key at pos 128 -> LCP truncated at 128");
+        check(Dflash2Drafter::prefix_lcp_with_images(same_ids.data(), N, nullptr, 0, same_ids.data(), P, imgA, 1) == 128,
+              "missing incoming image key vs cached image key at pos 128 -> LCP truncated at 128");
+        check(Dflash2Drafter::prefix_lcp_with_images(same_ids.data(), N, img2A, 2, same_ids.data(), P, img2B, 2) == 512,
+              "matching first image at 128 + differing second image at 512 -> LCP truncated at 512");
+        check(Dflash2Drafter::prefix_lcp_with_images(same_ids.data(), N, img2A, 2, same_ids.data(), P, img2A, 2) == P,
+              "two identical images -> full LCP");
+        check(Dflash2Drafter::prefix_lcp_with_images(same_ids.data(), N, imgA, 1, diff_ids.data(), P, imgA, 1) == 0,
+              "differing token ID at pos 0 -> LCP 0 even with identical image hash");
+        std::printf(g_fail == 0 ? "dflash2_ring_test: ok\n" : "dflash2_ring_test: FAILED\n");
+        return g_fail == 0 ? 0 : 1;
+    }
     const int device = argc > 2 ? std::atoi(argv[2]) : 0;
     const bool log_off_run = std::getenv("STRATA_DF2_RING_LOG") != nullptr && std::getenv("STRATA_DF2_RING_LOG")[0] == '0';
     cudaSetDevice(device);
@@ -146,20 +171,6 @@ int main(int argc, char** argv) {
         }
         // the ring must go on working: feed the prompt's remaining rows and a decode row, no stray tags
         if (!feed(d, dev, 1, P, N, err)) return 2;
-    }
-    {   // Identical placeholder tokens, different image order. Keep the token and tap inputs fixed to isolate history selection.
-        Dflash2Drafter d;
-        if (!fresh(d)) return 2;
-        const std::vector<strata::core::ConversationImageKey> xy{{73, 11}, {860, 22}}, yx{{73, 22}, {860, 11}};
-        const auto ids = ids_of(1, 1665);
-        if (!feed(d, dev, 1, 0, 1661, err, xy)) return 2;
-        bool cold = false;
-        d.begin_request(ids.data(), 1665, 1661, &cold, yx);
-        check(cold && !d.last_swapped, "a live image mismatch cannot reuse the old rows");
-        if (!log_off_run) {
-            d.begin_request(ids.data(), 1665, 1661, &cold, xy);
-            check(!cold && d.last_swapped && d.last_rebuilt == 1661, "the matching image lineage is restored");
-        }
     }
     if (log_off_run) {
         std::printf(g_fail == 0 ? "dflash2_ring_test: ok\n" : "dflash2_ring_test: FAILED\n");
@@ -212,28 +223,6 @@ int main(int argc, char** argv) {
         check(bad == 0, "the old branch's rows are bitwise the original update's, not the new branch's");
         check(!cold, "not cold");
     }
-    {   // Park two histories with the same IDs but distinct images and tap rows. Skip the newer wrong one.
-        Dflash2Drafter d;
-        if (!fresh(d)) return 2;
-        const std::vector<strata::core::ConversationImageKey> xy{{73, 11}, {860, 22}}, yx{{73, 22}, {860, 11}};
-        const auto ids = ids_of(1, 1665);
-        bool cold = false;
-        if (!feed(d, dev, 1, 0, 1661, err, xy)) return 2;
-        std::vector<float> original;
-        std::vector<int64_t> tags;
-        if (!d.debug_ring(original, tags, err)) return 2;
-        d.begin_request(ids.data(), 1665, 0, &cold, yx);
-        if (!feed(d, dev, 2, 0, 1661, err, yx)) return 2;
-        d.begin_request(ids.data(), 1665, 0, &cold);
-        if (!feed(d, dev, 3, 0, 256, err)) return 2;
-        d.begin_request(ids.data(), 1665, 1661, &cold, xy);
-        int wrong = 0;
-        check(!cold && d.last_swapped && d.last_rebuilt == 1661, "skip the newer image history with equal IDs");
-        check(count_bad(d, original, 0, 1661, &wrong) == 0, "all restored image K/V rows match the original bits");
-        d.reset();
-        d.begin_request(ids.data(), 1665, 1661, &cold, xy);
-        check(cold && !d.last_swapped, "reset discards image history");
-    }
     {   // ---- 5 evicted
         std::printf("5 evicted (stash budget 0)\n");
         set_env_var("STRATA_DF2_LOG_MIB", "0");
@@ -250,6 +239,34 @@ int main(int argc, char** argv) {
         d.begin_request(ids.data(), N, P, &cold);
         std::printf("    stash hits %lld, rebuilt %lld, missing %lld, cold %d\n", (long long) d.ring_stats.stash_hits, (long long) d.last_rebuilt, (long long) d.last_missing, (int) cold);
         check(cold && d.last_missing > 0 && d.last_rebuilt == 0, "no log of the lineage: cold, the missing rows are reported");
+    }
+    {   // ---- 6 image-hash prefix key (A24.5 #10884): identical token IDs with different image hashes MUST NOT cross-match
+        std::printf("6 image-hash prefix key (#10884)\n");
+        const std::vector<int32_t> same_ids = ids_of(1, N);
+        const Dflash2Drafter::ImageKey imgA[1] = {{128, 0x1111222233334444ull}};
+        const Dflash2Drafter::ImageKey imgB[1] = {{128, 0xAAAABBBBCCCCDDDDull}};
+        check(Dflash2Drafter::prefix_lcp_with_images(same_ids.data(), same_ids.size(), imgA, 1, same_ids.data(), P, imgA, 1) == P,
+              "identical token IDs + identical image hash -> full LCP");
+        check(Dflash2Drafter::prefix_lcp_with_images(same_ids.data(), same_ids.size(), imgA, 1, same_ids.data(), P, imgB, 1) == 128,
+              "identical token IDs + different image hash at pos 128 -> LCP truncated at 128");
+        check(Dflash2Drafter::prefix_lcp_with_images(same_ids.data(), same_ids.size(), imgA, 1, same_ids.data(), P, nullptr, 0) == 128,
+              "identical token IDs + missing image key at pos 128 -> LCP truncated at 128");
+        Dflash2Drafter d;
+        if (!fresh(d)) return 2;
+        bool cold = false;
+        d.begin_request(same_ids.data(), N, 0, &cold, imgA, 1);
+        if (!feed(d, dev, 1, 0, P, err)) return 2;
+        // Same token IDs, different image B -> MUST miss (cold start), never reuse image A's ring!
+        cold = false;
+        d.begin_request(same_ids.data(), N, P, &cold, imgB, 1);
+        check(cold && d.last_rebuilt == 0, "different image hash with identical tokens does NOT reuse image A's ring");
+        if (!feed(d, dev, 2, 0, P, err)) return 2;
+        // Return to image A -> MUST hit stash and rebuild image A's exact ring!
+        cold = true;
+        d.begin_request(same_ids.data(), N, P, &cold, imgA, 1);
+        int wt = 0;
+        const int bad = count_bad(d, ref, N - 2047, P, &wt);
+        check(!cold && d.last_swapped && bad == 0, "returning to image A swaps in image A's exact stashed ring");
     }
     std::printf(g_fail == 0 ? "dflash2_ring_test: ok\n" : "dflash2_ring_test: FAILED\n");
     return g_fail == 0 ? 0 : 1;

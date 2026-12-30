@@ -1,5 +1,5 @@
 diff --git a/engine/src/glimmer/glimmer_vision.cpp b/engine/src/glimmer/glimmer_vision.cpp
-index 37c7ec5c8b2ec7df3d05946a4f2a1bb3b22ba02f..abba8ede71abae8c834baab13d50825f8a341492 100644
+index 9ba638f7a6b2ae4e61f62d626127508d12cdf747..31f7f12a261b30a91d21a316c40e14459f8e7fef 100644
 --- a/engine/src/glimmer/glimmer_vision.cpp
 +++ b/engine/src/glimmer/glimmer_vision.cpp
 @@ -19,6 +19,9 @@
@@ -12,7 +12,7 @@ index 37c7ec5c8b2ec7df3d05946a4f2a1bb3b22ba02f..abba8ede71abae8c834baab13d50825f
  #include <algorithm>
  #include <atomic>
  #include <chrono>
-@@ -89,7 +92,7 @@ SimdLevel detect_x86_simd() noexcept {
+@@ -90,7 +93,7 @@ SimdLevel detect_x86_simd() noexcept {
      const bool has_avx     = (r[2] & (1u << 28)) != 0;
      const bool has_fma     = (r[2] & (1u << 12)) != 0;
      const bool has_f16c    = (r[2] & (1u << 29)) != 0;
@@ -21,7 +21,7 @@ index 37c7ec5c8b2ec7df3d05946a4f2a1bb3b22ba02f..abba8ede71abae8c834baab13d50825f
  
      const uint64_t xcr0 = vision_xgetbv0();
      const bool os_ymm = (xcr0 & 0x6u) == 0x6u;
-@@ -97,7 +100,13 @@ SimdLevel detect_x86_simd() noexcept {
+@@ -98,7 +101,13 @@ SimdLevel detect_x86_simd() noexcept {
  
      vision_cpuid(7, 0, r);
      const bool has_avx2 = (r[1] & (1u << 5)) != 0;
@@ -36,7 +36,7 @@ index 37c7ec5c8b2ec7df3d05946a4f2a1bb3b22ba02f..abba8ede71abae8c834baab13d50825f
  
      const bool os_zmm       = (xcr0 & 0xE6u) == 0xE6u;
      const bool has_avx512f  = (r[1] & (1u << 16)) != 0;
-@@ -137,6 +146,7 @@ const char* simd_level_name(SimdLevel lvl) noexcept {
+@@ -138,6 +147,7 @@ const char* simd_level_name(SimdLevel lvl) noexcept {
      switch (lvl) {
          case SimdLevel::Avx512: return "avx512";
          case SimdLevel::Avx2:   return "avx2";
@@ -44,7 +44,7 @@ index 37c7ec5c8b2ec7df3d05946a4f2a1bb3b22ba02f..abba8ede71abae8c834baab13d50825f
          default:                return "scalar";
      }
  #endif
-@@ -330,6 +340,38 @@ void softmax_tile_scalar(float* scores, float* o_acc, float* m_row, float* l_row
+@@ -331,6 +341,38 @@ void softmax_tile_scalar(float* scores, float* o_acc, float* m_row, float* l_row
      }
  }
  
@@ -83,7 +83,7 @@ index 37c7ec5c8b2ec7df3d05946a4f2a1bb3b22ba02f..abba8ede71abae8c834baab13d50825f
  void gemm_ukernel_4x8_scalar(int kb, const float* ap, const float* bp,
                               float* c, int ldc, int mr_valid, int nr_valid,
                               const float* bias, bool accum) noexcept {
-@@ -597,6 +639,14 @@ VisionSimdOps select_simd_ops(SimdLevel lvl) noexcept {
+@@ -598,6 +640,14 @@ VisionSimdOps select_simd_ops(SimdLevel lvl) noexcept {
          ops.softmax_tile = &vision_cpu::softmax_tile_avx2;
          ops.pack_bf16 = &vision_cpu::pack_bf16_panel_16_avx2;
          ops.pack_f16 = &vision_cpu::pack_f16_panel_16_avx2;
@@ -98,6 +98,16 @@ index 37c7ec5c8b2ec7df3d05946a4f2a1bb3b22ba02f..abba8ede71abae8c834baab13d50825f
      } else {
          ops.mr = 4;
          ops.nr = 8;
+@@ -774,7 +824,8 @@ void linear_batch_cpu(LinearContext& ctx, const RawTensor& w, const float* bias,
+     const int NR = ctx.ops.nr;
+     constexpr int KC = 256;
+     constexpr int MC = 96; // Exact multiple of MR=8, 6, 4
+-    const int NC = std::max(NR, (64 / NR) * NR); // 64 for AVX512/AVX2/NEON/Scalar
++    // AVX1 4x16: reuse a packed input panel over eight output tiles on Ivy Bridge.
++    const int NC = (MR == 4 && NR == 16) ? 128 : std::max(NR, (64 / NR) * NR);
+ 
+     const int n_tiles_n = (N + NC - 1) / NC;
+     const int n_tiles_m = (T + MC - 1) / MC;
 diff --git a/engine/src/glimmer/glimmer_vision_kernels.hpp b/engine/src/glimmer/glimmer_vision_kernels.hpp
 index 60b6feac28587fed9a7a6f40e712d87ec9520676..ebe30ab44db46ced1a513695688388d2699b2259 100644
 --- a/engine/src/glimmer/glimmer_vision_kernels.hpp

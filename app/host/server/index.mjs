@@ -111,7 +111,7 @@ import { nativeGateway } from './native-gateway.mjs';
 import { nativeModelEntries } from './native-models.mjs';
 import { proxyCompletion } from './inference.mjs';
 import { apiPath } from './api-paths.mjs';
-import { appHostAnswers, findFreePort, listenProblem, validModelPort } from './ports.mjs';
+import { appHostAnswers, tryListen, findFreePort, listenProblem, validModelPort } from './ports.mjs';
 import { copyTree } from './copy-tree.mjs';
 import { validateChatImages } from './chat-images.mjs';
 import { createTimeSkip, measureFolder, timeskipRevisionMessage, imageTypeOf, forgetTrial } from './timeskip.mjs';
@@ -136,6 +136,19 @@ const fixedApiPorts = process.env.STRATA_FIXED_API_PORTS === '1';
 if (fixedApiPorts) {
   const wanted = readShellPrefs().port || DEFAULT_PORT;
   if (PORT !== wanted) throw new Error(`The configured Desktop API port ${wanted} is unavailable. Free it or change it in Settings.`);
+}
+// A second Windows host must not open the database or start workers before
+// attaching. Exiting with those handles closing can abort in libuv (Node 24).
+// Keep the listen error handler below for a competing start after the probe.
+if (process.platform === 'win32' && validModelPort(PORT)) {
+  let problem;
+  await tryListen(PORT, HOST, error => { problem = error; });
+  if (problem) {
+    console.error(`[strata] ${listenProblem(problem, PORT, HOST)}`);
+    const attach = problem.code === 'EADDRINUSE' && await appHostAnswers(PORT, HOST);
+    if (attach) console.error(`[strata] A Strata host already answers on port ${PORT}: not starting a second one, the app attaches to it.`);
+    process.exit(attach ? 0 : 1);
+  }
 }
 /* The folder chats work in when nothing else is chosen. It is never the app's own folder (the host is started inside its install
    directory, so `process.cwd()` was "host" in the sidebar and the agent could read and write the app): the person's own

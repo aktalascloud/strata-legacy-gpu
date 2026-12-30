@@ -1,0 +1,70 @@
+diff --git a/app/host/package-lock.json b/app/host/package-lock.json
+index 15db5d178a3224b5d4781721a27e8a95cac54359..df50aafe11e8b4c70ef82044db494afa2d4a70a3 100644
+--- a/app/host/package-lock.json
++++ b/app/host/package-lock.json
+@@ -1,12 +1,12 @@
+ {
+   "name": "strata",
+-  "version": "0.2.44",
++  "version": "0.2.46",
+   "lockfileVersion": 3,
+   "requires": true,
+   "packages": {
+     "": {
+       "name": "strata",
+-      "version": "0.2.44",
++      "version": "0.2.46",
+       "dependencies": {
+         "html-to-image": "^1.11.13",
+         "katex": "^0.19.0",
+diff --git a/app/host/package.json b/app/host/package.json
+index b1cd35077ad8a9c59d91b01f79559c6464c652d9..a17e57d1ad2f0e9b620e983d36375cd78ad8c63b 100644
+--- a/app/host/package.json
++++ b/app/host/package.json
+@@ -1,7 +1,7 @@
+ {
+   "name": "strata",
+   "private": true,
+-  "version": "0.2.44",
++  "version": "0.2.46",
+   "type": "module",
+   "description": "Strata \u2014 local AI, tuned to one model. Web shell + engine host.",
+   "scripts": {
+diff --git a/app/host/tests/model-directory.test.mjs b/app/host/tests/model-directory.test.mjs
+index 4cc1b00e9a49d0dfa5d131aa839878100f2419b7..7e147030dd8e8e62ab7a6382abe9ecb4c9b61176 100644
+--- a/app/host/tests/model-directory.test.mjs
++++ b/app/host/tests/model-directory.test.mjs
+@@ -4,7 +4,7 @@ import test from 'node:test';
+ import assert from 'node:assert/strict';
+ import { spawn, spawnSync } from 'node:child_process';
+ import { createHash } from 'node:crypto';
+-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync, symlinkSync, utimesSync } from 'node:fs';
++import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, unlinkSync, writeFileSync, symlinkSync, utimesSync } from 'node:fs';
+ import { tmpdir } from 'node:os';
+ import { join } from 'node:path';
+ import { createServer } from 'node:net';
+@@ -25,7 +25,7 @@ test('existing flat and Strata-layout weights are found; partial, wrong-header a
+  const link=process.platform==='win32'?join(folder,model.id):flat;
+  if(process.platform==='win32') symlinkSync(home,link,'junction');
+  else symlinkSync(outside,link);
+- assert.equal(locateModelFile(folder,model),null);rmSync(link);
++ assert.equal(locateModelFile(folder,model),null);unlinkSync(link);
+  mkdirSync(join(folder,model.id));const nested=join(folder,model.id,model.source.file);writeFileSync(nested,bytes);
+  assert.equal(locateModelFile(folder,model),nested);
+ });
+diff --git a/app/host/tests/nemochonk-gsqrco.test.mjs b/app/host/tests/nemochonk-gsqrco.test.mjs
+index c27d8b65c9639511fd77e0d9556ed71b7a430b65..a3bf3c6d6d0161cb9e981e82b2feffd03686ab6b 100644
+--- a/app/host/tests/nemochonk-gsqrco.test.mjs
++++ b/app/host/tests/nemochonk-gsqrco.test.mjs
+@@ -42,9 +42,10 @@ test('GSQ-RCO builds, filenames, sizes and release switch mirror Python and nemo
+   assert.equal(NEMOCHONK_GSQRCO_RELEASED, true);
+   assert.equal(cat.NEMOCHONK_GSQRCO_RELEASED, true);
+   assert.equal(sourcesJson.gsqrco_released, true);
+-  assert.equal(sourcesJson.gsqrco_sources.length, 2);
++  assert.equal(sourcesJson.gsqrco_sources.length, 3);
+   assert.match(sourcesJson.gsqrco_sources[0].base, /ISTA-DASLab\/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF\/resolve\/e91443894077fb5c48c426c242fe05e277bf9137/);
+   assert.match(sourcesJson.gsqrco_sources[1].base, /ISTA-DASLab\/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF\/resolve\/main$/);
++  assert.match(sourcesJson.gsqrco_sources[2].base, /modelscope\.cn\/models\/ISTA-DASLab\/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF\/resolve\/master$/);
+   assert.match(python, /^GSQRCO_RELEASED = True/m);
+   assert.match(python, /^GSQRCO_SOURCE_BASE = ""/m);
+ 

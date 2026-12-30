@@ -1,0 +1,37 @@
+diff --git a/app/host/server/agent/plugins/strata-models.mjs b/app/host/server/agent/plugins/strata-models.mjs
+index 7e99e40821ec593137d4c644ba8f53115ce5b9f8..969523043cce91ee6d296830ec22ff3e43761bc2 100644
+--- a/app/host/server/agent/plugins/strata-models.mjs
++++ b/app/host/server/agent/plugins/strata-models.mjs
+@@ -72,7 +72,9 @@ export function subagentArgs(routes, args) {
+ 
+ export function apply(ctx, config = {}) {
+   const routes = Array.isArray(config.routes) ? config.routes : [];
+-  ctx.systemPrompt?.variable('model_name', context => modelNameOf(routes, currentRoute(context?.agent)));
++  // Display metadata never extends the local-only delegation allowlist.
++  const names = Array.isArray(config.displayNames) ? config.displayNames : routes;
++  ctx.systemPrompt?.variable('model_name', context => modelNameOf(names, currentRoute(context?.agent)));
+   const blocked = new Set(Array.isArray(config.blockedInheritedProviders) ? config.blockedInheritedProviders : []);
+   const allowed = Array.isArray(config.localDelegationRoutes) ? config.localDelegationRoutes : [];
+   let guarded = false;
+@@ -123,7 +125,7 @@ export function apply(ctx, config = {}) {
+           const selected = spec?.request?.agentOptions ?? {};
+           const provider = selected.provider ?? current?.provider;
+           const model = selected.model ?? current?.model;
+-          if (!permits(provider, model)) throw new Error('Helpers may use local models only.');
++          if (!permits(provider, model)) throw new Error('Helpers may use local models only. A cloud model cannot be inherited or selected by a helper.');
+           return original.call(this, spec);
+         };
+         service.startActivation = guard;
+diff --git a/app/host/server/agent/profile.mjs b/app/host/server/agent/profile.mjs
+index 0298654e6c7b0e2f1e7815b1d24c0941deaa826d..ae54c2040ca42f5d18a0ef51f0c8ef3ecf0c0730 100644
+--- a/app/host/server/agent/profile.mjs
++++ b/app/host/server/agent/profile.mjs
+@@ -559,7 +559,7 @@ export function buildProfile({ local = [], connections = [], gate = true, tools
+     ...(!tools.off.has('questions') ? [{ insert: [{ id: 'strata-questions', name: QUESTIONS_PLUGIN, config: {} }] }] : []),
+     // Helper agents on a model the person names: every model the app can reach is allowed, and the plugin makes the choice forgiving (plugins/strata-models.mjs).
+     ...(subagentRoutes.length ? [{ id: 'subagent-model-selection-settings', config: { enabled: true, allowedModels: subagentRoutes.map(r => ({ provider: r.provider, model: r.model })) } }] : []),
+-    ...(subagentRoutes.length || privateSubagentProviders.size ? [{ insert: [{ id: 'strata-models', name: MODELS_PLUGIN, config: { routes: subagentRoutes, ...(privateSubagentProviders.size ? { blockedInheritedProviders: [...privateSubagentProviders], localDelegationRoutes } : {}) } }] }] : []),
++    ...(subagentRoutes.length || privateSubagentProviders.size ? [{ insert: [{ id: 'strata-models', name: MODELS_PLUGIN, config: { routes: subagentRoutes, displayNames: routes.map(r => ({ provider: r.route, model: r.modelId, name: r.name })), ...(privateSubagentProviders.size ? { blockedInheritedProviders: [...privateSubagentProviders], localDelegationRoutes } : {}) } }] }] : []),
+     ...(mcp.length || ownRows.length ? [{ insert: [...mcp, ...ownRows] }] : []),
+     ...webRows,
+     // The reminder tools would be a second scheduler beside the app's Tasks. The tool groups the person switched off in Settings -> Tools are left out.

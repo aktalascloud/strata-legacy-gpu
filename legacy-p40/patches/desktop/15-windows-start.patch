@@ -1,0 +1,50 @@
+diff --git a/app/host/server/index.mjs b/app/host/server/index.mjs
+index f718b3ba94af7945bef1ebe836046eb84ebce62f..b930ce47f80cd0efc5e106c5776b1f6f455c6ebb 100644
+--- a/app/host/server/index.mjs
++++ b/app/host/server/index.mjs
+@@ -111,7 +111,7 @@ import { nativeGateway } from './native-gateway.mjs';
+ import { nativeModelEntries } from './native-models.mjs';
+ import { proxyCompletion } from './inference.mjs';
+ import { apiPath } from './api-paths.mjs';
+-import { appHostAnswers, findFreePort, listenProblem, validModelPort } from './ports.mjs';
++import { appHostAnswers, tryListen, findFreePort, listenProblem, validModelPort } from './ports.mjs';
+ import { copyTree } from './copy-tree.mjs';
+ import { validateChatImages } from './chat-images.mjs';
+ import { createTimeSkip, measureFolder, timeskipRevisionMessage, imageTypeOf, forgetTrial } from './timeskip.mjs';
+@@ -137,6 +137,19 @@ if (fixedApiPorts) {
+   const wanted = readShellPrefs().port || DEFAULT_PORT;
+   if (PORT !== wanted) throw new Error(`The configured Desktop API port ${wanted} is unavailable. Free it or change it in Settings.`);
+ }
++// A second Windows host must not open the database or start workers before
++// attaching. Exiting with those handles closing can abort in libuv (Node 24).
++// Keep the listen error handler below for a competing start after the probe.
++if (process.platform === 'win32' && validModelPort(PORT)) {
++  let problem;
++  await tryListen(PORT, HOST, error => { problem = error; });
++  if (problem) {
++    console.error(`[strata] ${listenProblem(problem, PORT, HOST)}`);
++    const attach = problem.code === 'EADDRINUSE' && await appHostAnswers(PORT, HOST);
++    if (attach) console.error(`[strata] A Strata host already answers on port ${PORT}: not starting a second one, the app attaches to it.`);
++    process.exit(attach ? 0 : 1);
++  }
++}
+ /* The folder chats work in when nothing else is chosen. It is never the app's own folder (the host is started inside its install
+    directory, so `process.cwd()` was "host" in the sidebar and the agent could read and write the app): the person's own
+    Documents\Strata\Workspace (the models folder is next to it, not in it), created on first use, unless STRATA_WORKSPACE names one. */
+diff --git a/app/host/server/ports.mjs b/app/host/server/ports.mjs
+index 5f25a4a28ac5b9369b2bb7573859a17007497cc3..311f40764464ffcaccf05577838106f3a25c63bd 100644
+--- a/app/host/server/ports.mjs
++++ b/app/host/server/ports.mjs
+@@ -31,10 +31,10 @@ export async function appHostAnswers(port, host = '127.0.0.1', { timeoutMs = 200
+   }
+ }
+ 
+-function tryListen(port, host) {
++export function tryListen(port, host, reportError) {
+   return new Promise(resolve => {
+     const probe = net.createServer();
+-    probe.once('error', () => resolve(null));
++    probe.once('error', error => { reportError?.(error); resolve(null); });
+     probe.listen(port, host, () => { const got = probe.address().port; probe.close(() => resolve(got)); });
+   });
+ }

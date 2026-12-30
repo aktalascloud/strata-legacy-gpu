@@ -1,23 +1,30 @@
 # Strata Desktop · Tesla P40
 
-[Windows x64 Setup + SHA256SUMS](https://github.com/aktalascloud/strata-legacy-gpu/releases/latest) · [Русский](#русский) · [English](#english) · [CUDA patch](legacy-p40/patches/engine/03-p40-hc-wide.patch) · [Build](legacy-p40/desktop/installer/README.md) · [Upstream](https://github.com/Niko1221/Strata/tree/464a7bde8c67caf98a65a971fa8bc9856720941c)
+[Windows x64 Setup + SHA256SUMS](https://github.com/aktalascloud/strata-legacy-gpu/releases/latest) · [Русский](#русский) · [English](#english) · [CUDA patch](legacy-p40/patches/engine/03-p40-hc-wide.patch) · [Build](legacy-p40/desktop/installer/README.md) · [Upstream](https://github.com/Niko1221/Strata/tree/60ae5d102c20aa51bde0eeb77ab4cb21d935973b)
 
-**Desktop 0.2.44 r5 · Engine 0.1.96 · Windows x64 · Tesla P40 sm_61 · CUDA 12.9 · Ivy Bridge AVX/F16C**
+**Desktop 0.2.46 r1 · Engine 0.1.98 · Windows x64 · Tesla P40 sm_61 · CUDA 12.9 · Ivy Bridge AVX/F16C**
 
-[GGUF build / Сборка](legacy-p40/glimmer/) · [r5 · Raw data / Замеры](legacy-p40/research/glimmer-p40-r5.json) · [r3](legacy-p40/research/glimmer-p40-r3.json) · [28 patches](legacy-p40/patches/index.json)
+[GGUF build / Сборка](legacy-p40/glimmer/) · [0.2.46 · Raw data / Замеры](legacy-p40/research/glimmer-p40-0246.json) · [r5](legacy-p40/research/glimmer-p40-r5.json) · [r3](legacy-p40/research/glimmer-p40-r3.json) · [29 patches](legacy-p40/patches/index.json)
 
 [OpenUncensored BF16](https://huggingface.co/OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored/tree/efcdce88c6f18667ce7e03fc3b03a910c06586ef) · [GSQ-RCO IQ3_S](https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF/blob/910b6e20c9764098ef08b708df2e2be98a3c8394/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_S.gguf) · [DFlash2 Q4_K](https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF/blob/910b6e20c9764098ef08b708df2e2be98a3c8394/dflash-Muse-Glimmer-1.5-30B-Q4_K.gguf) · [mmproj Q8_0](https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF/blob/910b6e20c9764098ef08b708df2e2be98a3c8394/mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf)
 
-| Glimmer · DFlash2 ×7 | Prefill tok/s | Decode tok/s | Short decode | Long decode | Est. seconds/request |
+| Muse Glimmer · draft × prefill | Prefill tok/s | Decode tok/s | Short decode | Long decode | Est. seconds/request |
 |---|---:|---:|---:|---:|---:|
-| r4 | 271.39 | 34.53 | 37.75 | 31.58 | 12.264 |
-| **r5** | **277.79** | **35.84** | **39.20** | **32.76** | **11.926** |
+| 0.1.96 r5 · 7 × 512 | 276.32 | 35.98 | 39.29 | 32.93 | 11.953 |
+| **0.1.98 · 7 × 512** | **276.01** | **35.78** | **39.02** | **32.79** | **11.984** |
+| 0.1.98 · 7 × 1024 | 266.16 | 34.85 | 37.85 | 32.06 | 12.387 |
+| 0.1.98 · 8 × 512 | 268.45 | 26.58 | 28.51 | 24.77 | 13.622 |
+| Repeat control · 7 × 512 | 262.58 | 34.23 | 37.66 | 31.12 | 12.574 |
+| 0.1.98 · 7 × 256 | 252.03 | 34.30 | 39.47 | 30.02 | 12.934 |
+| 0.1.98 · 4 × 512 | 265.29 | 28.50 | 29.59 | 27.40 | 13.306 |
 
 ## Русский
 
-**r5 · Tesla P40 и два Xeon E5-2697 v2.** Изменён бюджет регистров CUDA при проверке черновика DFlash2 ×7. На 32 запросах без кэша генерация ускорилась на 3,8%. Сумма времени префилла и генерации сократилась на 2,8%. Токены ответов и число принятых токенов совпали. Ядро префилла прежнее, его показатели менялись между прогонами.
+**0.2.46 r1** · Оболочка Windows, Control и три движка обновлены до [60ae5d102](https://github.com/Niko1221/Strata/commit/60ae5d102). Веб-клиент и Harness основаны на 0.2.44 с отдельными исправлениями для фокуса чата, DFlash2, повторного запуска Windows, автокомпакта и завершения заданий. [Состав и порядок патчей](legacy-p40/patches/).
 
-CPU Vision на 16 потоках с более широкими панелями AVX1. Среднее время кодирования 448×448 снизилось с 22,20 до 18,15 с, 672×392 — с 33,24 до 30,31 с. Выходные векторы совпали побайтно. Вторая серия шла во время упаковки. Окно 256К выделено, тестовые запросы занимали 474 и 3966 токенов.
+**Tesla P40, два Xeon E5-2697 v2** · По 8 русских запросов без повторного использования префикса в каждой строке. Все 56 ответов содержали верные числа. На ×7/512 совпали все токены с r5. Прироста скорости генерации относительно r5 не обнаружено. Время рассчитано по скоростям двух стадий, без загрузки и интерфейса. На фоне шли компиляция и тесты, последние две строки сравнивайте с Repeat control.
+
+256К выделено, проверены 474 и 3966 токенов. [Ранее измеренные оптимизации CUDA и AVX1 в r5](legacy-p40/research/glimmer-p40-r5.json) сохранены.
 
 **Muse Glimmer 1.5 30B OpenUncensored** · Для установки выберите папку с `Muse-Glimmer-Open-GSQ-RCO.gguf`. Положите рядом DFlash2 Q4_K и mmproj Q8_0. Setup не содержит весов. Поддержка Swift Qwen4 сохранена.
 
@@ -31,9 +38,11 @@ CPU Vision на 16 потоках с более широкими панелям�
 
 ## English
 
-**r5 · Tesla P40 and dual Xeon E5-2697 v2.** Adjusted the CUDA register budget for DFlash2 ×7 verification. Across 32 uncached requests, decode improved by 3.8% and estimated prefill plus decode time fell by 2.8%. Output token IDs and accepted draft counts matched. The prefill kernel is unchanged and rates varied across runs.
+**0.2.46 r1** · Windows shell, Control and all three engines updated to [60ae5d102](https://github.com/Niko1221/Strata/commit/60ae5d102). The web host and Harness use the 0.2.44 base with targeted fixes for composer focus, Glimmer drafting, duplicate starts, compaction and task shutdown. [Patch order and bases](legacy-p40/patches/).
 
-Wider AVX1 panels on 16 CPU threads reduced mean vision encoding time from 22.20 to 18.15 s at 448×448 and from 33.24 to 30.31 s at 672×392. Output vectors matched byte for byte. The second series overlapped packaging. 256K allocated, 474 and 3,966 prompt tokens tested.
+**Tesla P40, dual Xeon E5-2697 v2** · Eight uncached Russian prompts per row. All 56 answers returned the correct values. Token IDs matched r5 at ×7/512. No demonstrated decode gain over r5. Time estimates cover prefill and decode only. Compilation and tests ran concurrently. Compare the last two rows with the repeat control.
+
+256K allocated, 474 and 3,966 prompt tokens tested. Retains [r5 CUDA and AVX1 optimizations](legacy-p40/research/glimmer-p40-r5.json).
 
 **Muse Glimmer 1.5 30B OpenUncensored** · Select the folder containing `Muse-Glimmer-Open-GSQ-RCO.gguf`. Put DFlash2 Q4_K and mmproj Q8_0 beside it. No weights are bundled. Swift Qwen4 remains available.
 
@@ -41,7 +50,7 @@ The 16.34 GiB hybrid uses 283 matrices fitted from BF16, including all 104 edite
 
 **Automatic RSI memory** · The local model extracts project facts and corrections locally. Feedback such as “that worked” or “didn't work” is linked to the previous approach. The agent considers post-edit checks. Say “do not remember” to skip automatic learning for a turn. Local SQLite storage, no weight training.
 
-**FreeLLM and Swarm** · Choose a lead below the input and up to five helpers under «Рой». Another selected helper can take over a rate-limited task. The local model reviews FreeLLM and swarm answers locally. Reviews are model judgments, can be wrong, take extra time and require Swift to be loaded.
+**FreeLLM and Swarm** · Choose a lead below the input and up to five helpers under «Рой». Another selected helper can take over a rate-limited task. The local model reviews FreeLLM and swarm answers locally. Reviews are model judgments, can be wrong, take extra time and require a loaded local model.
 
 **Cloud boundary** · Kilo receives the current request and, for swarms, current-turn tasks and results. Only predefined, generic task hints can cross the memory boundary. No personal notes, quotes, history or custom rules are inserted. Kilo chat runs without automatic project tools. Keep secrets out of submitted text and attachments.
 
@@ -66,7 +75,7 @@ Run `node legacy-p40/research/swift-qwen4-bench.mjs local MODEL_ID` with the loc
 
 ## FreeLLM · Kilo
 
-[Artificial Analysis](https://artificialanalysis.ai/leaderboards/models) · 2026-12-29. Сначала индекс AA, затем HLE для моделей без индекса. AA scores first, then HLE for models without an index. HLE Diamond is excluded. Scores refer to model versions, not independent tests of the Kilo routes.
+[Artificial Analysis](https://artificialanalysis.ai/leaderboards/models) · 2026-12-30. Сначала индекс AA, затем HLE для моделей без индекса. AA scores first, then HLE for models without an index. HLE Diamond is excluded. Scores refer to model versions, not independent tests of the Kilo routes. All five anonymous routes returned 63 for 9 × 7.
 
 | Модель / Model | Оценка / Score | Роль / Role |
 |---|---:|---|
@@ -78,4 +87,4 @@ Run `node legacy-p40/research/swift-qwen4-bench.mjs local MODEL_ID` with the loc
 
 Beam Contributor может использовать запросы и ответы для обучения. / Beam Contributor may use inputs and outputs for training.
 
-**FreeLLM · r5** · Кнопка со слайдерами открывает параметры каждой модели. Общий мастер-промпт отправляется в Kilo, для помощников требуется отдельная галочка. / Use the sliders next to the model menu for per-model sampling. The shared prompt goes to Kilo. Sending it to helpers requires a separate opt-in.
+**FreeLLM** · Кнопка со слайдерами открывает параметры каждой модели. Общий мастер-промпт отправляется в Kilo, для помощников требуется отдельная галочка. / Use the sliders next to the model menu for per-model sampling. The shared prompt goes to Kilo. Sending it to helpers requires a separate opt-in.

@@ -1,0 +1,55 @@
+diff --git a/app/host/server/agent/plugins/strata-compaction-retention.mjs b/app/host/server/agent/plugins/strata-compaction-retention.mjs
+index af6585e9844fd3cefa9126a6d316cad3aeb82457..44d31cbe653fc7b0fe10f75ff11d2e40d59f49e9 100644
+--- a/app/host/server/agent/plugins/strata-compaction-retention.mjs
++++ b/app/host/server/agent/plugins/strata-compaction-retention.mjs
+@@ -15,3 +15,4 @@ export default class StrataCompaction extends BasicCompactionEngine {
+     const range = protectedCompactionRange(agent.session, start, end, keep, toolPairingBalancedBefore);
+     return super.compactRegion(range.start, range.end, agent, signal);
+   }
++}
+diff --git a/app/host/tests/agent-compaction.test.mjs b/app/host/tests/agent-compaction.test.mjs
+index 0d1cc38610150e5ba59022a41ecc126581a8493b..275620d4b53d36c5cf27278edc81d0dfddbb4592 100644
+--- a/app/host/tests/agent-compaction.test.mjs
++++ b/app/host/tests/agent-compaction.test.mjs
+@@ -1,5 +1,7 @@
+ // Automatic compaction for a LOCAL model: it starts before the window is full, the chat goes on after it, and helpers get it too.
+ import test from 'node:test';
++import { execFileSync } from 'node:child_process';
++import { fileURLToPath } from 'node:url';
+ import assert from 'node:assert/strict';
+ import { mkdtempSync, mkdirSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
+ import { tmpdir } from 'node:os';
+@@ -9,6 +11,11 @@ import { createAgentBridge } from '../server/agent/agent-bridge.mjs';
+ import { resolveHarness } from '../server/agent/harness-runtime.mjs';
+ import { buildProfile, compactionHeadroom, localOutputBudget } from '../server/agent/profile.mjs';
+ 
++test('the separately loaded retention plugin parses even without a staged Harness', () => {
++  const plugin = new URL('../server/agent/plugins/strata-compaction-retention.mjs', import.meta.url);
++  execFileSync(process.execPath, ['--check', fileURLToPath(plugin)]);
++});
++
+ const HARNESS = process.env.STRATA_HARNESS_DIR;
+ const skip = !HARNESS || !resolveHarness({ env: process.env }).ok ? 'STRATA_HARNESS_DIR is not set to a built Harness' : false;
+ 
+diff --git a/app/host/tests/agent-context.test.mjs b/app/host/tests/agent-context.test.mjs
+index 06073756f75aebf20d90f92396dbe548a132b181..8051a6923086812c76b56cc7cf95e201bde2ed03 100644
+--- a/app/host/tests/agent-context.test.mjs
++++ b/app/host/tests/agent-context.test.mjs
+@@ -328,11 +328,12 @@ test('a chat the model server refused once is not stuck: the next message compac
+   // could go through, because the summary request carried the same history and was refused for its size too.
+   const { worker, send } = await rig(t, { noCount: true });
+   assert.equal((await send(`SCRIPT:echo one ${dense.repeat(300)}`)).at(-1).type, 'done');
+-  // 6,600 repetitions: refused (about 700 tokens over the window) and, after the summary, sent again with about 1,300 tokens to spare. The message
+-  // itself must leave room: at 7,000 the system prompt, the tools and this one message are 32,722 tokens by the server's count against the 32,704 it
+-  // accepts, so the retry is refused whatever the summary holds (nothing older is left to shorten). That size sat on the edge, and the 0.2.16 tool
+-  // list (the agent's own questions) moved it 18 tokens over.
+-  const huge = await send(`SCRIPT:echo two ${dense.repeat(6600)}`);
++  // The actual wire prefix varies by model, platform, active tools and Harness version.
++  // Leave 3,600 characters for a summary. The prior 3,000-character prompt and its
++  // echo will overflow by roughly 800 tokens before the retry compacts them.
++  const fixed = worker.requests.at(-1).promptChars - dense.length * 300;
++  const repeats = Math.floor(((32768 - 64) * 3 - fixed - 3600) / dense.length);
++  const huge = await send(`SCRIPT:echo two ${dense.repeat(repeats)}`);
+   assert.equal(huge.at(-1).type, 'done', 'the Harness compacted after the refusal and asked again: ' + JSON.stringify(huge.at(-1)).slice(0, 200));
+   assert.match(answerOf(huge), /^two/, 'the retry answers the original message');   // PR #5777
+   const small = await send('SCRIPT:echo three please');

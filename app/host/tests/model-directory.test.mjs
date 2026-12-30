@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync, symlinkSync, utimesSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, unlinkSync, writeFileSync, symlinkSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:net';
@@ -25,7 +25,7 @@ test('existing flat and Strata-layout weights are found; partial, wrong-header a
  const link=process.platform==='win32'?join(folder,model.id):flat;
  if(process.platform==='win32') symlinkSync(home,link,'junction');
  else symlinkSync(outside,link);
- assert.equal(locateModelFile(folder,model),null);rmSync(link);
+ assert.equal(locateModelFile(folder,model),null);unlinkSync(link);
  mkdirSync(join(folder,model.id));const nested=join(folder,model.id,model.source.file);writeFileSync(nested,bytes);
  assert.equal(locateModelFile(folder,model),nested);
 });

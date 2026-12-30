@@ -4,7 +4,6 @@
 
 #include "strata/core/ckpt_cow.hpp"
 #include "strata/core/conversation_buffer.hpp"
-#include "strata/core/conversation_image_key.hpp"
 
 #include <algorithm>
 #include <array>
@@ -51,6 +50,12 @@ inline bool conv_cache_gdsf_env() noexcept {
     const char* v = std::getenv("STRATA_CONV_CACHE_GDSF");
     return v != nullptr && v[0] == '1' && v[1] == '\0';
 }
+
+struct ConversationImageKey {
+    int64_t start = 0;
+    uint64_t hash = 0;
+    bool operator==(const ConversationImageKey&) const = default;
+};
 
 struct ConversationCheckpoint {
     std::vector<int32_t> ids;

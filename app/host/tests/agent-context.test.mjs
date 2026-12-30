@@ -328,11 +328,12 @@ test('a chat the model server refused once is not stuck: the next message compac
   // could go through, because the summary request carried the same history and was refused for its size too.
   const { worker, send } = await rig(t, { noCount: true });
   assert.equal((await send(`SCRIPT:echo one ${dense.repeat(300)}`)).at(-1).type, 'done');
-  // 6,600 repetitions: refused (about 700 tokens over the window) and, after the summary, sent again with about 1,300 tokens to spare. The message
-  // itself must leave room: at 7,000 the system prompt, the tools and this one message are 32,722 tokens by the server's count against the 32,704 it
-  // accepts, so the retry is refused whatever the summary holds (nothing older is left to shorten). That size sat on the edge, and the 0.2.16 tool
-  // list (the agent's own questions) moved it 18 tokens over.
-  const huge = await send(`SCRIPT:echo two ${dense.repeat(6600)}`);
+  // The actual wire prefix varies by model, platform, active tools and Harness version.
+  // Leave 3,600 characters for a summary. The prior 3,000-character prompt and its
+  // echo will overflow by roughly 800 tokens before the retry compacts them.
+  const fixed = worker.requests.at(-1).promptChars - dense.length * 300;
+  const repeats = Math.floor(((32768 - 64) * 3 - fixed - 3600) / dense.length);
+  const huge = await send(`SCRIPT:echo two ${dense.repeat(repeats)}`);
   assert.equal(huge.at(-1).type, 'done', 'the Harness compacted after the refusal and asked again: ' + JSON.stringify(huge.at(-1)).slice(0, 200));
   assert.match(answerOf(huge), /^two/, 'the retry answers the original message');   // PR #5777
   const small = await send('SCRIPT:echo three please');
