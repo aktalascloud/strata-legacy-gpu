@@ -1037,5 +1037,18 @@
       "sha256": "72c0811b1473c974f5afd07919e6d844921d800238b6312fd9583cb0f82d985d",
       "values_correct": true
     }
-  ]
+  ],
+  "vision": {
+    "backend": "AVX CPU, mmproj Q8_0",
+    "method": "Two 448x448 white PNGs with a red circle, bounding boxes (60,60,328,328) and (65,65,318,318) in xywh. Same requests in order after each fresh engine load. Both answers correct and identical for each pair. Engine encode only.",
+    "seconds_11_threads": [
+      28.15,
+      27.2
+    ],
+    "seconds_16_threads": [
+      18.32,
+      16.88
+    ],
+    "selected_NCXV_THREADS": 16
+  }
 }

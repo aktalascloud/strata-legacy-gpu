@@ -62,7 +62,8 @@ def glimmer_profile(root, model_dir, libraries=None):
         cfg['glimmer_draft'] = str(draft)
         flags.extend(['--draft',str(draft),'--draft-k','7'])
     if vision:
-        cfg.update(glimmer_mmproj=str(vision),glimmer_vision_device='cpu',
+        cfg.update(env={"NCXV_THREADS": str(min(16, os.cpu_count() or 1))},
+                   glimmer_mmproj=str(vision),glimmer_vision_device='cpu',
                    ui_vision_enabled=True,ui_vision_chosen=True,ui_vision_device='cpu')
         flags.extend(['--mmproj',str(vision),'--vision-mode','cpu','--mmproj-ram','1'])
     profile.write_text(json.dumps(cfg, ensure_ascii=False, indent=2) + '\n',encoding='utf-8')

@@ -24,6 +24,8 @@
 
 **Tesla P40, два Xeon E5-2697 v2** · По 8 русских запросов без повторного использования префикса в каждой строке. Все 56 ответов содержали верные числа. На ×7/512 совпали все токены с r5. Прироста скорости генерации относительно r5 не обнаружено. Время рассчитано по скоростям двух стадий, без загрузки и интерфейса. На фоне шли компиляция и тесты, последние две строки сравнивайте с Repeat control.
 
+**CPU Vision** · Два изображения 448×448, одинаковые ответы. При переходе с 11 на 16 потоков среднее время кодирования уменьшилось с 27,68 до 17,60 с (−36,4%).
+
 256К выделено, проверены 474 и 3966 токенов. [Ранее измеренные оптимизации CUDA и AVX1 в r5](legacy-p40/research/glimmer-p40-r5.json) сохранены.
 
 **Muse Glimmer 1.5 30B OpenUncensored** · Для установки выберите папку с `Muse-Glimmer-Open-GSQ-RCO.gguf`. Положите рядом DFlash2 Q4_K и mmproj Q8_0. Setup не содержит весов. Поддержка Swift Qwen4 сохранена.
@@ -41,6 +43,8 @@
 **0.2.46 r1** · Windows shell, Control and all three engines updated to [60ae5d102](https://github.com/Niko1221/Strata/commit/60ae5d102). The web host and Harness use the 0.2.44 base with targeted fixes for composer focus, Glimmer drafting, duplicate starts, compaction and task shutdown. [Patch order and bases](legacy-p40/patches/).
 
 **Tesla P40, dual Xeon E5-2697 v2** · Eight uncached Russian prompts per row. All 56 answers returned the correct values. Token IDs matched r5 at ×7/512. No demonstrated decode gain over r5. Time estimates cover prefill and decode only. Compilation and tests ran concurrently. Compare the last two rows with the repeat control.
+
+**CPU Vision** · Two 448×448 images, matching answers. Mean encoding time fell from 27.68 to 17.60 s (−36.4%) at 16 threads versus 11.
 
 256K allocated, 474 and 3,966 prompt tokens tested. Retains [r5 CUDA and AVX1 optimizations](legacy-p40/research/glimmer-p40-r5.json).
 
