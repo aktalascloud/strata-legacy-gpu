@@ -1,0 +1,38 @@
+diff --git a/engine/src/glimmer/glimmer_engine.cu b/engine/src/glimmer/glimmer_engine.cu
+index 599bc2664ce6141bf614bf36438f3f975d70cc6e..e54a7d660b2a8de9b3b8f9b01fc22cee0b1b8b2b 100644
+--- a/engine/src/glimmer/glimmer_engine.cu
++++ b/engine/src/glimmer/glimmer_engine.cu
+@@ -1770,6 +1770,15 @@ struct GlimmerEngine::Impl {
+         return k;
+     }
+ 
++    // Switching chats often matches the shared template header. Park the old
++    // branch before its KV rows are overwritten, but skip ordinary appends
++    // and short edits. The caller already checked the host cache budget.
++    bool park_on_branch(int matched) const {
++        return !kv_corrupted && !cached_prompt.empty() && kv_valid_end > 0 &&
++               (matched == 0 || (matched > 0 && kv_valid_end - matched >= 2048 &&
++                                  matched <= kv_valid_end / 2));
++    }
++
+     void park_live_solo_slot(const ParkedSlotEntry* restoring = nullptr) {
+         if (!slot_cache.enabled() || paged_batch_active || kv_corrupted) return;
+         const int kv_len = std::min(kv_valid_end, static_cast<int>(cached_prompt.size()));
+@@ -9366,7 +9375,7 @@ int GlimmerEngine::prepare_cached_prefix(const std::vector<int32_t>& expanded_id
+             if (impl_->restore_parked_solo_slot(*parked, parked_matched)) {
+                 matched = parked_matched;
+             }
+-        } else if (matched == 0 && !impl_->kv_corrupted && !impl_->cached_prompt.empty() && impl_->kv_valid_end > 0) {
++        } else if (impl_->park_on_branch(matched)) {
+             impl_->park_live_solo_slot();
+         }
+     }
+@@ -9767,7 +9776,7 @@ std::vector<int32_t> GlimmerEngine::generate_with_prefix_cache(
+                 if (impl_->restore_parked_solo_slot(*parked, parked_matched)) {
+                     cached = parked_matched;
+                 }
+-            } else if (cached == 0 && !impl_->kv_corrupted && !impl_->cached_prompt.empty() && impl_->kv_valid_end > 0) {
++            } else if (impl_->park_on_branch(cached)) {
+                 impl_->park_live_solo_slot();
+             }
+         }

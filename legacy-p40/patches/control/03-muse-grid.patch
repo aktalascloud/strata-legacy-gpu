@@ -1,0 +1,121 @@
+diff --git a/terminal/serve/muse_kind.py b/terminal/serve/muse_kind.py
+index 576426967d6196159657d6f6e16adf833a1c1390..d2cde5b9464307ec093ae5e65d4bbe43666e0235 100644
+--- a/terminal/serve/muse_kind.py
++++ b/terminal/serve/muse_kind.py
+@@ -16,6 +16,7 @@ The sliding-window KV ring keeps 39 of the 52 layers at their window (2048), and
+ from __future__ import annotations
+ 
+ import io
++import math
+ import re
+ import struct
+ from pathlib import Path
+@@ -320,17 +321,36 @@ def projected_rows(width: int | None, height: int | None, *,
+                    image_size: int = DEFAULT_IMAGE_SIZE,
+                    patch_size: int = DEFAULT_PATCH_SIZE,
+                    merge_size: int = DEFAULT_MERGE_SIZE) -> int:
+-    """Projected embedding rows emitted by GlimmerVision::encode_image_file()."""
++    """Projected embedding rows emitted by GlimmerVision::encode_image_file().
++
++    Matches the engine's aspect-ratio-preserving grid selection (4 surrounding
++    `(floor, ceil)` aligned grid corners bounded by `(image_size // align)^2`,
++    choosing minimal absolute log aspect-ratio error and tie-breaking by larger
++    token count), instead of assuming a square `max(w, h)^2` grid.
++    """
+     align = max(1, patch_size * merge_size)
++    max_side = (image_size // align) * align if image_size >= align else align
++    max_tokens = (max_side // align) ** 2
+     if width is None or height is None or width <= 0 or height <= 0:
+-        side = (image_size // align) * align if image_size >= align else align
+-    else:
+-        req = max(width, height)
+-        rounded = ((req + align - 1) // align) * align
+-        side = max(align * 8, min(image_size, rounded))
+-    grid = side // max(1, patch_size)
+-    nx = grid // max(1, merge_size)
+-    return nx * nx
++        return max_tokens
++    if width == height:
++        return max(min(8, max_side // align), min(max_side // align, math.ceil(width / align))) ** 2
++    tw, th = width / align, height / align
++    area = tw * th
++    scale = math.sqrt(min(max_tokens, max(min(64, max_tokens), area)) / area)
++    tw *= scale
++    th *= scale
++    ar_in = width / height
++    best_error, best = math.inf, 0
++    for nx in (max(1, math.floor(tw)), max(1, math.ceil(tw))):
++        for ny in (max(1, math.floor(th)), max(1, math.ceil(th))):
++            tokens = nx * ny
++            if tokens > max_tokens:
++                continue
++            error = abs(math.log((nx / ny) / ar_in))
++            if error < best_error - 1e-12 or (abs(error - best_error) <= 1e-12 and tokens > best):
++                best_error, best = error, tokens
++    return best or max_tokens
+ 
+ 
+ def extra_prompt_tokens(paths: list[str], *, patch_count: int, info: dict | None = None) -> int:
+diff --git a/terminal/serve/test_muse_vision.py b/terminal/serve/test_muse_vision.py
+index 80480861775240aa4df3fc912509e84d0f2dff49..8b9d435dd46fad5e5979cd586818630f959bfe7d 100644
+--- a/terminal/serve/test_muse_vision.py
++++ b/terminal/serve/test_muse_vision.py
+@@ -330,3 +330,58 @@ class MuseGlimmerServingVision(unittest.TestCase):
+             self.assertEqual(muse_kind.normalize_image(good_png), good_png)
+         finally:
+             builtins.__import__ = real_import
++
++    def test_projected_rows_matches_glimmer_aspect_ratio_grid(self):
++        from serve import muse_kind
++        # Real (width, height) -> projected token counts emitted by strata-glimmer 0.1.97
++        cases = [
++            (482, 1048, 629),    # portrait phone screenshot: 17x37
++            (479, 915, 544),     # 17x32
++            (600, 1150, 924),    # 22x42
++            (1392, 132, 250),    # ultra-wide banner: 50x5
++            (1085, 170, 228),    # 38x6
++            (1085, 236, 304),    # 38x8
++            (1085, 341, 456),    # 38x12
++            (1086, 220, 312),    # 39x8
++            (1086, 420, 585),    # 39x15
++            (1086, 450, 624),    # 39x16
++            (590, 465, 374),     # 22x17
++            (599, 658, 483),     # 21x23
++            (655, 658, 576),     # 24x24
++            (831, 873, 960),     # 30x32
++            (966, 765, 918),     # 34x27
++            (1005, 849, 986),    # downscaled: 34x29
++            (1082, 1016, 1023),  # downscaled: 33x31
++            (1180, 930, 1008),   # downscaled: 36x28
++            (1211, 908, 972),    # downscaled: 36x27
++            (1468, 810, 989),    # downscaled: 43x23
++            (16, 16, 64),        # minimum floor: 8x8
++            (None, None, 1024),  # unknown dimensions fallback: 32x32
++        ]
++        for w, h, expected in cases:
++            with self.subTest(w=w, h=h):
++                self.assertEqual(muse_kind.projected_rows(w, h), expected)
++
++    def test_rectangular_images_do_not_overcount_budget_in_prepare(self):
++        import base64
++        from serve import server
++        png = self._png_bytes(482, 1048)
++        src = f"data:image/png;base64,{base64.b64encode(png).decode()}"
++        class _Eng:
++            muse_engine = True
++            max_context = 4096
++            info = {"images": 1}
++        class _Tok:
++            def encode(self, text, parse_special=False):
++                return [1, vision.PATCH, 2, vision.PATCH, 3] if parse_special else [99]
++        class _Tpl:
++            source = ""
++        svc = server.Service(_Eng(), _Tok(), _Tpl(), model_name="muse-glimmer")
++        svc._encode_prompt = lambda messages, tools, kwargs: ([1, vision.PATCH, 2, vision.PATCH, 3], False)
++        _, _, max_new = svc.prepare(
++            [{"role": "user", "content": [{"type": "image", "source": src}, {"type": "image", "source": src}]}],
++            None, {}, max_new=None,
++        )
++        # 5 base tokens + 2 * (629 rows + 1 boundary net) = 1265 positions (NOT 5 + 2*1025 = 2055)
++        self.assertEqual(max_new, 4096 - server.CTX_SLACK - (5 + 2 * (629 + 1)))
++        svc.drop_embeddings()

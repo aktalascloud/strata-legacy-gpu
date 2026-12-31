@@ -1,5 +1,5 @@
 diff --git a/engine/include/strata/kernels/qsa_decode_attn.hpp b/engine/include/strata/kernels/qsa_decode_attn.hpp
-index 9d8b70c2db643d43d396f06fa0fc25d272acba3a..3000e89cc7542c3cc9093ac461c38e6009afc406 100644
+index 8dc4fb517af98eb85a380abe701d663a287e41ed..419d2e57da45fc23258b005d5862025519e3eaac 100644
 --- a/engine/include/strata/kernels/qsa_decode_attn.hpp
 +++ b/engine/include/strata/kernels/qsa_decode_attn.hpp
 @@ -69,6 +69,10 @@ void qsa_decode_attn_step(const float* q, const QsaAttnPools& pools, const int32
@@ -40,7 +40,7 @@ index a9f1470b2ec650b4c9e52b7adb690ec29309aa95..05ac7c1e00a64664d22bb2509b2b4546
  /// xn[t, c*2560 + d] = R[t,c,d] * rsqrt(mean_d R[t,c,:]^2 + eps) * w_norm[c*2560 + d]; also its BF16 image.
  /// `xn16_lo` (null: none) takes bf16(x - xn16): W.xn16 + W.xn16_lo is the product with ~16 mantissa bits of x.
 diff --git a/engine/src/kernels/cuda/qsa_decode_attn.cu b/engine/src/kernels/cuda/qsa_decode_attn.cu
-index 4fc5dcb4369847d16388eb442fe42ea051eabe5e..366a362692eba00f77c966c0caf80824cba4801d 100644
+index 86cab572ebbaadc035279875d91c439965f42225..efcce8947d9a6dd4e6e7d7071745b7de72c64d04 100644
 --- a/engine/src/kernels/cuda/qsa_decode_attn.cu
 +++ b/engine/src/kernels/cuda/qsa_decode_attn.cu
 @@ -1015,7 +1015,79 @@ __device__ __forceinline__ float load_v1(const QsaAttnPools& p, long long row, i
@@ -291,7 +291,7 @@ index 4fc5dcb4369847d16388eb442fe42ea051eabe5e..366a362692eba00f77c966c0caf80824
                                                              n_chunks, cap, scratch_stride);
  }
  
-@@ -3325,6 +3409,16 @@ void launch_chunks_batch(const float* q, const QsaAttnPools& pools, const int32_
+@@ -3828,6 +3912,16 @@ void launch_chunks_batch(const float* q, const QsaAttnPools& pools, const int32_
      const float scale = 1.0f / sqrtf((float) HD);
      const dim3 grid((unsigned) n_chunks, (unsigned) s.n_head_kv, (unsigned) n_q);
  #if defined(STRATA_ATTN_PRE75_BUILT)
@@ -308,7 +308,7 @@ index 4fc5dcb4369847d16388eb442fe42ea051eabe5e..366a362692eba00f77c966c0caf80824
      const bool pre = kernel < 0 ? pre75_attn() : kernel == 1;
  #endif
      // S25: STRATA_ATTN_LANECELL=1 - the score phase one cell per thread (bit-identical scores, no shuffle reductions)
-@@ -3484,6 +3578,36 @@ void launch_merge_batch(const int32_t* steps, int64_t cap, const QsaShapes& s, c
+@@ -4008,6 +4102,36 @@ void launch_merge_batch(const int32_t* steps, int64_t cap, const QsaShapes& s, c
  
  }  // namespace
  
@@ -342,9 +342,9 @@ index 4fc5dcb4369847d16388eb442fe42ea051eabe5e..366a362692eba00f77c966c0caf80824
 +#endif
 +}
 +
- void qsa_decode_attn_batch(const float* q, const QsaAttnPools& pools, const int32_t* ids, const int32_t* steps,
-                            int64_t cap, const QsaShapes& s, float* scratch, float* attn, int64_t n_q, void* stream) {
-     if (n_q <= 0) return;
+ #if defined(STRATA_Q4_LITE)
+ bool qsa_prompt_attn_q4_f16_batch(const float* q, const QsaAttnPools& pools, const int32_t* ids, const int32_t* steps,
+                                   int64_t cap, const QsaShapes& s, float* attn, int64_t n_q, void* stream,
 diff --git a/engine/src/kernels/qsa_merge_daily_parity.cpp b/engine/src/kernels/qsa_merge_daily_parity.cpp
 index be473d578a6e91f1e24b71744c4a9ca3c10b67da..f833680d48759eb0c675baa157e6073860ec983c 100644
 --- a/engine/src/kernels/qsa_merge_daily_parity.cpp
@@ -424,10 +424,10 @@ index be473d578a6e91f1e24b71744c4a9ca3c10b67da..f833680d48759eb0c675baa157e60738
      // 1023 / 1024 / 1025 and 16383 / 16385: the v2 merge's U = 16 chunks x 64 cells block edges
      const int32_t widths[] = {-1, 0, 1, 63, 64, 65, 1023, 1024, 1025, 2051, 4096, 16383, 16384, 16385, 32768, std::numeric_limits<int32_t>::max()};
 diff --git a/engine/src/prefill/kernels.cu b/engine/src/prefill/kernels.cu
-index dce36dc3c78023972bcf460968d7050d58d34843..3793b199cc2b0be4551df20ea76d251a2877d8cc 100644
+index 10e84f8a67844c655c9b5c210266def330b533d4..8321508de2d4a1173b3ce24f24f173f6745bff82 100644
 --- a/engine/src/prefill/kernels.cu
 +++ b/engine/src/prefill/kernels.cu
-@@ -6357,7 +6357,7 @@ void gr_write_norm_rs(float* R, const float* bo, const float* inj, int64_t inj_l
+@@ -6397,7 +6397,7 @@ void gr_write_norm_rs(float* R, const float* bo, const float* inj, int64_t inj_l
      }
  #if !defined(__HIPCC__)
      if constexpr ((N & 3) == 0) {
@@ -436,7 +436,7 @@ index dce36dc3c78023972bcf460968d7050d58d34843..3793b199cc2b0be4551df20ea76d251a
              (((uintptr_t) R | (uintptr_t) bo | (uintptr_t) w_norm_next) & 15u) == 0 &&
              (((uintptr_t) xn16) & 7u) == 0 &&
              (xn16_lo == nullptr || (((uintptr_t) xn16_lo) & 7u) == 0)) {
-@@ -7079,6 +7079,7 @@ void gdn_conv(float* history, const float* qkv, const float* conv_w, float* h, i
+@@ -7119,6 +7119,7 @@ void gdn_conv(float* history, const float* qkv, const float* conv_w, float* h, i
              fused_mode = 2;
          }
  #endif
@@ -445,10 +445,10 @@ index dce36dc3c78023972bcf460968d7050d58d34843..3793b199cc2b0be4551df20ea76d251a
          if (fused_mode >= 2) {
              gdn_conv_w_kernel<<<dim3(C / 128, (unsigned) ((T + 4 * CONVW_TOK - 1) / (4 * CONVW_TOK))), 128, 0,
 diff --git a/engine/src/prefill/prefill.cpp b/engine/src/prefill/prefill.cpp
-index b6fbe2a4de4a8da16cedebfcb80b75e82941ee10..33933f4d7478423c02cb8dcae2eaf1b36a145598 100644
+index e3380ee724e3937dd26aa2d16c15694f27c880a5..afd012d198028df3b1e8dc189a84beff12163f98 100644
 --- a/engine/src/prefill/prefill.cpp
 +++ b/engine/src/prefill/prefill.cpp
-@@ -7082,7 +7082,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
+@@ -7318,7 +7318,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
                      !bf16_proj(m.gemm, wu, m.lo16, m.gated, T, su, err, 0, m.lo16_lo, 0, m.cs)) return false;
                  pt.mark(kPfHcInj, cs);
  #if !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL)
@@ -457,8 +457,8 @@ index b6fbe2a4de4a8da16cedebfcb80b75e82941ee10..33933f4d7478423c02cb8dcae2eaf1b3
                      if (!bf16_proj(m.gemm, wi, m.xn16, inj_alt, T, si, err, 0, m.xn16_lo, ldx != D ? ldx : 0, m.cs, xf16)) return false;
                      std::vector<float> got((size_t) T * HC), ref((size_t) T * HC);
                      cudaMemcpyAsync(got.data(), inj_cur, got.size() * 4, cudaMemcpyDeviceToHost, m.cs);
-@@ -8033,6 +8033,11 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
-                         if (!pattn_done) {
+@@ -8294,6 +8294,11 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
+ #endif
                              for (int64_t t0 = 0; t0 < T; t0 += m.attn_batch) {
                                  const int64_t nb = std::min(m.attn_batch, T - t0);
 +#if !defined(STRATA_GPU_METAL)
@@ -469,7 +469,7 @@ index b6fbe2a4de4a8da16cedebfcb80b75e82941ee10..33933f4d7478423c02cb8dcae2eaf1b3
                                  strata::kernels::qsa_decode_attn_batch(m.q + t0 * kQW, pools, m.sel_ids + t0 * m.cap,
                                                                         m.steps_dev + t0 * strata::kernels::kStepCount, m.cap,
                                                                         s, m.attn_scratch, m.attn + t0 * kQW, nb, m.cs);
-@@ -8160,7 +8165,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
+@@ -8425,7 +8430,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
                          if (wgi->kind != core::WeightKind::Bf16InF32) { err = "prefill: shared gate is not BF16"; return false; }
                          bool sg_done = rsh_cat_done && rsh_sg_pad > 0;
  #if !defined(__HIPCC__) && !defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL)
@@ -478,7 +478,7 @@ index b6fbe2a4de4a8da16cedebfcb80b75e82941ee10..33933f4d7478423c02cb8dcae2eaf1b3
                              sg_done = bf16_dot_rows(m.mixed_bf, (const uint16_t*) wgi->data, m.sg, T, m.cs);
  #endif
                          if (!sg_done) {
-@@ -10755,7 +10760,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
+@@ -11024,7 +11029,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
                              !ranges_overlap(m.xn16, xn16_bytes, m.sg, (size_t) T * sizeof(float));
                          combine_deferred = !peer_now && !dbg_nan && !dual_coda_m && !row_sd_on &&
                                             (!dm16_used || rows_cpu == 0) &&
@@ -487,7 +487,7 @@ index b6fbe2a4de4a8da16cedebfcb80b75e82941ee10..33933f4d7478423c02cb8dcae2eaf1b3
                      }
  #endif
                      if (!combine_deferred) {
-@@ -10859,7 +10864,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
+@@ -11130,7 +11135,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
  #else
                          !xf16;
  #endif
@@ -496,7 +496,7 @@ index b6fbe2a4de4a8da16cedebfcb80b75e82941ee10..33933f4d7478423c02cb8dcae2eaf1b3
                          const core::WeightRef* cand = need(vn, half == 0 ? "hc_ffn_inject.weight" : "hc_attn_inject.weight", err);
                          if (!cand) return false;
                          if (cand->kind == core::WeightKind::Bf16InF32 && cand->data && cand->q8_scale == nullptr &&
-@@ -10914,7 +10919,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
+@@ -11185,7 +11190,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
                      uint16_t* xn16_wr = m.xn16;
  #if defined(STRATA_USE_HIP)
                      if (win && use_r16 && !m.xn16_lo && !m.lo16_lo && !xf16 &&
@@ -505,7 +505,7 @@ index b6fbe2a4de4a8da16cedebfcb80b75e82941ee10..33933f4d7478423c02cb8dcae2eaf1b3
                          strata::core::r9700_pf_fast() && r97_fuse_down) {
                          if (wdn && wdn->kind == core::WeightKind::Bf16InF32 && (wdn->data || wdn->hc_q8) &&
                              wdn->q8_scale == nullptr && wdn->ne0 == D && wdn->ne1 == LR) {
-@@ -10925,7 +10930,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
+@@ -11196,7 +11201,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
  #if !defined(__HIPCC__) && !defined(STRATA_USE_HIP)
                      if (r16_live) {
                          const bool want_xnfp8 = xn_fp8_fits && win != nullptr && ldx == D && !m.xn16_lo && !xf16 &&
@@ -514,7 +514,7 @@ index b6fbe2a4de4a8da16cedebfcb80b75e82941ee10..33933f4d7478423c02cb8dcae2eaf1b3
                          if (half == 1 && moe_combine_deferred) {
                              if (moe_combine_dm16) {
                                  const uint16_t* dm16p = reinterpret_cast<const uint16_t*>(m.Dm);
-@@ -14155,6 +14160,11 @@ bool Prefill::lm_run(const std::vector<Seg>& segs, int depth, const std::vector<
+@@ -14565,6 +14570,11 @@ bool Prefill::lm_run(const std::vector<Seg>& segs, int depth, const std::vector<
                                                                                              m.attn, T, cs)))
                              for (int64_t q0 = 0; q0 < T; q0 += m.attn_batch) {
                                  const int64_t nb = std::min(m.attn_batch, T - q0);

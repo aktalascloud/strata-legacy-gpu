@@ -1,0 +1,185 @@
+diff --git a/app/host/package-lock.json b/app/host/package-lock.json
+index df50aafe11e8b4c70ef82044db494afa2d4a70a3..117cde6a92acf89c86f2dbf563618d3bc4a9639f 100644
+--- a/app/host/package-lock.json
++++ b/app/host/package-lock.json
+@@ -1,12 +1,12 @@
+ {
+   "name": "strata",
+-  "version": "0.2.46",
++  "version": "0.2.48",
+   "lockfileVersion": 3,
+   "requires": true,
+   "packages": {
+     "": {
+       "name": "strata",
+-      "version": "0.2.46",
++      "version": "0.2.48",
+       "dependencies": {
+         "html-to-image": "^1.11.13",
+         "katex": "^0.19.0",
+diff --git a/app/host/package.json b/app/host/package.json
+index a17e57d1ad2f0e9b620e983d36375cd78ad8c63b..592d2b0a52aa0bd9ba015bd8a69d1ecf0457e23e 100644
+--- a/app/host/package.json
++++ b/app/host/package.json
+@@ -1,7 +1,7 @@
+ {
+   "name": "strata",
+   "private": true,
+-  "version": "0.2.46",
++  "version": "0.2.48",
+   "type": "module",
+   "description": "Strata \u2014 local AI, tuned to one model. Web shell + engine host.",
+   "scripts": {
+diff --git a/app/host/server/hardware.mjs b/app/host/server/hardware.mjs
+index c92c9902d5afb6b935a4e6bb3944f47de8e7c200..dc2f3b3a43029abb4152391ce26e3b75ae23abfe 100644
+--- a/app/host/server/hardware.mjs
++++ b/app/host/server/hardware.mjs
+@@ -1,3 +1,4 @@
++import { win32BridgeRequest } from './win32-bridge.mjs';
+ /**
+  * Hardware detection.
+  *
+@@ -51,8 +52,10 @@ export async function detect({ force = false } = {}) {
+   // os.freemem() ignores reclaimable pages, which reads as "0 GB free" on macOS.
+   const freeGb = forced?.freeGb ?? (await availableMemoryGb(platform)) ?? os.freemem() / 1024 ** 3;
+ 
++  const winHw = platform === 'win32' && !forced
++    ? await win32BridgeRequest('/shell/win32/hardware', { timeoutMs: 2500 }) : null;
+   const [cpu, gpus] = platform === 'win32'
+-    ? await Promise.all([detectCpu(platform), forced?.gpus ?? detectGpus(platform, totalGb)])
++    ? await Promise.all([detectCpu(platform, winHw), forced?.gpus ?? detectGpus(platform, totalGb, winHw)])
+     : [await detectCpu(platform), forced?.gpus ?? await detectGpus(platform, totalGb)];
+   const accelerator = pickAccelerator(gpus, cpu, totalGb);
+ 
+@@ -110,7 +113,7 @@ export async function availableMemoryGb(platform) {
+   return (reclaimable * pageSize) / 1024 ** 3;
+ }
+ 
+-async function detectCpu(platform) {
++async function detectCpu(platform, winHw) {
+   const logical = os.cpus(), threads = logical.length || 1;
+   let model = logical[0]?.model?.trim() ?? 'Unknown processor', ghz=round((logical[0]?.speed??0)/1000,2), processors=[];
+   if(platform==='darwin') {
+@@ -129,14 +132,27 @@ async function detectCpu(platform) {
+     }}catch{}
+     processors=parseCpuTopology(raw,model,process.arch,ghz,names);
+   } else if(platform==='win32') {
+-    const raw=await probe('powershell.exe',['-NoProfile','-NonInteractive','-Command',utf8Script('Get-CimInstance Win32_Processor | Select-Object DeviceID,SocketDesignation,Name,NumberOfCores,NumberOfLogicalProcessors,MaxClockSpeed | ConvertTo-Json -Compress')]);
+-    processors=parseWindowsProcessors(raw,process.arch);
++    if (winHw?.ok && Array.isArray(winHw.processors) && winHw.processors.length) {
++      processors = winHw.processors.map(p => ({
++        id: String(p.id ?? 'CPU0'),
++        socket: String(p.socket ?? '0'),
++        model: String(p.model ?? model).trim(),
++        cores: Number(p.cores) || threads,
++        threads: Number(p.threads) || threads,
++        ...(Array.isArray(p.logicalIds) ? { logicalIds: p.logicalIds } : {}),
++        arch: process.arch,
++        ghz: Number(p.ghz) || ghz,
++      }));
++    } else {
++      const raw=await probe('powershell.exe',['-NoProfile','-NonInteractive','-Command',utf8Script('Get-CimInstance Win32_Processor | Select-Object DeviceID,SocketDesignation,Name,NumberOfCores,NumberOfLogicalProcessors,MaxClockSpeed | ConvertTo-Json -Compress')]);
++      processors=parseWindowsProcessors(raw,process.arch);
++    }
+   }
+   const names=[...new Set(processors.map(p=>p.model))];
+   return {model:names.length===1?names[0]:names.length>1?names.join(' + '):model,cores:processors.length?processors.reduce((n,p)=>n+p.cores,0):threads,threads:processors.length?processors.reduce((n,p)=>n+p.threads,0):threads,arch:process.arch,ghz,processors,topologyKnown:!!processors.length};
+ }
+ 
+-async function detectGpus(platform, totalGb) {
++async function detectGpus(platform, totalGb, winHw) {
+   const gpus = [];
+ 
+   if (platform === 'darwin') {
+@@ -188,11 +204,11 @@ async function detectGpus(platform, totalGb) {
+     }
+   }
+   if(platform==='win32') {
+-    const raw=await probe('powershell.exe',['-NoProfile','-NonInteractive','-Command',utf8Script('Get-CimInstance Win32_VideoController | Select-Object Name,PNPDeviceID | ConvertTo-Json -Compress')]);
++    const raw=winHw?.ok && Array.isArray(winHw.videoControllers) ? JSON.stringify(winHw.videoControllers) : await probe('powershell.exe',['-NoProfile','-NonInteractive','-Command',utf8Script('Get-CimInstance Win32_VideoController | Select-Object Name,PNPDeviceID | ConvertTo-Json -Compress')]);
+     try {
+       const parsed=JSON.parse(raw);
+       const rows=(Array.isArray(parsed)?parsed:[parsed]).filter(row=>row?.Name&&!(/nvidia/i.test(row.Name)&&gpus.some(g=>g.vendor==='nvidia')));
+-      const dx=rows.length?parseDxAdapters(await probe('powershell.exe',['-NoProfile','-NonInteractive','-Command',DX_ADAPTERS_SCRIPT],8000)):[];
++      const dx=rows.length?parseDxAdapters(winHw?.ok ? (winHw.dxAdapters ?? []) : await probe('powershell.exe',['-NoProfile','-NonInteractive','-Command',DX_ADAPTERS_SCRIPT],8000)):[];
+       for(const card of windowsOtherGpus(rows,dx))gpus.push({...card,index:gpus.length,unified:false,backend:'vulkan'});
+     }catch{}
+   }
+diff --git a/app/host/server/win32-bridge.mjs b/app/host/server/win32-bridge.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..c9c726550fe5f5e1cdb60dadef13845ad2ffaf5e
+--- /dev/null
++++ b/app/host/server/win32-bridge.mjs
+@@ -0,0 +1,45 @@
++/**
++ * Loopback client for the Tauri desktop shell's native Win32 bridge (`app/desktop/src-tauri/src/win32_bridge.rs`).
++ * Returns null gracefully when running outside the packaged desktop shell (browser mode, tests, non-Windows).
++ */
++
++
++const LOOPBACK = /^http:\/\/(?:127\.0\.0\.1|localhost):\d+\/?$/i;
++
++export function win32BridgeConfig(env = process.env) {
++  const url = String(env?.STRATA_SHELL_BRIDGE ?? '').trim().replace(/\/+$/, '');
++  const token = String(env?.STRATA_SHELL_TOKEN ?? '').trim();
++  if (!url || !token || !LOOPBACK.test(url)) return null;
++  return { url, token };
++}
++
++export function hasWin32Bridge(env = process.env) {
++  return win32BridgeConfig(env) !== null;
++}
++
++/**
++ * Call a `/shell/*` Win32 bridge route asynchronously. Resolves parsed JSON or null when unavailable.
++ */
++export async function win32BridgeRequest(path, { method = 'GET', body, timeoutMs = 15_000, env = process.env, fetcher = fetch, onTimeout } = {}) {
++  const cfg = win32BridgeConfig(env);
++  if (!cfg) return null;
++  const controller = typeof AbortController === 'function' && timeoutMs > 0 ? new AbortController() : null;
++  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
++  timer?.unref?.();
++  try {
++    const headers = { authorization: `Bearer ${cfg.token}` };
++    const init = { method, headers, ...(controller ? { signal: controller.signal } : {}) };
++    if (body !== undefined) {
++      headers['content-type'] = 'application/json';
++      init.body = JSON.stringify(body);
++    }
++    const res = await fetcher(`${cfg.url}${path}`, init);
++    if (!res?.ok) return null;
++    return await res.json();
++  } catch (err) {
++    if (controller?.signal.aborted || err?.name === 'AbortError') onTimeout?.();
++    return null;
++  } finally {
++    if (timer) clearTimeout(timer);
++  }
++}
+diff --git a/app/host/tests/nemochonk-family.test.mjs b/app/host/tests/nemochonk-family.test.mjs
+index a33c43bc5b07a2ed2571673240b8e28d8325acec..431a995dbcd204931f833862fb7db453172abef8 100644
+--- a/app/host/tests/nemochonk-family.test.mjs
++++ b/app/host/tests/nemochonk-family.test.mjs
+@@ -50,7 +50,8 @@ test('the names of the app are the names of the Python family module', () => {
+   assert.equal(NEMOCHONK_DEFAULT_CONTEXT, 131072);
+   assert.match(python, /CONTEXTS = \(4096, 8192, 16384, 32768, 65536, 131072, 262144, 524288, 1048576\)/);
+   assert.deepEqual([...NEMOCHONK_CONTEXTS], [4096, 8192, 16384, 32768, 65536, 131072, 262144, 524288, 1048576]);
+-  assert.match(python, /^PARALLEL_MAX = 1\b/m, 'one request at a time: the PR engine has no slot flag');
++  assert.match(python, /^PARALLEL_CHOICES = \(1, 2, 3, 4\)/m);
++  assert.match(python, /^PARALLEL_MAX = max\(PARALLEL_CHOICES\)/m);
+   assert.equal(NEMOCHONK_PARALLEL_MAX, 1);
+   assert.match(python, /"temperature": 1\.0, "top_p": 1\.0, "min_p": 0\.005/);
+   assert.deepEqual({ ...NEMOCHONK_SAMPLING }, { temperature: 1.0, top_p: 1.0, min_p: 0.005 });
+diff --git a/app/host/tests/qwen4-family.test.mjs b/app/host/tests/qwen4-family.test.mjs
+index 0207a5bb311dd613a1a9b9f4462f4ba089f6f5cb..7ae9199a7adf1e52a1ddf6c71d0dc70babf863c3 100644
+--- a/app/host/tests/qwen4-family.test.mjs
++++ b/app/host/tests/qwen4-family.test.mjs
+@@ -630,7 +630,7 @@ test('the six Unsloth GGUF quants: the Python table, the server and the screens
+   assert.deepEqual(pyBuilds, ['UD-Q4_K_XL', 'UD-IQ4_XS', 'UD-IQ3_XXS', 'UD-Q5_K_XL', 'UD-Q6_K_XL', 'UD-Q8_K_XL', 'UD-Q4_K_M', 'GSQ-RCO-IQ2_S', 'GSQ-RCO-Q2_K_XL', 'GSQ-RCO-IQ3_XXS', 'GSQ-RCO-IQ3_S', 'GSQ-RCO-IQ3_XXS-abliterated', 'GSQ-RCO-IQ2_S-abliterated', 'UkisAI-GSQ-RCO-IQ2_S', 'UkisAI-GSQ-RCO-Q2_K_XL', 'UkisAI-GSQ-RCO-IQ3_XXS', 'UkisAI-GSQ-RCO-IQ3_S', 'GSQ-RCO-Q3_K_XXS', 'GSQ-RCO-Q3_K', 'GSQ-RCO-Q3_K_XL', 'GSQ-RCO-Q4_K_S', 'AD-Uncensored-IQ2_XXS', 'AD-Uncensored-IQ2_XS', 'AD-Uncensored-IQ3_S', 'AD-Uncensored-IQ4_XS', 'AD-Uncensored-Q4_K_M', 'AD-Uncensored-Q5_K_M', 'AD-Uncensored-Q6_K', 'AD-Uncensored-Q8_0', 'GSQ-RCO-Q4_K_S-abliterated']);
+   assert.deepEqual([...QWEN4_GGUF_BUILDS], pyBuilds, 'server/qwen4.mjs');
+   assert.deepEqual([...screen.QWEN4_GGUF_BUILDS], pyBuilds, 'src/lib/qwen4.ts');
+-  assert.deepEqual(/GGUF_QUANT_NAMES = \(([^)]*)\)/.exec(fit)[1].match(/"([\w-]+)"/g).map(w => w.replaceAll('"', '')), pyBuilds, 'qwen4_fit.GGUF_QUANT_NAMES');
++  assert.match(fit, /def _gguf_quant_names\b[\s\S]*qwen4_family\.GGUF_BUILDS/, 'qwen4_fit.GGUF_QUANT_NAMES derives from qwen4_family.GGUF_BUILDS');
+   for (const b of pyBuilds) {                                           // the title and the shard 1 name of each quant are in the one Python table
+     const row = new RegExp(`"${b}": \\{"title": "([^"]+)"`).exec(family);
+     assert.ok(row, b);

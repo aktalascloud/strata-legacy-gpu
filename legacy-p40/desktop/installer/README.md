@@ -1,8 +1,8 @@
-# Windows Setup 0.2.46 r1 for Tesla P40
+# Windows Setup 0.2.48 r1 for Tesla P40
 
-The installer bundles Desktop 0.2.46 (web host and Harness based on 0.2.44), the main 0.1.98 Pascal CUDA 12.9 engines, CPU vision, Control and Harness. It uses local model files. A clean installation registers the Windows sign-in entry and loads the selected model.
+The installer bundles Desktop 0.2.48 (web host and Harness based on 0.2.44), the main 0.1.100 Pascal CUDA 12.9 engines, CPU vision, Control and Harness. It uses local model files. A clean installation registers the Windows sign-in entry and loads the selected model.
 
-- Glimmer uses the [hybrid GGUF](../../glimmer/) and optional DFlash2 and mmproj sidecars.
+- Glimmer uses a 2048 MiB host KV cache and the [hybrid GGUF](../../glimmer/) and optional DFlash2 and mmproj sidecars.
 - For Qwen4 choose the Swift Heretic UD-IQ4_XS pair or a GSQ-RCO IQ3_XXS pair (Swift Heretic or Tanarchy) and the official Loop T2 adapter. [Model files](../../../README.md#русский)
 - Optional: the Q4_0 DFlash2 pack with Q4_0 selector and the Q8_0 projector or Swift BF16 projector. Setup verifies their SHA-256. With both files present, it starts Loop T2 with DFlash2 window 4 and CPU vision. Without the pack it uses Cyrillic MTP 2.
 - Swift IQ4_XS uses its own embedded block 40 for offline draft preparation. With the DFlash2 pack, HybridSpec selects the width. STRATA_PF_FUSION_MIN_T=512 gates PF_FUSE_COMBINE_WRITE, PF_FUSE_INJECT, PF_SG_DOT and GDN_CONVL2 by prefill chunk size. For full control behavior unset all four STRATA_ switches. Larger prompts may produce different tokens.
@@ -17,4 +17,4 @@ Run `Setup.exe /VERIFYONLY /D=<empty-directory>` for an extraction and component
 
 Build the Windows shell with Cargo release, tauri/custom-protocol, target-cpu=ivybridge, +avx,+f16c,-avx2,-fma and --remap-path-prefix for the checkout and user directory. Stage in a fresh directory named `payload`. Patch 08 removes machine paths from diagnostics.
 
-The host includes automatic project memory and local FreeLLM/swarm answer review. The installer contains no memory database or personal configuration. The Rust shell and CUDA engines are rebuilt from 60ae5d102. Glimmer includes AVX CPU Vision. New profiles include five FreeLLM models with sampling presets and a blank cloud prompt.
+The host includes automatic project memory and local FreeLLM/swarm answer review. The installer contains no memory database or personal configuration. The Rust shell and CUDA engines are rebuilt from 0ad1f3d24. Glimmer includes AVX CPU Vision. New profiles include five FreeLLM models with sampling presets and a blank cloud prompt.

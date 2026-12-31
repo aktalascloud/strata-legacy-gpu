@@ -1,13 +1,13 @@
 # Strata Desktop · P40
 
-База / Base [60ae5d102](https://github.com/Niko1221/Strata/tree/60ae5d102c20aa51bde0eeb77ab4cb21d935973b). Для веб-клиента / Web host only: `git restore --source=464a7bde8c67caf98a65a971fa8bc9856720941c --staged --worktree -- app/host app/desktop/harness-pin.json app/desktop/scripts app/desktop/strata-harness`. Затем / Then apply [index.json](index.json) in order. The desktop branch already includes all changes.
+База / Base [0ad1f3d24](https://github.com/Niko1221/Strata/tree/0ad1f3d24c201765f14a0946cff9b4547b2c0daf). Для веб-клиента / Web host only: `git restore --source=464a7bde8c67caf98a65a971fa8bc9856720941c --staged --worktree -- app/host app/desktop/harness-pin.json app/desktop/scripts app/desktop/strata-harness`. Затем / Then apply [index.json](index.json) in order. The desktop branch already includes all changes.
 
 | Патч / Patch | Назначение / Purpose |
 |---|---|
 | [Engine 01](engine/01-sm61-prefill-dp4a.patch) | Опциональный Q15 DP4A для префилла / Approximate Q15 attention, off by default |
 | [Engine 02](engine/02-optional-iq-down-int8-prefill.patch) | INT8 для экспертов / INT8 i-quant down projections |
 | [Engine 03](engine/03-p40-hc-wide.patch) | Широкие загрузки Q8 / Pascal HC wide loads |
-| [Engine 04](engine/04-system-root-hybridspec.patch) | Кэш системных инструкций / System prefix checkpoint |
+| [Engine 04](engine/04-hybridspec.patch) | HybridSpec · Qwen4 root checkpoints now upstream |
 | [Control 01](control/01-split-gguf-cache-budget.patch) | Бюджет ОЗУ / Split GGUF memory accounting |
 | [Control 02](control/02-qwen4-loop-drafting.patch) | Loop T2 с MTP или DFlash2 / Explicit drafting with Loop T2 |
 | [Desktop 01](desktop/01-windows-shell.patch) | Оболочка Ivy Bridge / Rust release, native dialogs, tray |
@@ -17,9 +17,9 @@
 
 Уже в main / Included upstream · [AVX1 PLE #5830](https://github.com/Niko1221/Strata/commit/dee9d8357) · [sm_61 INT8 #7775](https://github.com/Niko1221/Strata/commit/b569fd723). No duplicate patches. Windows packaging lives in legacy-p40/desktop/installer.
 
-[Engine 05](engine/04-system-root-hybridspec.patch) · [HybridSpec by Nils Jannasch](https://github.com/Niko1221/Strata/pull/10246) · MSVC C1061 fix. Swift автоматически выбирает окно DFlash2 при включённом STRATA_HYBRIDSPEC=1. Adaptive DFlash2 width for Swift. Set STRATA_HYBRIDSPEC=0 to disable.
+[Engine 05](engine/04-hybridspec.patch) · [HybridSpec by Nils Jannasch](https://github.com/Niko1221/Strata/pull/10246) · MSVC C1061 fix. Swift автоматически выбирает окно DFlash2 при включённом STRATA_HYBRIDSPEC=1. Adaptive DFlash2 width for Swift. Set STRATA_HYBRIDSPEC=0 to disable.
 
-[Engine 06](engine/04-system-root-hybridspec.patch) · [sm_61 PR #13](https://github.com/7mz4-dev/sm_61-Strata-Special-Kernels/pull/13) · Исправление вывода % / Escape literal percent in --help.
+[Engine 06](engine/04-hybridspec.patch) · [sm_61 PR #13](https://github.com/7mz4-dev/sm_61-Strata-Special-Kernels/pull/13) · Исправление вывода % / Escape literal percent in --help.
 
 [Engine 07](engine/01-sm61-prefill-dp4a.patch) · Порог объединения операций на префилле IQ4_XS / STRATA_PF_FUSION_MIN_T limits four opt-in fusion paths to chunks of at least 512 tokens in the Swift IQ4_XS profile. Unset retains upstream behavior.
 
@@ -66,3 +66,11 @@
 [Desktop 19](desktop/19-agent-display.patch) · Имя выбранной модели без расширения доступа помощников / Display names independent of delegation permissions.
 
 [Desktop 20](desktop/20-harness-stop.patch) · Завершение запуска при остановке задания / Close a pending Harness startup without orphaning the child process.
+
+[Control 03](control/03-muse-grid.patch) · Прямоугольные изображения / Match rectangular grids to C++ log aspect ratio, adapted from [#12542](https://github.com/Niko1221/Strata/pull/12542).
+
+[Desktop 21](desktop/21-win32-hardware.patch) · Нативное определение CPU и GPU / Native Windows hardware probe with fallback.
+
+[Engine 14](engine/14-glimmer-slot-branch.patch) · При смене длинной ветки сохраняет KV в ОЗУ, даже если заголовок общий. Park diverging branches with at least 2,048 replaced tokens and at most 50% overlap. Requires a host slot budget.
+
+[Engine 15](engine/15-avx1-mxfp4-init.patch) · Вычисление MXFP4 при сборке / Initialize the MXFP4 scale table at compile time to avoid BMI2 SHLX before runtime CPU dispatch on Ivy Bridge.

@@ -113,7 +113,17 @@ class Sidecars(unittest.TestCase):
                 self.assertEqual("--mtp" in args, mode == "on")
                 self.assertEqual(args.count("--batch-mtp"), expected)
 
-    def test_gguf_own_draft_vocab_follows_the_active_sidecar(self):
+    @mock.patch("strata_control.drafting.computer_language_signals", return_value={"ui": ["ru-RU"]})
+    def test_gguf_auto_vocab_russian(self, _signals):
+        from strata_control import drafting
+        (self.td / "dense.bin").touch()
+        with with_info({"mtp": "1", "images": "1"}):
+            cfg = self.cfg(**{F.MTP_CONFIG_KEY: str(self.td), F.MTP_MODE_KEY: "on"})
+            args = server.engine_args(cfg, EXE, announce=False)
+            self.assertEqual(args[args.index("--mtp-draft-vocab") + 1], str(drafting.shipped_vocab("cyrillic")))
+
+    @mock.patch("strata_control.drafting.computer_language_signals", return_value={"ui": ["en-US"]})
+    def test_gguf_own_draft_vocab_follows_the_active_sidecar(self, _signals):
         from strata_control import drafting
         (self.td / "dense.bin").touch()
         flag, own = "--mtp-draft-vocab", str(self.td / "my_vocab.bin")

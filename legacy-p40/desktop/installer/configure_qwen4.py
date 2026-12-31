@@ -52,7 +52,7 @@ def glimmer_profile(root, model_dir, libraries=None):
                model_name=GLIMMER_ID, display_name='Muse Glimmer 1.5 30B Open GSQ-RCO',
                cwd=str(control), tokenizer=str(tok), port=18500, host='127.0.0.1', gpu=0,
                log=str(profile.with_suffix('.log')), lib_dirs=dlls, open_browser=False,
-               drafting='off', reasoning_effort='low', ui_resource_profile='performance',
+               drafting='off', reasoning_effort='low', ui_resource_profile='performance', slot_cache_mib=2048,
                ui_context_chosen=True, args=flags, args_written=flags, user_args=[],
                own_gguf_dir=str(model_dir), own_gguf_files=[model.name],
                sampling=dict(temperature=1.0,top_p=0.95,top_k=64))

@@ -1,8 +1,8 @@
 diff --git a/engine/src/kernels/cuda/iq_kernels.cu b/engine/src/kernels/cuda/iq_kernels.cu
-index 4d71d55687f68aa48c2e6cae2b3c836257c9bd2e..e1db4f8ab9473a9a190b815c8df09d41d863c765 100644
+index a4503c6c8cb441e614f4e7580baeac7e92e642fb..d438d8775d17c93cee96e5515fb9ea6324abb525 100644
 --- a/engine/src/kernels/cuda/iq_kernels.cu
 +++ b/engine/src/kernels/cuda/iq_kernels.cu
-@@ -10515,6 +10515,10 @@ size_t native_expert_i8_scratch_bytes(int64_t cap_entries, int64_t cap_groups, i
+@@ -10647,6 +10647,10 @@ size_t native_expert_i8_scratch_bytes(int64_t cap_entries, int64_t cap_groups, i
  }
  
  bool native_expert_i8_supported(const NativeExpertLayout& L) noexcept {

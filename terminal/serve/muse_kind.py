@@ -16,6 +16,7 @@ The sliding-window KV ring keeps 39 of the 52 layers at their window (2048), and
 from __future__ import annotations
 
 import io
+import math
 import re
 import struct
 from pathlib import Path
@@ -320,17 +321,36 @@ def projected_rows(width: int | None, height: int | None, *,
                    image_size: int = DEFAULT_IMAGE_SIZE,
                    patch_size: int = DEFAULT_PATCH_SIZE,
                    merge_size: int = DEFAULT_MERGE_SIZE) -> int:
-    """Projected embedding rows emitted by GlimmerVision::encode_image_file()."""
+    """Projected embedding rows emitted by GlimmerVision::encode_image_file().
+
+    Matches the engine's aspect-ratio-preserving grid selection (4 surrounding
+    `(floor, ceil)` aligned grid corners bounded by `(image_size // align)^2`,
+    choosing minimal absolute log aspect-ratio error and tie-breaking by larger
+    token count), instead of assuming a square `max(w, h)^2` grid.
+    """
     align = max(1, patch_size * merge_size)
+    max_side = (image_size // align) * align if image_size >= align else align
+    max_tokens = (max_side // align) ** 2
     if width is None or height is None or width <= 0 or height <= 0:
-        side = (image_size // align) * align if image_size >= align else align
-    else:
-        req = max(width, height)
-        rounded = ((req + align - 1) // align) * align
-        side = max(align * 8, min(image_size, rounded))
-    grid = side // max(1, patch_size)
-    nx = grid // max(1, merge_size)
-    return nx * nx
+        return max_tokens
+    if width == height:
+        return max(min(8, max_side // align), min(max_side // align, math.ceil(width / align))) ** 2
+    tw, th = width / align, height / align
+    area = tw * th
+    scale = math.sqrt(min(max_tokens, max(min(64, max_tokens), area)) / area)
+    tw *= scale
+    th *= scale
+    ar_in = width / height
+    best_error, best = math.inf, 0
+    for nx in (max(1, math.floor(tw)), max(1, math.ceil(tw))):
+        for ny in (max(1, math.floor(th)), max(1, math.ceil(th))):
+            tokens = nx * ny
+            if tokens > max_tokens:
+                continue
+            error = abs(math.log((nx / ny) / ar_in))
+            if error < best_error - 1e-12 or (abs(error - best_error) <= 1e-12 and tokens > best):
+                best_error, best = error, tokens
+    return best or max_tokens
 
 
 def extra_prompt_tokens(paths: list[str], *, patch_count: int, info: dict | None = None) -> int:

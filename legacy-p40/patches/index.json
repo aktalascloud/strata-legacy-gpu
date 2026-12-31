@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "upstream": "60ae5d102c20aa51bde0eeb77ab4cb21d935973b",
+  "upstream": "0ad1f3d24c201765f14a0946cff9b4547b2c0daf",
   "application_order": [
     1,
     2,
@@ -30,7 +30,11 @@
     26,
     27,
     28,
-    29
+    29,
+    30,
+    31,
+    32,
+    33
   ],
   "entries": [
     {
@@ -42,13 +46,13 @@
     {
       "id": 2,
       "patch": "control/02-qwen4-loop-drafting.patch",
-      "sha256": "f853cb9549bbf440fd177aeb75b73cf2c7788e059d18d3bcc8f6cabdc0324e50",
+      "sha256": "0af9ad16bc884e28b4f9865f17aa3c09e92e8b85dc110d848b9dc531ee110f0b",
       "files": 2
     },
     {
       "id": 3,
       "patch": "desktop/01-windows-shell.patch",
-      "sha256": "76aa838f67e28eb44c55f053d2987ce1fc90507836e0edd091d143051c7abafc",
+      "sha256": "2284f129cba1f854fc5e6ce5bc68b1969caf68cfe8de13c24d7d05bfac652a36",
       "files": 8
     },
     {
@@ -72,31 +76,31 @@
     {
       "id": 7,
       "patch": "engine/01-sm61-prefill-dp4a.patch",
-      "sha256": "84dc055ad1aa80acfc3a1e5719c0f2659fe99ec04329e292e52e0a0394d36bdc",
+      "sha256": "b62ae6fccf2521755a6ccc333da013f2bcbaeddafb427558ba5dd61982451072",
       "files": 6
     },
     {
       "id": 8,
       "patch": "engine/02-optional-iq-down-int8-prefill.patch",
-      "sha256": "b865f9476bdd622950021cba83db6fcd3572347317fdadcd539b95f6eda71553",
+      "sha256": "fc90d70a79000b1b319ea4d655f16b494cce61f94aaf4c47a637321059ab0575",
       "files": 2
     },
     {
       "id": 9,
       "patch": "engine/03-p40-hc-wide.patch",
-      "sha256": "98177dc07a85f5cc53d8ff3780fa8e98571070a4f3615588c0a702d2338e1629",
+      "sha256": "210e416d204b993062ba2a685875be7957dd203753a947a22acc75c6a71f1a5b",
       "files": 1
     },
     {
       "id": 10,
-      "patch": "engine/04-system-root-hybridspec.patch",
-      "sha256": "7d991cd4c47ffe9d0ec5c6631b90b4c1c6fa0277351726f95ba9b9f018fb6c1b",
-      "files": 9
+      "patch": "engine/04-hybridspec.patch",
+      "sha256": "48c94c4ab68739dd6eef5dca09d7842557a6126c939d30d62a8988412cf0ef06",
+      "files": 4
     },
     {
       "id": 11,
       "patch": "engine/08-portable-diagnostics.patch",
-      "sha256": "aa8612d04baadbb1331ee3c6a3f4913ceaaa5dcaea04b3d0acb102ed08e9e073",
+      "sha256": "cf4eb048d67bea07eb32ef5b0e9fe7ff3241b2b844403ceee984657d9cb1c454",
       "files": 2
     },
     {
@@ -150,7 +154,7 @@
     {
       "id": 20,
       "patch": "engine/10-glimmer-dp4a.patch",
-      "sha256": "894214685ab2915e47932976566341b05d1fb1cfee4a7132191e310fe44ba48f",
+      "sha256": "59811318406b42254c5c4f781c4bc8fa227c2be9dd8bc0cffa6b26ff5216e218",
       "files": 2
     },
     {
@@ -206,6 +210,30 @@
       "patch": "desktop/20-harness-stop.patch",
       "sha256": "2e9b318c80ab5ebeadd98bbd6ae28de175f2f85f61d4bd38a8fe94375ca2620f",
       "files": 1
+    },
+    {
+      "id": 30,
+      "patch": "engine/15-avx1-mxfp4-init.patch",
+      "sha256": "c35fcd3059232287707a3ebbea6f846829bf24c10cc85e66a218cd1dea7ef999",
+      "files": 2
+    },
+    {
+      "id": 31,
+      "patch": "engine/14-glimmer-slot-branch.patch",
+      "sha256": "22e75e68e5f2603c13e1b94586953188abc6552c4b32b9156a6f93413af9e41b",
+      "files": 1
+    },
+    {
+      "id": 32,
+      "patch": "control/03-muse-grid.patch",
+      "sha256": "e97c50843652fef05e0375560d5ce3ce9741ac45ffe2c2d6a9d614c93a4bd3f7",
+      "files": 2
+    },
+    {
+      "id": 33,
+      "patch": "desktop/21-win32-hardware.patch",
+      "sha256": "7c149e3cf9d6bad67f588171c202037d098d152a1776d1fc5040925fa5ab3c7a",
+      "files": 6
     }
   ],
   "host_base": "464a7bde8c67caf98a65a971fa8bc9856720941c",

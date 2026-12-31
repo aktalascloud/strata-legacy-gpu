@@ -1,8 +1,8 @@
 diff --git a/engine/cmake/strata_gpu_engine.cmake b/engine/cmake/strata_gpu_engine.cmake
-index e47c6f4a771215b442a208901e95ab3363a4dc08..3624f0a11fd00f6bbf375a1f22b329b6f5fe8c29 100644
+index 8eff21254a8cb622732e15d9622aab660e4ce00e..6a90a58c258925b50d445482a402fec436350820 100644
 --- a/engine/cmake/strata_gpu_engine.cmake
 +++ b/engine/cmake/strata_gpu_engine.cmake
-@@ -611,6 +611,9 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
+@@ -659,6 +659,9 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
    target_link_libraries(dflash2_attn_bench PRIVATE strata_kernels ${_strata_gpu_runtime_target})
  
    add_executable(strata src/program/generate.cpp)

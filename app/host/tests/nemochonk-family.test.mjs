@@ -50,7 +50,8 @@ test('the names of the app are the names of the Python family module', () => {
   assert.equal(NEMOCHONK_DEFAULT_CONTEXT, 131072);
   assert.match(python, /CONTEXTS = \(4096, 8192, 16384, 32768, 65536, 131072, 262144, 524288, 1048576\)/);
   assert.deepEqual([...NEMOCHONK_CONTEXTS], [4096, 8192, 16384, 32768, 65536, 131072, 262144, 524288, 1048576]);
-  assert.match(python, /^PARALLEL_MAX = 1\b/m, 'one request at a time: the PR engine has no slot flag');
+  assert.match(python, /^PARALLEL_CHOICES = \(1, 2, 3, 4\)/m);
+  assert.match(python, /^PARALLEL_MAX = max\(PARALLEL_CHOICES\)/m);
   assert.equal(NEMOCHONK_PARALLEL_MAX, 1);
   assert.match(python, /"temperature": 1\.0, "top_p": 1\.0, "min_p": 0\.005/);
   assert.deepEqual({ ...NEMOCHONK_SAMPLING }, { temperature: 1.0, top_p: 1.0, min_p: 0.005 });
