@@ -141,3 +141,14 @@ test('window-mode host over HTTP: Quit is refused; the shell (with its secret) r
     assert.equal((await (await fetch(`${base}/api/app/mode`)).json()).reason, 'window-failed');
   } finally { host.kill(); await rm(home, { recursive: true, force: true }); }
 });
+
+test('window controls are forwarded to the current shell only in desktop mode', async () => {
+  const calls = [];
+  const bridge = {windowState: () => ({available:true}), windowAction: action => calls.push(action)};
+  for (const mode of ['browser','window']) {
+    const ui = createAppUi({env:{STRATA_UI_MODE:mode},createUpdater:()=>bridge});
+    assert.equal((await ui.windowControl()).available, mode==='window');
+    for (const action of ['minimize','toggle-maximize','close','drag']) await ui.windowControl(action);
+  }
+  assert.deepEqual(calls,['minimize','toggle-maximize','close','drag']);
+});

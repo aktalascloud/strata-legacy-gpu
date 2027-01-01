@@ -41,7 +41,8 @@
     37,
     38,
     39,
-    40
+    40,
+    41
   ],
   "entries": [
     {
@@ -283,6 +284,12 @@
       "patch": "desktop/25-memory-query.patch",
       "files": 1,
       "sha256": "6198e423cc72c8fe7544911f75c7808348ee8a602da71126508b564c737d9a0a"
+    },
+    {
+      "id": 41,
+      "patch": "desktop/26-window-caption.patch",
+      "files": 1,
+      "sha256": "56f59472aae9002b2fb4a7f5be4a6e729d649212ffd5ca840aa4f0401da62a62"
     }
   ],
   "host_base": "464a7bde8c67caf98a65a971fa8bc9856720941c",

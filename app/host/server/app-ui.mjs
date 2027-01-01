@@ -84,6 +84,11 @@ export function createAppUi({ env = process.env, shutdown = () => {}, open = ope
     get mode() { return mode; },
     /** What the page reads to decide what to show. */
     state: () => ({ mode, reason, canQuit: mode === 'browser', appUpdate: mode === 'browser' || mode === null ? 'unavailable' : 'available' }),
+    async windowControl(action) {
+      const shell = mode === 'window' ? bridge ?? originalBridge : null;
+      if (!shell?.windowState) return {available:false};
+      return action ? shell.windowAction(action) : shell.windowState();
+    },
     async openHelper(sessionId, helperId, name) {
       const shell = mode === 'window' ? bridge ?? originalBridge : null;
       return shell?.openHelper ? shell.openHelper(sessionId, helperId, name) : { opened: false };

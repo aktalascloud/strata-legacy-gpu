@@ -1,3 +1,4 @@
+import { WindowTitleBar } from '../components/WindowTitleBar';
 import { tr } from '../lib/i18n';
 /** App shell: routes, setup takeover, palette, toasts. */
 import { useNative } from '../lib/native';
@@ -102,6 +103,7 @@ function AppShell() {
     const settingsCode = useLoadedModule(loadSettings, settingsWanted);
     const routeShown = useDeferredValue(location.route);
     return (<div className="app" data-rail={compact ? !navOpen : rail} data-layout={mobile ? 'mobile' : compact ? 'compact' : 'desktop'} data-nav-open={navOpen || undefined} data-focus={focus && location.route === 'chat' || undefined}>
+      <WindowTitleBar title={windowTitle}/>
       <Sidebar containerRef={navRef}/>
       {tr(navOpen && compact ? <button className="nav-scrim" tabIndex={-1} aria-hidden="true" aria-label={tr("Close navigation")} onClick={() => setNavOpen(false)}/> : null)}
       <main className="main">

@@ -2,7 +2,7 @@
 
 База / Base [0ad1f3d24](https://github.com/Niko1221/Strata/tree/0ad1f3d24c201765f14a0946cff9b4547b2c0daf). Для веб-клиента / Web host only: `git restore --source=464a7bde8c67caf98a65a971fa8bc9856720941c --staged --worktree -- app/host app/desktop/harness-pin.json app/desktop/scripts app/desktop/strata-harness`. Затем / Then apply [index.json](index.json) in order. The desktop branch already includes all changes.
 
-40 файлов · 10 Engine, 5 Control, 25 Desktop. Номера внутри групп постоянны. Порядок применения задаёт [индекс](index.json). / Stable IDs, apply in manifest order.
+41 файла · 10 Engine, 5 Control, 26 Desktop. Номера внутри групп постоянны. Порядок применения задаёт [индекс](index.json). / Stable IDs, apply in manifest order.
 
 ## Engine
 
@@ -58,5 +58,6 @@
 | [23](desktop/23-memory-ledger.patch) | Локальная память проектов, обработка сжатия и навыки после трёх проверок / Local project memory, successful compaction hooks and evidence-based skills. |
 | [24](desktop/24-kilo-ultra.patch) | Kilo · Nemotron 3 Ultra 550B вместо Nano Omni / Replace Nano Omni with Ultra, migrate saved model selections. |
 | [25](desktop/25-memory-query.patch) | Один запрос кандидатов SQLite на ход / Reuse one scoped candidate set for both rankings in a turn. |
+| [26](desktop/26-window-caption.patch) | Панель заголовка Windows и штатные кнопки / Restore title bar, drag and shell controls on Windows. |
 
 Уже в main / Included upstream · [AVX1 PLE #5830](https://github.com/Niko1221/Strata/commit/dee9d8357) · [sm_61 INT8 #7775](https://github.com/Niko1221/Strata/commit/b569fd723). No duplicate patches. Windows packaging lives in legacy-p40/desktop/installer.

@@ -1,0 +1,7 @@
+.app:has(> .win-caption) { box-sizing:border-box; padding-top:32px; }
+.win-caption { display:flex; position:fixed; inset:0 0 auto; z-index:10000; height:32px; background:var(--st-bg); border-bottom:1px solid var(--st-hairline); user-select:none; }
+.win-caption > div { flex:1; padding-left:14px; font:12px/32px "Segoe UI",sans-serif; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
+.win-caption > button { display:grid; place-items:center; width:46px; height:31px; border:0; background:transparent; color:inherit; border-radius:0; }
+.win-caption > button:hover { background:color-mix(in srgb,currentColor 12%,transparent); }
+.win-caption > button:last-child:hover { background:#c42b1c; color:white; }
+.win-caption svg { width:12px; height:12px; stroke:currentColor; fill:none; }

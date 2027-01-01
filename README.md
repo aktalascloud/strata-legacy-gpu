@@ -2,9 +2,9 @@
 
 [Windows x64 Setup + SHA256SUMS](https://github.com/aktalascloud/strata-legacy-gpu/releases/latest) · [Русский](#русский) · [English](#english) · [Glimmer CUDA](legacy-p40/patches/engine/10-glimmer-dp4a.patch) · [Build](legacy-p40/desktop/installer/README.md) · [Upstream](https://github.com/Niko1221/Strata/tree/0ad1f3d24c201765f14a0946cff9b4547b2c0daf)
 
-**Desktop 0.2.48 r3 · Engine 0.1.100 · Windows x64 · Tesla P40 sm_61 · CUDA 12.9 · Ivy Bridge AVX/F16C**
+**Desktop 0.2.48 r4 · Engine 0.1.100 · Windows x64 · Tesla P40 sm_61 · CUDA 12.9 · Ivy Bridge AVX/F16C**
 
-[GGUF build / Сборка](legacy-p40/glimmer/) · [r3 · Raw data / Замеры](legacy-p40/research/glimmer-p40-0248-r3.json) · [r2](legacy-p40/research/glimmer-p40-0248-r2.json) · [r1](legacy-p40/research/glimmer-p40-0248.json) · [0.2.46](legacy-p40/research/glimmer-p40-0246.json) · [r5](legacy-p40/research/glimmer-p40-r5.json) · [r3](legacy-p40/research/glimmer-p40-r3.json) · [40 patches / Патчи](legacy-p40/patches/)
+[GGUF build / Сборка](legacy-p40/glimmer/) · [r3 · Raw data / Замеры](legacy-p40/research/glimmer-p40-0248-r3.json) · [r2](legacy-p40/research/glimmer-p40-0248-r2.json) · [r1](legacy-p40/research/glimmer-p40-0248.json) · [0.2.46](legacy-p40/research/glimmer-p40-0246.json) · [r5](legacy-p40/research/glimmer-p40-r5.json) · [r3](legacy-p40/research/glimmer-p40-r3.json) · [41 patches / Патчи](legacy-p40/patches/)
 
 [OpenUncensored BF16](https://huggingface.co/OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored/tree/efcdce88c6f18667ce7e03fc3b03a910c06586ef) · [GSQ-RCO IQ3_S](https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF/blob/910b6e20c9764098ef08b708df2e2be98a3c8394/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_S.gguf) · [DFlash2 Q4_K](https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF/blob/910b6e20c9764098ef08b708df2e2be98a3c8394/dflash-Muse-Glimmer-1.5-30B-Q4_K.gguf) · [mmproj Q8_0](https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF/blob/910b6e20c9764098ef08b708df2e2be98a3c8394/mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf)
 
@@ -28,9 +28,11 @@
 
 ## Русский
 
+**r4 · Окно Windows.** Вернулись заголовок и кнопки свернуть, развернуть, восстановить и закрыть. Перетаскивание и двойной щелчок работают через оболочку. При включённом трее крестик скрывает окно, модель остаётся загруженной.
+
 **r3 · Длинные запросы.** Для новых профилей Glimmer выбран блок префилла 1024. В четырёх запусках ABBA на одной Tesla P40 проверены 16 запросов без повторного использования префикса. Все итоговые ответы совпали. Время рассчитано по скорости движка без загрузки и API. Разница небольшая, на коротком вводе выигрыша нет. Выделено 256К, заполнение окна не проверялось.
 
-[40 патчей](legacy-p40/patches/) · Новые в r3 — память Desktop 23, Nemotron Ultra, одна выборка SQLite для двух этапов поиска и [явное отключение кэша Glimmer](https://github.com/Niko1221/Strata/pull/11603). Обновлены веб-клиент и Python Control, нативные бинарники из r2.
+[41 патч]](legacy-p40/patches/) · Новые в r3 — память Desktop 23, Nemotron Ultra, одна выборка SQLite для двух этапов поиска и [явное отключение кэша Glimmer](https://github.com/Niko1221/Strata/pull/11603). Обновлены веб-клиент и Python Control, нативные бинарники из r2.
 
 
 **Проверка r3.** На четырёх одинаковых запросах к API по 878 токенов повторно использовано 0, 877, 877 и 0 токенов при выключенном, включённом, включённом и выключенном кэше. На 300 синтетических записях поиск памяти занял в среднем 6,64 → 5,36 мс для короткого текста и 15,40 → 13,63 мс для длинного.
@@ -53,9 +55,11 @@
 
 ## English
 
+**r4 · Windows.** Restores the draggable title bar and minimize, maximize, restore and close buttons. With the tray enabled, closing hides the window and keeps the loaded model running.
+
 **r3 · Long prompts.** New Glimmer profiles use 1024-token prefill chunks. Four ABBA runs on a single Tesla P40 covered 16 uncached requests with matching final answers. Engine time is derived from rates and excludes loading and API overhead. Gains were modest and limited to longer prompts. The 256K window was allocated, not filled.
 
-[40 patches](legacy-p40/patches/) · r3 adds Desktop 23 memory, Nemotron Ultra, a shared SQLite candidate set per turn and [explicit cold Glimmer requests](https://github.com/Niko1221/Strata/pull/11603). Updated web client and Python Control with r2 native binaries.
+[41 patches](legacy-p40/patches/) · r3 adds Desktop 23 memory, Nemotron Ultra, a shared SQLite candidate set per turn and [explicit cold Glimmer requests](https://github.com/Niko1221/Strata/pull/11603). Updated web client and Python Control with r2 native binaries.
 
 
 **r3 checks.** Four identical 878-token API calls reused 0, 877, 877 and 0 tokens with caching off, on, on and off. With 300 synthetic records, memory lookup averaged 6.64 → 5.36 ms on short text and 15.40 → 13.63 ms on long text.

@@ -30,6 +30,8 @@ export function createAppUpdater({ env = process.env, fetcher = fetch, sleep = m
   /** The shell says an update is already running (409): an earlier press, or a job of an earlier host, started it. It is joined, not failed. */
   const alreadyRunning = error => error?.status === 409 && /already running/i.test(String(error?.message ?? ''));
   return {
+    windowState: () => call('/shell/window', 'GET', 5000),
+    windowAction: action => call('/shell/window?' + new URLSearchParams({action}), 'POST', 5000),
     openHelper: (sessionId, helperId, name) => call(
       `/shell/helper?${new URLSearchParams({ sessionId, helperId, name })}`, 'POST', 10_000,
       'The Strata app could not open the helper window',

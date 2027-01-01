@@ -2806,6 +2806,13 @@ async function api(req, res, path, method, url) {
     if (!shellNotifier || typeof b.title !== 'string') return json(res, 200, { shown: false });
     try { return json(res, 200, await shellNotifier.notify({ title: b.title, body: String(b.body ?? '') })); } catch { return json(res, 200, { shown: false }); }
   }
+  if (path === '/api/shell/window' && (method === 'GET' || method === 'POST')) {
+    const action = method === 'POST' ? (await readBody(req))?.action : null;
+    if (method === 'POST' && !['drag','minimize','toggle-maximize','close'].includes(action))
+      return error(res,400,'Unknown window action.');
+    try { return json(res,200,await appUi.windowControl(action)); }
+    catch { return error(res,503,'Desktop window unavailable.'); }
+  }
   if (path === '/api/shell/title' && method === 'POST') {
     const b = await readBody(req);
     if (!shellNotifier || typeof b.title !== 'string') return json(res, 200, { updated: false });

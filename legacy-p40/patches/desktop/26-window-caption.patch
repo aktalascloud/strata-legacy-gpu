@@ -1,0 +1,142 @@
+diff --git a/app/host/server/app-ui.mjs b/app/host/server/app-ui.mjs
+index 06567407b819c29e4c53a7836d319e2104a81b01..9a4917957643beaa75d6c3b4b79e9ad0ff360867 100644
+--- a/app/host/server/app-ui.mjs
++++ b/app/host/server/app-ui.mjs
+@@ -84,6 +84,11 @@ export function createAppUi({ env = process.env, shutdown = () => {}, open = ope
+     get mode() { return mode; },
+     /** What the page reads to decide what to show. */
+     state: () => ({ mode, reason, canQuit: mode === 'browser', appUpdate: mode === 'browser' || mode === null ? 'unavailable' : 'available' }),
++    async windowControl(action) {
++      const shell = mode === 'window' ? bridge ?? originalBridge : null;
++      if (!shell?.windowState) return {available:false};
++      return action ? shell.windowAction(action) : shell.windowState();
++    },
+     async openHelper(sessionId, helperId, name) {
+       const shell = mode === 'window' ? bridge ?? originalBridge : null;
+       return shell?.openHelper ? shell.openHelper(sessionId, helperId, name) : { opened: false };
+diff --git a/app/host/server/app-updater.mjs b/app/host/server/app-updater.mjs
+index 1a7754006b0446210cfe4c80918087c9f44ee2fe..791078f056c9079da9104d210452ab218f0c3592 100644
+--- a/app/host/server/app-updater.mjs
++++ b/app/host/server/app-updater.mjs
+@@ -30,6 +30,8 @@ export function createAppUpdater({ env = process.env, fetcher = fetch, sleep = m
+   /** The shell says an update is already running (409): an earlier press, or a job of an earlier host, started it. It is joined, not failed. */
+   const alreadyRunning = error => error?.status === 409 && /already running/i.test(String(error?.message ?? ''));
+   return {
++    windowState: () => call('/shell/window', 'GET', 5000),
++    windowAction: action => call('/shell/window?' + new URLSearchParams({action}), 'POST', 5000),
+     openHelper: (sessionId, helperId, name) => call(
+       `/shell/helper?${new URLSearchParams({ sessionId, helperId, name })}`, 'POST', 10_000,
+       'The Strata app could not open the helper window',
+diff --git a/app/host/server/index.mjs b/app/host/server/index.mjs
+index 20f85723627a1b7898a38f501e0e34fcd3ea27c3..822a738fd43638f62bb4d9736cc5ed6b66936331 100644
+--- a/app/host/server/index.mjs
++++ b/app/host/server/index.mjs
+@@ -2806,6 +2806,13 @@ async function api(req, res, path, method, url) {
+     if (!shellNotifier || typeof b.title !== 'string') return json(res, 200, { shown: false });
+     try { return json(res, 200, await shellNotifier.notify({ title: b.title, body: String(b.body ?? '') })); } catch { return json(res, 200, { shown: false }); }
+   }
++  if (path === '/api/shell/window' && (method === 'GET' || method === 'POST')) {
++    const action = method === 'POST' ? (await readBody(req))?.action : null;
++    if (method === 'POST' && !['drag','minimize','toggle-maximize','close'].includes(action))
++      return error(res,400,'Unknown window action.');
++    try { return json(res,200,await appUi.windowControl(action)); }
++    catch { return error(res,503,'Desktop window unavailable.'); }
++  }
+   if (path === '/api/shell/title' && method === 'POST') {
+     const b = await readBody(req);
+     if (!shellNotifier || typeof b.title !== 'string') return json(res, 200, { updated: false });
+diff --git a/app/host/src/app/App.tsx b/app/host/src/app/App.tsx
+index 91dff0a0df1fd7a5dd14c51bf92942b0647564bf..34157991d69a10bab75d6cd16c26c8f63af3693c 100644
+--- a/app/host/src/app/App.tsx
++++ b/app/host/src/app/App.tsx
+@@ -1,3 +1,4 @@
++import { WindowTitleBar } from '../components/WindowTitleBar';
+ import { tr } from '../lib/i18n';
+ /** App shell: routes, setup takeover, palette, toasts. */
+ import { useNative } from '../lib/native';
+@@ -102,6 +103,7 @@ function AppShell() {
+     const settingsCode = useLoadedModule(loadSettings, settingsWanted);
+     const routeShown = useDeferredValue(location.route);
+     return (<div className="app" data-rail={compact ? !navOpen : rail} data-layout={mobile ? 'mobile' : compact ? 'compact' : 'desktop'} data-nav-open={navOpen || undefined} data-focus={focus && location.route === 'chat' || undefined}>
++      <WindowTitleBar title={windowTitle}/>
+       <Sidebar containerRef={navRef}/>
+       {tr(navOpen && compact ? <button className="nav-scrim" tabIndex={-1} aria-hidden="true" aria-label={tr("Close navigation")} onClick={() => setNavOpen(false)}/> : null)}
+       <main className="main">
+diff --git a/app/host/src/components/WindowTitleBar.css b/app/host/src/components/WindowTitleBar.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..3d56e8dfc0aec1b3ffa453df7eb34c8d883ffcd3
+--- /dev/null
++++ b/app/host/src/components/WindowTitleBar.css
+@@ -0,0 +1,7 @@
++.app:has(> .win-caption) { box-sizing:border-box; padding-top:32px; }
++.win-caption { display:flex; position:fixed; inset:0 0 auto; z-index:10000; height:32px; background:var(--st-bg); border-bottom:1px solid var(--st-hairline); user-select:none; }
++.win-caption > div { flex:1; padding-left:14px; font:12px/32px "Segoe UI",sans-serif; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
++.win-caption > button { display:grid; place-items:center; width:46px; height:31px; border:0; background:transparent; color:inherit; border-radius:0; }
++.win-caption > button:hover { background:color-mix(in srgb,currentColor 12%,transparent); }
++.win-caption > button:last-child:hover { background:#c42b1c; color:white; }
++.win-caption svg { width:12px; height:12px; stroke:currentColor; fill:none; }
+diff --git a/app/host/src/components/WindowTitleBar.tsx b/app/host/src/components/WindowTitleBar.tsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..b2ece4a19c4695867affe54a5a17f0a7b572afd2
+--- /dev/null
++++ b/app/host/src/components/WindowTitleBar.tsx
+@@ -0,0 +1,40 @@
++import { useEffect, useState } from 'react';
++import { api } from '../lib/client';
++import './WindowTitleBar.css';
++
++type State = { available: boolean; platform: string; customChrome: boolean; maximized: boolean };
++const path = '/api/shell/window';
++
++export function WindowTitleBar({ title }: {title:string}) {
++  const [state, set] = useState<State>();
++  useEffect(() => {
++    if (!('__STRATA_WINDOW_TOKEN__' in window)) return;
++    let live = true;
++    const refresh = () => void api.get<State>(path).then(s => {if (live) set(s)}).catch(() => {});
++    refresh();
++    const changed = (event: Event) => set(s => s && {...s, maximized: (event as CustomEvent).detail.maximized});
++    window.addEventListener('strata:window-state', changed);
++    window.addEventListener('focus', refresh);
++    return () => {
++      live = false;
++      window.removeEventListener('strata:window-state', changed);
++      window.removeEventListener('focus', refresh);
++    };
++  }, []);
++  if (!state?.available || !state.customChrome || state.platform !== 'windows') return null;
++  const action = (action:string) => void api.post<State>(path,{action}).then(set).catch(()=>{});
++  const ru = !document.documentElement.lang.startsWith('en');
++  const toggle = state.maximized ? (ru?'Восстановить':'Restore') : (ru?'Развернуть':'Maximize');
++  return <header className="win-caption">
++    <div onMouseDown={e => {if (e.button===0) {e.preventDefault(); action(e.detail===2?'toggle-maximize':'drag')}}}>{title}</div>
++    <button type="button" title={ru?'Свернуть':'Minimize'} aria-label={ru?'Свернуть':'Minimize'} onClick={()=>action('minimize')}>
++      <svg viewBox="0 0 12 12"><path d="M1 6.5h10"/></svg>
++    </button>
++    <button type="button" title={toggle} aria-label={toggle} onClick={()=>action('toggle-maximize')}>
++      <svg viewBox="0 0 12 12"><path d={state.maximized?'M3.5 3V1.5h7v7H9M1.5 3.5h7v7h-7z':'M1.5 1.5h9v9h-9z'}/></svg>
++    </button>
++    <button type="button" title={ru?'Закрыть':'Close'} aria-label={ru?'Закрыть':'Close'} onClick={()=>action('close')}>
++      <svg viewBox="0 0 12 12"><path d="M1 1l10 10M1 11L11 1"/></svg>
++    </button>
++  </header>;
++}
+diff --git a/app/host/tests/app-ui.test.mjs b/app/host/tests/app-ui.test.mjs
+index e0aac18692883859ef56b5272979700787785c00..3613a197ee1cb247910905cf1765794a05a44b38 100644
+--- a/app/host/tests/app-ui.test.mjs
++++ b/app/host/tests/app-ui.test.mjs
+@@ -141,3 +141,14 @@ test('window-mode host over HTTP: Quit is refused; the shell (with its secret) r
+     assert.equal((await (await fetch(`${base}/api/app/mode`)).json()).reason, 'window-failed');
+   } finally { host.kill(); await rm(home, { recursive: true, force: true }); }
+ });
++
++test('window controls are forwarded to the current shell only in desktop mode', async () => {
++  const calls = [];
++  const bridge = {windowState: () => ({available:true}), windowAction: action => calls.push(action)};
++  for (const mode of ['browser','window']) {
++    const ui = createAppUi({env:{STRATA_UI_MODE:mode},createUpdater:()=>bridge});
++    assert.equal((await ui.windowControl()).available, mode==='window');
++    for (const action of ['minimize','toggle-maximize','close','drag']) await ui.windowControl(action);
++  }
++  assert.deepEqual(calls,['minimize','toggle-maximize','close','drag']);
++});
