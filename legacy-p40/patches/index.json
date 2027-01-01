@@ -37,7 +37,8 @@
     33,
     34,
     35,
-    36
+    36,
+    37
   ],
   "entries": [
     {
@@ -78,9 +79,9 @@
     },
     {
       "id": 7,
-      "patch": "engine/01-sm61-prefill-dp4a.patch",
-      "sha256": "b62ae6fccf2521755a6ccc333da013f2bcbaeddafb427558ba5dd61982451072",
-      "files": 6
+      "patch": "engine/01-prefill-fusion-threshold.patch",
+      "sha256": "d7c8c37fdad8ada3cbbe6c67d1b0338d3cffd5f143d148442ee87074c12099ce",
+      "files": 3
     },
     {
       "id": 8,
@@ -255,6 +256,12 @@
       "patch": "desktop/22-kilo-503.patch",
       "files": 3,
       "sha256": "7c1e413453635d1ecdeacc3eaecfbe021ca6bae4ca026718f2c76c767cbe2af2"
+    },
+    {
+      "id": 37,
+      "patch": "desktop/23-memory-ledger.patch",
+      "files": 7,
+      "sha256": "a7178cf8f2b47a8b0d6a7f741f80182cd935ed3c5bd287a901cca734b993b87c"
     }
   ],
   "host_base": "464a7bde8c67caf98a65a971fa8bc9856720941c",

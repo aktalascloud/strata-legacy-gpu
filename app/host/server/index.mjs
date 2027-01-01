@@ -272,13 +272,14 @@ const cognitiveMemoryStore = createCognitiveMemoryStore({ dataDir: store.DATA_DI
 const workspaceIndexManager = createWorkspaceIndexManager({ dataDir: store.DATA_DIR });
 
 function executeCognitiveMemoryTool(name, args = {}, fallbackWorkspace = WORKSPACE) {
-  const wsPath = typeof args.workspace_path === 'string' && args.workspace_path.trim() ? args.workspace_path.trim() : fallbackWorkspace;
+  const wsPath = fallbackWorkspace;
+  if (args.workspace_path && resolve(args.workspace_path)!==resolve(wsPath)) throw Error('Другой проект недоступен.');
   if (name === 'memory_remember') {
     const out = cognitiveMemoryStore.remember({
       title: args.title,
       content: args.content,
-      kind: args.kind ?? 'convention',
-      scope: args.scope ?? (wsPath ? 'workspace' : 'global'),
+      kind: ['skill','bugfix'].includes(args.kind) ? 'fact' : args.kind ?? 'convention',
+      scope: 'workspace',
       workspacePath: wsPath,
       citedFiles: Array.isArray(args.cited_files) ? args.cited_files : [],
       source: 'tool',
@@ -324,6 +325,7 @@ function executeCognitiveMemoryTool(name, args = {}, fallbackWorkspace = WORKSPA
 }
 
 const agent = createAgentBridge({
+  experience: cognitiveMemoryStore,
   contextOptimizer: optimizerSettings,
   compactSettings: () => compactionSettings(store.get().compaction),
   tools: () => agentTools.profileView(),
@@ -815,7 +817,8 @@ async function localMemoryTurn(options, raw, chatId) {
   const result = await runTurn({ ...options, message });
   if (!result?.error && !options.signal?.aborted) {
     try {
-      const saved = cognitiveMemoryStore.consolidateTurn({ userMessage: raw, workspacePath: folder });
+      const observed = cognitiveMemoryStore.ledger.begin({workspacePath:folder,chatId,message:raw});
+      const saved = observed?.saved.length ? observed.saved : cognitiveMemoryStore.consolidateTurn({ userMessage: raw, workspacePath: folder });
       if (!saved.length && !skipLearning(raw)) {
         saved.push(...await learnLocal(native.resolveInstance(options.nativeModelId ?? native.state().defaultId), folder, raw, options.history, options.signal));
       }
@@ -944,22 +947,13 @@ async function runRemoteTurn({ sessionId, selection, message, history, images = 
 
 /** One agent turn for a chat, streamed to the caller as the NDJSON frames the chat already renders. */
 async function runAgentTurn({ res, controller, chatId, body, message, workspaceId, images = [] }) {
-  const seenTools = [];
-  let assistantText = '';
   const write = frame => {
-    if (frame?.type === 'agent-tool' && frame.tool) {
-      const idx = seenTools.findIndex(t => t.id === frame.tool.id);
-      if (idx >= 0) seenTools[idx] = frame.tool;
-      else seenTools.push(frame.tool);
-    } else if (frame?.type === 'delta' && typeof frame.text === 'string') {
-      assistantText += frame.text;
-    }
     if (!res.writableEnded && !res.destroyed) res.write(`${JSON.stringify(frame)}\n`);
   };
   const cwd = chatFolders.get(chatId) ?? (workspaceId ? workspaces.find(w => w.id === workspaceId)?.path : null) ?? WORKSPACE;
   syncAgentSkills(workspaceId || 'root');
   const rawUserMessage = message;
-  let attachedFilesPresent = false;
+  let attachedFilesPresent = false, recorded = false;
   let choice, instance = null;
   if (body.remoteModel) {
     choice = { connectionId: String(body.remoteModel.connectionId), modelId: String(body.remoteModel.modelId) };
@@ -983,8 +977,8 @@ async function runAgentTurn({ res, controller, chatId, body, message, workspaceI
     if (!body.remoteModel && !error && !controller.signal.aborted && process.env.STRATA_AGENT_MEMORY !== '0') {
       setImmediate(() => {
         try {
-          if (images.length || attachedFilesPresent || skipLearning(rawUserMessage)) return;
-          const saved = cognitiveMemoryStore.consolidateTurn({ userMessage: rawUserMessage, assistantAnswer: assistantText, tools: seenTools, workspacePath: cwd });
+          if (recorded || images.length || attachedFilesPresent || skipLearning(rawUserMessage)) return;
+          const saved = cognitiveMemoryStore.consolidateTurn({ userMessage: rawUserMessage, workspacePath: cwd });
           if (!saved.length) void learnLocal(instance, cwd, rawUserMessage, body.history, controller.signal).catch(() => {});
 
         } catch { /* consolidation is best-effort */ }
@@ -995,23 +989,16 @@ async function runAgentTurn({ res, controller, chatId, body, message, workspaceI
     // "/goal ..." is the Harness's goal command (set, show, pause, resume, clear); everything else is a message.
     const attached = chatAttachments.take(chatId);
     attachedFilesPresent = !!attached.length;
+    const privateTurn = attachedFilesPresent || !!images.length || skipLearning(rawUserMessage);
+    const active = activeVisualTurns.get(chatId);
+    if (active) active.privateTurn = privateTurn;
     if (attached.length && !/^\//.test(message.trim())) message = withAttachments(message, attached);
-    // Cache-safe cross-session recall: attach standing conventions & relevant memories to Turn 1's user message, never mutating the root system prompt.
-    if (!body.remoteModel && process.env.STRATA_AGENT_MEMORY !== '0' && !/^\//.test(message.trim()) && !message.startsWith('SCRIPT:') && !agent.sessionOf(chatId)) {
-      try {
-        const recalled = cognitiveMemoryStore.recallForFirstTurn({ message: rawUserMessage, workspacePath: cwd });
-        if (recalled.block) {
-          message = `${message}\n\n${recalled.block}`;
-          write({ type: 'memories-used', memories: recalled.memories });
-        }
-      } catch { /* recall never blocks a turn */ }
-    }
     const goalLine = /^\/goal(?:\s+([\s\S]*))?$/i.exec(message.trim());
     const planLine = /^\/plan(?:\s+([\s\S]*))?$/i.exec(message.trim());
     const researchLine = /^\/research(?:\s+([\s\S]*))?$/i.exec(message.trim());
     // "/compact" summarises the older messages of this chat now (it used to go to the model as text, which answered it as a question).
     const compactLine = /^\/compact\s*$/i.test(message.trim());
-    const turnOptions = { chatId, message, workspacePath: cwd, choice, images, mode: typeof body.mode === 'string' ? body.mode : null, thinking: typeof body.thinking === 'string' ? body.thinking : null, thinkingBudget: Number.isFinite(body.thinkingBudget) ? body.thinkingBudget : 0, history: Array.isArray(body.history) ? body.history : [], onFrame: write, signal: controller.signal };
+    const turnOptions = { chatId, message, privateTurn, onRecorded: () => { recorded=true; }, workspacePath: cwd, choice, images, mode: typeof body.mode === 'string' ? body.mode : null, thinking: typeof body.thinking === 'string' ? body.thinking : null, thinkingBudget: Number.isFinite(body.thinkingBudget) ? body.thinkingBudget : 0, history: Array.isArray(body.history) ? body.history : [], onFrame: write, signal: controller.signal };
     const result = typeof body.planId === 'string' && body.message === '/plan start' ? await agent.planGoal({ ...turnOptions, planId: body.planId })
       : compactLine ? await agent.compactCommand(turnOptions)
       : researchLine ? await agent.researchCommand({ ...turnOptions, line: researchLine[1] ?? '' })
@@ -1531,9 +1518,8 @@ async function api(req, res, path, method, url) {
     const supplied = String(req.headers.authorization ?? '').replace(/^Bearer\s+/i, '').trim();
     if (!sameSecret(supplied, cognitiveMemoryToken)) return error(res, 401, 'Unauthorized memory call.');
     const body = await readBody(req);
-    const ctx = (body.sessionId && activeVisualTurns.get(body.sessionId))
-      ?? (latestVisualChatId && activeVisualTurns.get(latestVisualChatId))
-      ?? { workspacePath: WORKSPACE };
+    const ctx = activeVisualTurns.size===1 ? activeVisualTurns.values().next().value : null;
+    if (!ctx || ctx.remote || ctx.privateTurn || process.env.STRATA_AGENT_MEMORY==='0') return error(res,403,'Нет однозначного локального контекста.');
     try {
       const out = executeCognitiveMemoryTool(String(body.name ?? ''), body.args ?? {}, ctx.workspacePath);
       return json(res, 200, out);
@@ -1542,7 +1528,7 @@ async function api(req, res, path, method, url) {
     }
   }
   const resolveKnownWorkspace = (wsId, wsPath) => {
-    if (wsId) return workspaces.find(w => w.id === wsId)?.path ?? WORKSPACE;
+    if (wsId) return workspaces.find(w => w.id === wsId)?.path ?? (wsId==='root' ? WORKSPACE : null);
     if (typeof wsPath === 'string' && wsPath.trim()) {
       const target = resolve(wsPath.trim());
       const allowed = [resolve(WORKSPACE), ...workspaces.map(w => resolve(w.path))];
@@ -1558,7 +1544,12 @@ async function api(req, res, path, method, url) {
     const items = query.trim()
       ? cognitiveMemoryStore.recall({ query, workspacePath: wsPath, limit: Number(url.searchParams.get('limit') || 20), touch: false })
       : cognitiveMemoryStore.list({ workspacePath: wsPath, includeAllWorkspaces: url.searchParams.get('all') === '1', limit: Number(url.searchParams.get('limit') || 50) });
-    return json(res, 200, { memories: items });
+    return json(res, 200, { memories: items, journal: cognitiveMemoryStore.ledger.status(wsPath) });
+  }
+  if (path === '/api/memory/clear' && method === 'POST') {
+    if ((await readBody(req)).confirm!=='clear-all-memory') return error(res,400,'Подтвердите очистку.');
+    cognitiveMemoryStore.ledger.clear();
+    return json(res,200,{ok:true});
   }
   if (path === '/api/memory' && method === 'POST') {
     const body = await readBody(req);
@@ -1566,6 +1557,7 @@ async function api(req, res, path, method, url) {
     if (!wsPath) return error(res, 403, 'That folder is not in your workspaces.');
     try {
       const out = cognitiveMemoryStore.remember({
+        editId: body.editId ?? null,
         title: body.title,
         content: body.content,
         kind: body.kind ?? 'convention',
@@ -3002,6 +2994,7 @@ async function api(req, res, path, method, url) {
         for (const notice of skipped) res.write(`${JSON.stringify({ type: 'notice', ...notice })}\n`);
         latestVisualChatId = chatId;
         activeVisualTurns.set(chatId, {
+          remote: !!body.remoteModel, privateTurn: skipLearning(message),
           sessionId: chatId,
           workspacePath: turnCwd,
           mode: typeof body.mode === 'string' ? body.mode : 'manual',

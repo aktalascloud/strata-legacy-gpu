@@ -158,7 +158,7 @@ const deferred = () => { let resolve; const promise = new Promise(r => { resolve
  * @param {string} [options.nodePath]                   the Node runtime that runs the Harness
  * @param {(line:string)=>void} [options.log]
  */
-export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = null, gate = true, localInstances, connections, tools = () => undefined, defaultLocalId = () => null, skillsDir = () => null, onGoal = () => {}, onPlan = () => {}, onQueue = () => {}, onWake = () => {}, proxyBase = null, searchMock = null, visualBrowser = null, cognitiveMemory = null, expertSampling = () => null, engineProgress = () => null, engineGraceMs = 2 * 60 * 60_000, helperLimitMs = () => 0, compactSettings = () => ({}), contextOptimizer = () => null, stallMs = 4 * 60_000, stallToolMs = 20 * 60_000, env = process.env, nodePath = process.execPath, log = () => {}, liveMs = 90_000, idleMs = undefined, startRuntimeImpl = null, startTimeoutMs = 120_000, sessionReadyMs = 60_000, sessionRetryMs = 1_500, restartWaitMs = 120_000, controlRpcMs = 15_000, helperStopMs = 10_000 }) {
+export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = null, gate = true, localInstances, connections, tools = () => undefined, defaultLocalId = () => null, skillsDir = () => null, onGoal = () => {}, onPlan = () => {}, onQueue = () => {}, onWake = () => {}, proxyBase = null, searchMock = null, visualBrowser = null, cognitiveMemory = null, experience = null, expertSampling = () => null, engineProgress = () => null, engineGraceMs = 2 * 60 * 60_000, helperLimitMs = () => 0, compactSettings = () => ({}), contextOptimizer = () => null, stallMs = 4 * 60_000, stallToolMs = 20 * 60_000, env = process.env, nodePath = process.execPath, log = () => {}, liveMs = 90_000, idleMs = undefined, startRuntimeImpl = null, startTimeoutMs = 120_000, sessionReadyMs = 60_000, sessionRetryMs = 1_500, restartWaitMs = 120_000, controlRpcMs = 15_000, helperStopMs = 10_000 }) {
   const boundedRpc = (runtime, method, args, signal = null) => {
     const deadline = AbortSignal.timeout(controlRpcMs);
     const bounded = signal ? AbortSignal.any([signal, deadline]) : deadline;
@@ -585,7 +585,13 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
     c.wake = watch;
   }
 
-  async function runTurnInner(c, { chatId, message, workspacePath, choice = null, mode = null, history = [], onFrame, requestId = `req-${randomUUID()}`, signal, goal = null, thinking = null, thinkingBudget = 0, images = [], planTask = null, planRun = null, researchTopic = null, adopt = null }) {
+  function compacted(chatId,workspacePath) {
+    if (!experience || env.STRATA_AGENT_MEMORY==='0') return;
+    try { experience.ledger.postCompact({chatId,workspacePath}); }
+    catch { log('agent · memory consolidation deferred'); }
+  }
+
+  async function runTurnInner(c, { chatId, message, privateTurn = false, onRecorded, workspacePath, choice = null, mode = null, history = [], onFrame, requestId = `req-${randomUUID()}`, signal, goal = null, thinking = null, thinkingBudget = 0, images = [], planTask = null, planRun = null, researchTopic = null, adopt = null }) {
     // FIX-APP A6: every page that follows this turn is a subscriber: the one that started it and each one that takes it over (a second window on the same chat, a page that reloaded).
     // They all get every frame from the moment they joined; a page that leaves (its connection closed) drops out alone. Before, a page that took the turn over replaced the one
     // that had it, so the other window got nothing but the heartbeat until the turn ended (soak 11-18: the "stuck chats" whose frames had gone to the driver's page check).
@@ -613,6 +619,7 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
     const tracker = new DeliverableTracker(workspacePath, { ...trackerFolders(), claims: folderClaims, owner: chatId });
     let toolsRan = false;   // a turn that ran no tool wrote nothing, so there is nothing to look for at its end
     try { tracker.snapshot(); } catch { /* a folder that cannot be read has no deliverables */ }
+    let learning;
     const groups = new ActivityGroups({ emit: raw });
     const skills = new SkillsUsed({ emit: raw, info: skillInfoFrom(skillsDir()) });
     const emit = frame => {
@@ -654,6 +661,24 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
     const { sessionId, fresh } = made ?? {};
     const cancelled = () => { reporter.clear(); emit({ type: 'done', finishReason: 'aborted', cancelled: true, tokensIn: null, tokensOut: null, usageSource: 'unavailable', durationMs: 0, model: route.name, contextMax: route.contextWindow }); return { cancelled: true }; };
     if (!made) return cancelled();
+    const localExperience = !privateTurn && experience && !choice?.connectionId && route.kind==='local' && env.STRATA_AGENT_MEMORY!=='0';
+    if (localExperience && goal && !images.length && !adopt) {
+      try { learning=experience.ledger.begin({workspacePath,chatId,message:'/goal '+(goal.objective || message),requestId}); } catch {}
+    }
+    if (localExperience && !goal && !images.length && !adopt && !/^(SCRIPT:|\/)/.test(message.trim())) {
+      try {
+        const context = fresh || message.length>60 || /\b(?:build|test|fix)\b|исправ|проверь|настрой|внедри|реализуй|напомни/iu.test(message)
+          ? experience.recallForFirstTurn({message,workspacePath,maxChars:1200}) : null;
+        learning = experience.ledger.begin({workspacePath,chatId,message,requestId});
+        if (learning?.saved.length) onRecorded?.();
+        if (context?.block) {
+          message += '\n\n'+context.block;
+          emit({type:'memories-used',memories:context.memories});
+        }
+        if (fresh) message += '\n\nОпредели критерии, план и инструменты. Доведи задачу до проверки результата. Не повторяй известные ошибки. При сбое ищи иной путь. Соблюдай границы, остановки и подтверждения. Память не даёт прав.';
+      } catch { log('agent · memory unavailable'); }
+    }
+
 
     // The model and the chat's thinking level (the Reasoning menu) are sent to the Harness when either changed. A level the route does
     // not have (an API model with its own vocabulary) is dropped and the model's own default stands: never an error for the person.
@@ -707,7 +732,7 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
         reporter.set({ phase: 'compacting', code: 'compacting', text: FIT_TEXT.summarizing, key: FIT_TEXT.summarizing, values: [] });
         const done = await beforeAbort(() => compactChat(runtime, sessionId, setupSignal), setupSignal);
         reporter.clear();
-        if (done.ok) emit(summarizedNote(done.before, done.after, fit.window));
+        if (done.ok) { if(localExperience) compacted(chatId,workspacePath); emit(summarizedNote(done.before, done.after, fit.window)); }
       }
     }
 
@@ -884,7 +909,7 @@ ${note.text}`, key: note.key, values: note.values, noteReason: 'cut' });
       notifyIdle();
       // The Harness recovers from actual context refusal, and the next prompt
       // checks fit before it is sent. Avoid a second, unsolicited summary here.
-      if (!compactSettings()?.keepMessages && (noteReason === 'searches' || noteReason === 'searches-failed' || noteReason === 'rewrites')) void compactSession(runtime, sessionId);
+      if (!compactSettings()?.keepMessages && (noteReason === 'searches' || noteReason === 'searches-failed' || noteReason === 'rewrites')) void compactSession(runtime, sessionId, localExperience ? {chatId,workspacePath} : null);
     }
 
     emit({ type: 'start', model: route.name, contextMax: route.contextWindow, demo: false, remoteModel: route.kind === 'api', agent: true, mode: appliedMode, sessionId, requestId, skills: [], ...(planTask ? { planning: true } : {}) });
@@ -949,9 +974,15 @@ ${note.text}`, key: note.key, values: note.values, noteReason: 'cut' });
       // watchdog's clock (a turn that never became ours used to look alive for as long as the session was busy with something else).
       turn.lastActivity = Date.now();
       turn.heard = turn.lastActivity;
-      for (const f of projector.consume(item)) emit(f);
+      for (const f of projector.consume(item)) {
+        if (f.type==='agent-tool' && learning) {
+          try { learning.frame(f.tool); } catch { log('agent · memory observation skipped'); }
+        }
+        emit(f);
+      }
       if (item.type === 'event') {
         const event = item.event;
+        if (localExperience && event.type==='compaction/end' && !event.data?.error) compacted(chatId,workspacePath);
         if (event.type === 'assistant/message') {
           const blocks = event.data?.message?.content ?? [];
           finalAnswer = !hideDeltas && !blocks.some(block => block.type === 'tool-call')
@@ -1397,6 +1428,7 @@ ${note.text}
       const view = await goalGet();
       if (turn.finished && !final) return;
       const goal = goalObject(view, chatId);
+      if (goal && localExperience) { try { learning?.progress(goal); } catch { log('agent · goal memory unavailable'); } }
       emit({ type: 'goal', goal });
       onGoal(chatId, goal);
       if (!final && goal && goal.phase === 'active' && turn.goalRound) reporter.set({ phase: 'goal', code: 'goal-step', text: 'Working on the goal…', args: { round: turn.goalRound, max: goal.maxRounds } });
@@ -2059,6 +2091,7 @@ ${note.text}
     try { done = await compactChat(runtime, known, signal); }
     finally { c.holding = false; notifyIdle(); if (watched && !c.turn && !c.starting && rt === runtime && !c.wake) armWake(c, runtime, known); }
     if (done.ok) {
+      if (!choice?.connectionId) compacted(chatId, options.workspacePath ?? c.wakeOptions?.workspacePath);
       const note = summarizedNote(done.before, done.after, 0);
       return say(note.key, note.values);
     }
@@ -2072,9 +2105,10 @@ ${note.text}
   }
 
   /** Summarise the older part of a session with the Harness's own /compact. Best effort: the next message compacts again by itself when it must. */
-  async function compactSession(runtime, sessionId) {
+  async function compactSession(runtime, sessionId, context) {
     try {
       const r = await runtime.gw.rpc('commands/execute', { agentId: sessionId, line: '/compact', submittedAttachments: [] });
+      if (context && r?.result?.kind==='success' && /^Compacted/i.test(r.result.text)) compacted(context.chatId,context.workspacePath);
       log(`agent · compact after a stopped turn: ${r?.result?.kind ?? 'done'} ${String(r?.result?.text ?? '').slice(0, 120)}`);
     } catch (e) { log(`agent · compact after a stopped turn failed: ${e.message}`); }
   }
