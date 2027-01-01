@@ -25,6 +25,17 @@ if (Test-Path -LiteralPath $out) { throw 'Existing installer retained.' }
 if ((Get-FileHash -LiteralPath $manifest -Algorithm SHA256).Hash -ine $IntegritySha256) { throw 'The reviewed payload manifest changed.' }
 $launcher = Get-Content -LiteralPath (Join-Path $stage 'tools\start-desktop.ps1') -Raw
 if (-not $launcher.Contains($IntegritySha256.ToLowerInvariant())) { throw 'The launcher does not pin this integrity manifest.' }
+# Fail before NSIS compression when a profile or component changed after staging.
+$bundle = Get-Content -LiteralPath $manifest -Raw | ConvertFrom-Json
+$files = @($bundle.components) + @($bundle.external | Where-Object { $_.PSObject.Properties['sha256'] }) +
+  @([pscustomobject]@{path='app/strata-desktop.exe'; sha256=$bundle.desktop_sha256})
+foreach ($file in $files) {
+  $path = [IO.Path]::GetFullPath((Join-Path $stage $file.path))
+  if (-not $path.StartsWith($stage.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase) -or
+      (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ine $file.sha256) {
+    throw "Bundle file hash mismatch: $($file.path)"
+  }
+}
 $scanArgs = @((Join-Path $PSScriptRoot 'scan_payload.py'), $stage)
 foreach ($prefix in $scanPrefixes) { $scanArgs += @('--private-prefix',$prefix) }
 & (Join-Path $stage 'app\control\python\python.exe') -B @scanArgs
