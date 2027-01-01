@@ -1,0 +1,330 @@
+{
+  "model_sha256": "7c9669b08fd63c70f7a884585f80779531759b28a771047bf3825e25de3211c6",
+  "hardware": "Windows x64, dual E5-2697 v2, 256 GiB, Tesla P40 sm_61, CUDA 12.9.86",
+  "flags": "--ctx 262144 --kv q8_0 --kv-swa q8_0 --elastic 0 --cpu-ffn 0 --host-selector 0 --parallel 1 --suffix 0 --draft-k 7 --vision-mode cpu --mmproj-ram 1",
+  "model": "283 fitted Q4_K matrices from OpenUncensored BF16. Other 448 tensors from ISTA GSQ-RCO IQ3_S. DFlash2 Q4_K and mmproj Q8_0.",
+  "prompts": "for label,n,idx in [('warm',5,3),('short',32,19),('long',420,319),('short2',32,11),('long2',420,272)]:\n  prompt='Журнал испытаний. В каждой строке указаны номер, давление и предел.\\n'\n  for j in range(1,n+1):\n   limit=60+(j*7)%31\n   value=limit+(12 if idx==j else -(j%18+2))\n   prompt+=f'{j}: {value}/{limit} кПа\\n'\n  prompt+=f'Для строки {idx} выпиши давление, предел и их разность. Ответ дай одной строкой по-русски. Другие строки не проверяй.'",
+  "upstream": "0ad1f3d24c201765f14a0946cff9b4547b2c0daf",
+  "date": "2027-01-01",
+  "method": "Glimmer 0.1.100 native --jobs, greedy, low reasoning, 512 max output. One warmup per process. No prefix reuse. a=512 b=1024 prefill chunk, ABBA. Token-weighted engine rates. Seconds per request derived from rates, excluding loading, API and tokenization. No full-window test.",
+  "summary": {
+    "a_short": {
+      "prefill": 316.18,
+      "decode": 39.51,
+      "seconds": 5.2324
+    },
+    "a_long": {
+      "prefill": 275.19,
+      "decode": 33.27,
+      "seconds": 18.4543
+    },
+    "b_short": {
+      "prefill": 316.52,
+      "decode": 39.43,
+      "seconds": 5.2384
+    },
+    "b_long": {
+      "prefill": 280.58,
+      "decode": 34.16,
+      "seconds": 18.072
+    }
+  },
+  "runs": {
+    "a1": [
+      {
+        "id": "short",
+        "nan": false,
+        "decode_tok_s": 38.2929,
+        "pp_tok_s": 317.537,
+        "rounds": 29,
+        "drafts_accepted": 116,
+        "drafts_offered": 196,
+        "tokens_in": 474,
+        "tokens_out": 144,
+        "ids_sha256": "94828e4e98cbc3fa3a631c4de1087105980d3e381b63e9d7334ab6f9412394ad",
+        "answer": "Строка 19: давление 81 кПа, предел 69 кПа, разность 12 кПа."
+      },
+      {
+        "id": "long",
+        "nan": false,
+        "decode_tok_s": 31.9456,
+        "pp_tok_s": 279.318,
+        "rounds": 30,
+        "drafts_accepted": 109,
+        "drafts_offered": 203,
+        "tokens_in": 3966,
+        "tokens_out": 138,
+        "ids_sha256": "4bcbe33238eaaa29ce3feb60aadb656d8d66c766dd922571aa41026e0ee6ed47",
+        "answer": "Строка 319: давление 73 кПа, предел 61 кПа, разность 12 кПа."
+      },
+      {
+        "id": "short2",
+        "nan": false,
+        "decode_tok_s": 41.698,
+        "pp_tok_s": 317.729,
+        "rounds": 28,
+        "drafts_accepted": 124,
+        "drafts_offered": 189,
+        "tokens_in": 474,
+        "tokens_out": 151,
+        "ids_sha256": "6f11892aa95cf2beefaaa0e15792e83174a283548980897780eb0cd603f7f810",
+        "answer": "Строка 11: давление 87 кПа, предел 75 кПа, разность 12 кПа."
+      },
+      {
+        "id": "long2",
+        "nan": false,
+        "decode_tok_s": 36.5179,
+        "pp_tok_s": 279.073,
+        "rounds": 25,
+        "drafts_accepted": 107,
+        "drafts_offered": 168,
+        "tokens_in": 3966,
+        "tokens_out": 131,
+        "ids_sha256": "ee21dec90f05b5b93a79dfd8a5324336ecd1d7a9d0878344a339b560e6942583",
+        "answer": "Строка 272: давление 85 кПа, предел 73 кПа, разность 12 кПа."
+      }
+    ],
+    "b1": [
+      {
+        "id": "short",
+        "nan": false,
+        "decode_tok_s": 38.1928,
+        "pp_tok_s": 316.5,
+        "rounds": 29,
+        "drafts_accepted": 116,
+        "drafts_offered": 196,
+        "tokens_in": 474,
+        "tokens_out": 144,
+        "ids_sha256": "94828e4e98cbc3fa3a631c4de1087105980d3e381b63e9d7334ab6f9412394ad",
+        "answer": "Строка 19: давление 81 кПа, предел 69 кПа, разность 12 кПа."
+      },
+      {
+        "id": "long",
+        "nan": false,
+        "decode_tok_s": 31.6785,
+        "pp_tok_s": 281.965,
+        "rounds": 30,
+        "drafts_accepted": 109,
+        "drafts_offered": 203,
+        "tokens_in": 3966,
+        "tokens_out": 138,
+        "ids_sha256": "4bcbe33238eaaa29ce3feb60aadb656d8d66c766dd922571aa41026e0ee6ed47",
+        "answer": "Строка 319: давление 73 кПа, предел 61 кПа, разность 12 кПа."
+      },
+      {
+        "id": "short2",
+        "nan": false,
+        "decode_tok_s": 41.1137,
+        "pp_tok_s": 316.387,
+        "rounds": 28,
+        "drafts_accepted": 124,
+        "drafts_offered": 189,
+        "tokens_in": 474,
+        "tokens_out": 151,
+        "ids_sha256": "6f11892aa95cf2beefaaa0e15792e83174a283548980897780eb0cd603f7f810",
+        "answer": "Строка 11: давление 87 кПа, предел 75 кПа, разность 12 кПа."
+      },
+      {
+        "id": "long2",
+        "nan": false,
+        "decode_tok_s": 37.5806,
+        "pp_tok_s": 281.176,
+        "rounds": 24,
+        "drafts_accepted": 108,
+        "drafts_offered": 161,
+        "tokens_in": 3966,
+        "tokens_out": 131,
+        "ids_sha256": "ee21dec90f05b5b93a79dfd8a5324336ecd1d7a9d0878344a339b560e6942583",
+        "answer": "Строка 272: давление 85 кПа, предел 73 кПа, разность 12 кПа."
+      }
+    ],
+    "b2": [
+      {
+        "id": "short",
+        "nan": false,
+        "decode_tok_s": 37.8448,
+        "pp_tok_s": 316.102,
+        "rounds": 29,
+        "drafts_accepted": 116,
+        "drafts_offered": 196,
+        "tokens_in": 474,
+        "tokens_out": 144,
+        "ids_sha256": "94828e4e98cbc3fa3a631c4de1087105980d3e381b63e9d7334ab6f9412394ad",
+        "answer": "Строка 19: давление 81 кПа, предел 69 кПа, разность 12 кПа."
+      },
+      {
+        "id": "long",
+        "nan": false,
+        "decode_tok_s": 31.4295,
+        "pp_tok_s": 281.272,
+        "rounds": 30,
+        "drafts_accepted": 109,
+        "drafts_offered": 203,
+        "tokens_in": 3966,
+        "tokens_out": 138,
+        "ids_sha256": "4bcbe33238eaaa29ce3feb60aadb656d8d66c766dd922571aa41026e0ee6ed47",
+        "answer": "Строка 319: давление 73 кПа, предел 61 кПа, разность 12 кПа."
+      },
+      {
+        "id": "short2",
+        "nan": false,
+        "decode_tok_s": 40.6449,
+        "pp_tok_s": 317.079,
+        "rounds": 28,
+        "drafts_accepted": 124,
+        "drafts_offered": 189,
+        "tokens_in": 474,
+        "tokens_out": 151,
+        "ids_sha256": "6f11892aa95cf2beefaaa0e15792e83174a283548980897780eb0cd603f7f810",
+        "answer": "Строка 11: давление 87 кПа, предел 75 кПа, разность 12 кПа."
+      },
+      {
+        "id": "long2",
+        "nan": false,
+        "decode_tok_s": 37.2695,
+        "pp_tok_s": 277.942,
+        "rounds": 24,
+        "drafts_accepted": 108,
+        "drafts_offered": 161,
+        "tokens_in": 3966,
+        "tokens_out": 131,
+        "ids_sha256": "ee21dec90f05b5b93a79dfd8a5324336ecd1d7a9d0878344a339b560e6942583",
+        "answer": "Строка 272: давление 85 кПа, предел 73 кПа, разность 12 кПа."
+      }
+    ],
+    "a2": [
+      {
+        "id": "short",
+        "nan": false,
+        "decode_tok_s": 37.674,
+        "pp_tok_s": 316.639,
+        "rounds": 29,
+        "drafts_accepted": 116,
+        "drafts_offered": 196,
+        "tokens_in": 474,
+        "tokens_out": 144,
+        "ids_sha256": "94828e4e98cbc3fa3a631c4de1087105980d3e381b63e9d7334ab6f9412394ad",
+        "answer": "Строка 19: давление 81 кПа, предел 69 кПа, разность 12 кПа."
+      },
+      {
+        "id": "long",
+        "nan": false,
+        "decode_tok_s": 31.3127,
+        "pp_tok_s": 277.321,
+        "rounds": 30,
+        "drafts_accepted": 109,
+        "drafts_offered": 203,
+        "tokens_in": 3966,
+        "tokens_out": 138,
+        "ids_sha256": "4bcbe33238eaaa29ce3feb60aadb656d8d66c766dd922571aa41026e0ee6ed47",
+        "answer": "Строка 319: давление 73 кПа, предел 61 кПа, разность 12 кПа."
+      },
+      {
+        "id": "short2",
+        "nan": false,
+        "decode_tok_s": 40.4949,
+        "pp_tok_s": 312.871,
+        "rounds": 28,
+        "drafts_accepted": 124,
+        "drafts_offered": 189,
+        "tokens_in": 474,
+        "tokens_out": 151,
+        "ids_sha256": "6f11892aa95cf2beefaaa0e15792e83174a283548980897780eb0cd603f7f810",
+        "answer": "Строка 11: давление 87 кПа, предел 75 кПа, разность 12 кПа."
+      },
+      {
+        "id": "long2",
+        "nan": false,
+        "decode_tok_s": 33.986,
+        "pp_tok_s": 265.515,
+        "rounds": 25,
+        "drafts_accepted": 107,
+        "drafts_offered": 168,
+        "tokens_in": 3966,
+        "tokens_out": 131,
+        "ids_sha256": "ee21dec90f05b5b93a79dfd8a5324336ecd1d7a9d0878344a339b560e6942583",
+        "answer": "Строка 272: давление 85 кПа, предел 73 кПа, разность 12 кПа."
+      }
+    ]
+  },
+  "desktop_memory": {
+    "method": "300 synthetic project records. 4 x 40 calls per version per input, ABBA BAAB. Mean ms per batch normalized per call. Same injected text on every request. Local SQLite, not model inference.",
+    "32": {
+      "stock": [
+        6.873,
+        6.5824,
+        6.6654,
+        6.448
+      ],
+      "next": [
+        4.536,
+        6.2736,
+        4.4351,
+        6.1765
+      ]
+    },
+    "13224": {
+      "stock": [
+        15.4121,
+        15.3054,
+        15.57,
+        15.3265
+      ],
+      "next": [
+        13.3503,
+        13.0791,
+        15.0616,
+        13.0466
+      ]
+    }
+  },
+  "upstream_review": {
+    "since": "2026-12-31T11:36:24Z",
+    "main": "0ad1f3d24",
+    "P100": "5de6e6468",
+    "sm_61": "35f4deb0e",
+    "Strata_updated_PRs": 549,
+    "Strata_updated_issues": 870,
+    "applied": [
+      11603
+    ],
+    "already_present": [
+      12953,
+      12542
+    ],
+    "other_targets": {
+      "12499": "sm_86",
+      "11004": "sm_70",
+      "13053": "SYCL dual GPU",
+      "11028": "parallel slots",
+      "P100 #12": "MTP graphs",
+      "sm61 #24/25": "Turbo V2 for other engine paths"
+    }
+  },
+  "runtime_check": {
+    "Glimmer_chat_completions": {
+      "prompt_tokens": 878,
+      "cache_prompt": [
+        false,
+        true,
+        true,
+        false
+      ],
+      "cached_tokens": [
+        0,
+        877,
+        877,
+        0
+      ],
+      "expected_answer_13_count": 4
+    },
+    "free_routes_unauthenticated_7_plus_5": [
+      "upstage/solar-mini-4-5-free",
+      "reflection/beam-contributor",
+      "nvidia/nemotron-3.5-super-vl:free",
+      "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "nvidia/nemotron-3.5-lightning:free"
+    ],
+    "nano_omni_http": 503
+  }
+}

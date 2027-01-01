@@ -2,11 +2,20 @@
 
 [Windows x64 Setup + SHA256SUMS](https://github.com/aktalascloud/strata-legacy-gpu/releases/latest) · [Русский](#русский) · [English](#english) · [Glimmer CUDA](legacy-p40/patches/engine/10-glimmer-dp4a.patch) · [Build](legacy-p40/desktop/installer/README.md) · [Upstream](https://github.com/Niko1221/Strata/tree/0ad1f3d24c201765f14a0946cff9b4547b2c0daf)
 
-**Desktop 0.2.48 r2 · Engine 0.1.100 · Windows x64 · Tesla P40 sm_61 · CUDA 12.9 · Ivy Bridge AVX/F16C**
+**Desktop 0.2.48 r3 · Engine 0.1.100 · Windows x64 · Tesla P40 sm_61 · CUDA 12.9 · Ivy Bridge AVX/F16C**
 
-[GGUF build / Сборка](legacy-p40/glimmer/) · [r2 · Raw data / Замеры](legacy-p40/research/glimmer-p40-0248-r2.json) · [r1](legacy-p40/research/glimmer-p40-0248.json) · [0.2.46](legacy-p40/research/glimmer-p40-0246.json) · [r5](legacy-p40/research/glimmer-p40-r5.json) · [r3](legacy-p40/research/glimmer-p40-r3.json) · [37 patches / Патчи](legacy-p40/patches/)
+[GGUF build / Сборка](legacy-p40/glimmer/) · [r3 · Raw data / Замеры](legacy-p40/research/glimmer-p40-0248-r3.json) · [r2](legacy-p40/research/glimmer-p40-0248-r2.json) · [r1](legacy-p40/research/glimmer-p40-0248.json) · [0.2.46](legacy-p40/research/glimmer-p40-0246.json) · [r5](legacy-p40/research/glimmer-p40-r5.json) · [r3](legacy-p40/research/glimmer-p40-r3.json) · [40 patches / Патчи](legacy-p40/patches/)
 
 [OpenUncensored BF16](https://huggingface.co/OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored/tree/efcdce88c6f18667ce7e03fc3b03a910c06586ef) · [GSQ-RCO IQ3_S](https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF/blob/910b6e20c9764098ef08b708df2e2be98a3c8394/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_S.gguf) · [DFlash2 Q4_K](https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF/blob/910b6e20c9764098ef08b708df2e2be98a3c8394/dflash-Muse-Glimmer-1.5-30B-Q4_K.gguf) · [mmproj Q8_0](https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF/blob/910b6e20c9764098ef08b708df2e2be98a3c8394/mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf)
+
+| r3 · Glimmer · 256K Q8_0 · DFlash2 ×7 | 512 | 1024 |
+|---|---:|---:|
+| 3966 tokens · prefill tok/s | 275.19 | **280.58** |
+| 3966 tokens · decode tok/s | 33.27 | **34.16** |
+| 3966 tokens · engine s | 18.454 | **18.072** |
+| 474 tokens · prefill tok/s | 316.18 | 316.52 |
+| 474 tokens · decode tok/s | 39.51 | 39.43 |
+| 474 tokens · engine s | 5.232 | 5.238 |
 
 | Glimmer · P40 | r1 | r2 |
 |---|---:|---:|
@@ -19,8 +28,12 @@
 
 ## Русский
 
-**Ветка desktop** · 10 патчей движков, 4 управления моделями, 23 клиента. [Список и назначение](legacy-p40/patches/README.md). В [Setup r2](https://github.com/aktalascloud/strata-legacy-gpu/releases/latest) ещё нет Desktop 23. В исходниках убран отключённый эксперимент Q15. Быстрый путь Glimmer Q4_K сохранён.
+**r3 · Длинные запросы.** Для новых профилей Glimmer выбран блок префилла 1024. В четырёх запусках ABBA на одной Tesla P40 проверены 16 запросов без повторного использования префикса. Все итоговые ответы совпали. Время рассчитано по скорости движка без загрузки и API. Разница небольшая, на коротком вводе выигрыша нет. Выделено 256К, заполнение окна не проверялось.
 
+[40 патчей](legacy-p40/patches/) · Новые в r3 — память Desktop 23, Nemotron Ultra, одна выборка SQLite для двух этапов поиска и [явное отключение кэша Glimmer](https://github.com/Niko1221/Strata/pull/11603). Обновлены веб-клиент и Python Control, нативные бинарники из r2.
+
+
+**Проверка r3.** На четырёх одинаковых запросах к API по 878 токенов повторно использовано 0, 877, 877 и 0 токенов при выключенном, включённом, включённом и выключенном кэше. На 300 синтетических записях поиск памяти занял в среднем 6,64 → 5,36 мс для короткого текста и 15,40 → 13,63 мс для длинного.
 
 **r2 · Возврат к длинному чату.** При переключении между двумя диалогами по 3969 токенов Glimmer восстанавливает KV основной модели и DFlash2. На восьми возвратах в каждой сборке генерация ускорилась на 30%, полное время ответа уменьшилось на 21%. Бюджет ОЗУ остался 2048 МиБ. Патч работает на одной видеокарте при сохранении от 2048 токенов.
 
@@ -40,8 +53,12 @@
 
 ## English
 
-**Desktop branch** · [10 engine, 4 control and 23 client patches](legacy-p40/patches/README.md). Setup r2 predates Desktop 23. The source drops the disabled Q15 experiment and retains Glimmer Q4_K acceleration.
+**r3 · Long prompts.** New Glimmer profiles use 1024-token prefill chunks. Four ABBA runs on a single Tesla P40 covered 16 uncached requests with matching final answers. Engine time is derived from rates and excludes loading and API overhead. Gains were modest and limited to longer prompts. The 256K window was allocated, not filled.
 
+[40 patches](legacy-p40/patches/) · r3 adds Desktop 23 memory, Nemotron Ultra, a shared SQLite candidate set per turn and [explicit cold Glimmer requests](https://github.com/Niko1221/Strata/pull/11603). Updated web client and Python Control with r2 native binaries.
+
+
+**r3 checks.** Four identical 878-token API calls reused 0, 877, 877 and 0 tokens with caching off, on, on and off. With 300 synthetic records, memory lookup averaged 6.64 → 5.36 ms on short text and 15.40 → 13.63 ms on long text.
 
 **r2 · Long chat resume.** The single-GPU path now saves committed DFlash2 rows alongside target KV when parking at least 2048 tokens. The RAM cap stays at 2048 MiB. Across eight returns per build between two 3969-token conversations, decode improved 30% and wall time fell 21%.
 
@@ -87,8 +104,8 @@ Swift · [HybridSpec](legacy-p40/research/swift-0235-repeat.json) · [Fusion](le
 | [Solar Mini 4.5](https://artificialanalysis.ai/models/solar-mini-4-5) | AA 22.76 | Аналитик / Analyst |
 | [Beam 1.0](https://artificialanalysis.ai/models/reflection-beam) · Contributor | AA 15.40 | Критик / Critic |
 | [Nemotron 3.5 Super VL](https://artificialanalysis.ai/models/nemotron-3-5-super-vl) | AA 12.51 | Проверяющий / Reviewer |
+| [Nemotron 3 Ultra 550B](https://artificialanalysis.ai/models/nemotron-3-ultra-550b-a55b) | HLE 28.4% | Исследователь / Researcher |
 | [Nemotron 3.5 Lightning](https://artificialanalysis.ai/models/nemotron-3-5-lightning) | HLE 10.57% | Архитектор / Architect |
-| [Nemotron 3 Nano Omni Reasoning](https://artificialanalysis.ai/models/nemotron-3-nano-omni-30b-a3b) | HLE 4.82% | Исследователь / Researcher |
 
 Beam Contributor может использовать запросы и ответы для обучения. / Beam Contributor may use inputs and outputs for training.
 

@@ -1,0 +1,58 @@
+diff --git a/app/host/server/freellm-catalog.json b/app/host/server/freellm-catalog.json
+index 7ea80890b9019c2827092b343bc422d6dd035bf9..3794c81f620fff6ed0fb48695e1153dc8d11fc6a 100644
+--- a/app/host/server/freellm-catalog.json
++++ b/app/host/server/freellm-catalog.json
+@@ -4,8 +4,8 @@
+     {"id": "upstage/solar-mini-4-5-free", "name": "Solar Mini 4.5 · AA 22.76", "mark": "☀", "recommended": {"temperature": 1, "max_tokens": 8192}, "role": "Аналитик"},
+     {"id": "reflection/beam-contributor", "name": "Beam 1.0 Contributor · AA 15.40", "mark": "◆", "recommended": {"temperature": 1, "max_tokens": 8192}, "role": "Критик"},
+     {"id": "nvidia/nemotron-3.5-super-vl:free", "name": "Nemotron 3.5 Super VL · AA 12.51", "mark": "◉", "recommended": {"temperature": 1, "max_tokens": 8192, "top_p": 0.95, "visionTemperature": 0.6}, "role": "Проверяющий"},
+-    {"id": "nvidia/nemotron-3.5-lightning:free", "name": "Nemotron 3.5 Lightning · HLE 10.57%", "mark": "ϟ", "recommended": {"temperature": 1, "max_tokens": 8192, "top_p": 0.95}, "replaces": "nvidia/nemotron-3-ultra-550b-a55b:free", "role": "Архитектор"},
+-    {"id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", "name": "Nemotron 3 Nano Omni · HLE 4.82%", "mark": "✦", "recommended": {"temperature": 1, "max_tokens": 8192, "top_p": 0.95}, "role": "Исследователь"}
++    {"id": "nvidia/nemotron-3-ultra-550b-a55b:free", "name": "Nemotron 3 Ultra 550B · HLE 28.4%", "mark": "✦", "recommended": {"temperature": 1, "max_tokens": 8192, "top_p": 0.95}, "replaces": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", "role": "Исследователь"},
++    {"id": "nvidia/nemotron-3.5-lightning:free", "name": "Nemotron 3.5 Lightning · HLE 10.57%", "mark": "ϟ", "recommended": {"temperature": 1, "max_tokens": 8192, "top_p": 0.95}, "role": "Архитектор"}
+   ],
+   "orchestrators": [
+     "glimmer-open-gsq",
+diff --git a/app/host/tests/freellm-swarm.test.mjs b/app/host/tests/freellm-swarm.test.mjs
+index 821820c99eee3541389bf9a67734f0993b728719..7143c4c331f1383f65626aa8919b33d94b5918eb 100644
+--- a/app/host/tests/freellm-swarm.test.mjs
++++ b/app/host/tests/freellm-swarm.test.mjs
+@@ -19,14 +19,14 @@ const selection = allFree.slice(0, 3);
+ test('an existing FreeLLM connection can use the replacement for an unavailable model', t => {
+   const directory = mkdtempSync(join(tmpdir(), 'strata-swarm-replacement-'));
+   t.after(() => rmSync(directory, { recursive: true, force: true }));
+-  const old = { id: 'nvidia/nemotron-3-ultra-550b-a55b:free', name: 'Old entry', vision: true, contextMax: 123 };
++  const old = { id: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free', name: 'Old entry', vision: true, contextMax: 123 };
+   const free = { id: 'saved-free', kind: 'provider', provider: 'freellm', protocol: 'openai-chat', baseUrl: FREELLM_URL, apiKey: '', models: [old, {id:'reflection/beam-contributor', name:'Beam'}, {id:'prime-intellect/intellect-4:free'}, {id:'meta/muse-ember-1.1:free'}] };
+   const other = { id: 'custom', kind: 'custom', models: [old] };
+   writeFileSync(join(directory, 'model-providers.json'), JSON.stringify([free, other]));
+   const providers = createModelProviders({ directory });
+   const [saved, custom] = providers.list().connections;
+   assert.equal(saved.id, free.id);
+-  assert.equal(saved.models[0].id, 'nvidia/nemotron-3.5-lightning:free');
++  assert.equal(saved.models[0].id, 'nvidia/nemotron-3-ultra-550b-a55b:free');
+   assert.equal(saved.models[1].id, 'reflection/beam-contributor');
+   assert.equal(saved.models.length, 2);
+   assert.equal(saved.models[0].vision, null);
+@@ -118,7 +118,7 @@ test('swarm accepts distinct saved FreeLLM models at the official endpoint only'
+   const local = {connectionId:'@local',modelId:'glimmer-open-gsq'};
+   assert.equal(selectSwarmHelpers([...allFree.slice(1),local], {resolve}, {model:local.modelId}).length, 5);
+   assert.throws(() => selectSwarmHelpers([...allFree,local], { resolve }), /up to 5/);
+-  assert.equal(selectSwarmHelpers(allFree.slice(1,5), { resolve }).at(-1).role, 'Исследователь');
++  assert.deepEqual(selectSwarmHelpers(allFree.slice(3), { resolve }).map(h=>h.role), ['Исследователь', 'Архитектор']);
+   assert.equal(selectSwarmHelpers(allFree.slice(0,1), { resolve })[0].role, 'Аналитик');
+   assert.throws(() => selectSwarmHelpers([selection[0], selection[0]], { resolve }), /distinct/);
+   assert.throws(() => selectSwarmHelpers([{ connectionId: 'kilo', modelId: 'paid' }], { resolve }), /distinct/);
+diff --git a/app/host/tests/freellm.test.mjs b/app/host/tests/freellm.test.mjs
+index dc1fde655cf66fcf04aa46c2372f4085bd3736e6..f72ff900f8658c0ccd11c479a9bfba77a1fa6aef 100644
+--- a/app/host/tests/freellm.test.mjs
++++ b/app/host/tests/freellm.test.mjs
+@@ -103,7 +103,7 @@ test('a Harness agent turn reaches an anonymous model without the placeholder to
+ });
+ 
+ test('only the five ranked Kilo routes are offered in benchmark order', () => {
+-  assert.deepEqual(FREELLM_MODELS, ["upstage/solar-mini-4-5-free", "reflection/beam-contributor", "nvidia/nemotron-3.5-super-vl:free", "nvidia/nemotron-3.5-lightning:free", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"]);
++  assert.deepEqual(FREELLM_MODELS, ["upstage/solar-mini-4-5-free", "reflection/beam-contributor", "nvidia/nemotron-3.5-super-vl:free", "nvidia/nemotron-3-ultra-550b-a55b:free", "nvidia/nemotron-3.5-lightning:free"]);
+ });
+ 
+ test('FreeLLM settings survive restart and isolate model parameters, helper opt-in and planning', async t => {

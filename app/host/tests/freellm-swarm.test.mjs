@@ -19,14 +19,14 @@ const selection = allFree.slice(0, 3);
 test('an existing FreeLLM connection can use the replacement for an unavailable model', t => {
   const directory = mkdtempSync(join(tmpdir(), 'strata-swarm-replacement-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
-  const old = { id: 'nvidia/nemotron-3-ultra-550b-a55b:free', name: 'Old entry', vision: true, contextMax: 123 };
+  const old = { id: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free', name: 'Old entry', vision: true, contextMax: 123 };
   const free = { id: 'saved-free', kind: 'provider', provider: 'freellm', protocol: 'openai-chat', baseUrl: FREELLM_URL, apiKey: '', models: [old, {id:'reflection/beam-contributor', name:'Beam'}, {id:'prime-intellect/intellect-4:free'}, {id:'meta/muse-ember-1.1:free'}] };
   const other = { id: 'custom', kind: 'custom', models: [old] };
   writeFileSync(join(directory, 'model-providers.json'), JSON.stringify([free, other]));
   const providers = createModelProviders({ directory });
   const [saved, custom] = providers.list().connections;
   assert.equal(saved.id, free.id);
-  assert.equal(saved.models[0].id, 'nvidia/nemotron-3.5-lightning:free');
+  assert.equal(saved.models[0].id, 'nvidia/nemotron-3-ultra-550b-a55b:free');
   assert.equal(saved.models[1].id, 'reflection/beam-contributor');
   assert.equal(saved.models.length, 2);
   assert.equal(saved.models[0].vision, null);
@@ -118,7 +118,7 @@ test('swarm accepts distinct saved FreeLLM models at the official endpoint only'
   const local = {connectionId:'@local',modelId:'glimmer-open-gsq'};
   assert.equal(selectSwarmHelpers([...allFree.slice(1),local], {resolve}, {model:local.modelId}).length, 5);
   assert.throws(() => selectSwarmHelpers([...allFree,local], { resolve }), /up to 5/);
-  assert.equal(selectSwarmHelpers(allFree.slice(1,5), { resolve }).at(-1).role, 'Исследователь');
+  assert.deepEqual(selectSwarmHelpers(allFree.slice(3), { resolve }).map(h=>h.role), ['Исследователь', 'Архитектор']);
   assert.equal(selectSwarmHelpers(allFree.slice(0,1), { resolve })[0].role, 'Аналитик');
   assert.throws(() => selectSwarmHelpers([selection[0], selection[0]], { resolve }), /distinct/);
   assert.throws(() => selectSwarmHelpers([{ connectionId: 'kilo', modelId: 'paid' }], { resolve }), /distinct/);

@@ -38,7 +38,10 @@
     34,
     35,
     36,
-    37
+    37,
+    38,
+    39,
+    40
   ],
   "entries": [
     {
@@ -262,6 +265,24 @@
       "patch": "desktop/23-memory-ledger.patch",
       "files": 7,
       "sha256": "a7178cf8f2b47a8b0d6a7f741f80182cd935ed3c5bd287a901cca734b993b87c"
+    },
+    {
+      "id": 38,
+      "patch": "control/05-glimmer-cold.patch",
+      "files": 2,
+      "sha256": "78ad60bcac21933d7b81b190c01a0fec8985c38727a7db1fec104c87f13df9ff"
+    },
+    {
+      "id": 39,
+      "patch": "desktop/24-kilo-ultra.patch",
+      "files": 3,
+      "sha256": "a3fffa803d8181737c25d3730857e6bc256d83f49cab0007cab775268423bec7"
+    },
+    {
+      "id": 40,
+      "patch": "desktop/25-memory-query.patch",
+      "files": 1,
+      "sha256": "6198e423cc72c8fe7544911f75c7808348ee8a602da71126508b564c737d9a0a"
     }
   ],
   "host_base": "464a7bde8c67caf98a65a971fa8bc9856720941c",

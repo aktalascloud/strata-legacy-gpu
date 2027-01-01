@@ -46,7 +46,7 @@ def glimmer_profile(root, model_dir, libraries=None):
     subprocess.run([str(engine), '--export-tokenizer', str(model), str(tok)], env=env, check=True)
     flags = ['--model', str(model), '--ctx', '262144', '--parallel', '1', '--kv', 'q8_0',
              '--kv-swa', 'q8_0', '--elastic', '0', '--cpu-ffn', '0', '--host-selector', '0',
-             '--prefill-chunk', '512', '--suffix', '0']
+             '--prefill-chunk', '1024', '--suffix', '0']
     profile = install / f'strata-{GLIMMER_ID}.json'
     cfg = dict(exe='component:strata-glimmer', family='glimmer', arch='muse-glimmer',
                model_name=GLIMMER_ID, display_name='Muse Glimmer 1.5 30B Open GSQ-RCO',

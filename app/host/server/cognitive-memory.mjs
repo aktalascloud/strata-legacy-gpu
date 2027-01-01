@@ -395,12 +395,17 @@ export function createCognitiveMemoryStore({ dataDir }) {
     return { action: 'created', memory: hydrateRow(stmtById.get(id), workspacePath), ...(discarded.length ? { discarded } : {}) };
   }
 
-  function recall({ query = '', workspacePath = '', kind = null, limit = 6, touch = true } = {}) {
+  function recall(options) {
+    return rank(options);
+  }
+
+  function rank({ query = '', workspacePath = '', kind = null, limit = 6, touch = true } = {}, snapshot) {
     if (!hasDb()) return [];
     const { stmtCandidates, stmtBumpUse } = ensureDb();
     const wsKey = normalizeWorkspaceKey(workspacePath);
     const maxOut = Math.max(1, Math.min(25, Number(limit) || 6));
-    const candidates = stmtCandidates.all(wsKey).filter(r => !kind || r.kind === kind);
+    const rows = snapshot ?? stmtCandidates.all(wsKey);
+    const candidates = kind ? rows.filter(r => r.kind === kind) : rows;
     if (!candidates.length) return [];
 
     const trimmedQuery = String(query ?? '').trim();
@@ -504,10 +509,13 @@ export function createCognitiveMemoryStore({ dataDir }) {
    * leaving the root `<|im_start|>system` prompt byte-identical across sessions.
    */
   function recallForFirstTurn({ message = '', workspacePath = '', maxChars = 2200 } = {}) {
-    const standing = recall({ query: '', workspacePath, limit: 4, touch: false })
+    if (!hasDb()) return { block: '', memories: [] };
+    // Both rankings cover the same workspace and turn. Keep no rows across requests.
+    const rows = ensureDb().stmtCandidates.all(normalizeWorkspaceKey(workspacePath));
+    const standing = rank({ workspacePath, limit: 4, touch: false }, rows)
       .filter(m => m.kind === 'convention' || m.kind === 'preference' || m.kind === 'architecture');
     const queryHits = String(message ?? '').trim()
-      ? recall({ query: message, workspacePath, limit: 5, touch: true })
+      ? rank({ query: message, workspacePath, limit: 5, touch: true }, rows)
       : [];
     const seen = new Set();
     const merged = [];

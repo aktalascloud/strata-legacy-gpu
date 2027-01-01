@@ -185,6 +185,15 @@ class ServeParityTest(unittest.TestCase):
         self.assertIn(200001, eng.batch_eos_ids)
         self.assertEqual(eng.batch_eos_ids, svc.stop_ids)
 
+    def test_muse_only_disables_prompt_reuse_on_explicit_false(self):
+        from serve import server
+        keys = server.StrataEngine.sampling_keys
+        for args in ({}, {"cache_prompt": True}, {"cache_prompt": None}):
+            self.assertNotIn("cache_prompt=", keys(args, muse=True))
+        cold = keys({"cache_prompt": False, "temperature": 0.8}, muse=True)
+        self.assertIn("cache_prompt=0", cold.split())
+        self.assertIn("temperature=0.8", cold.split())
+
     def test_muse_sampling_keys_include_penalties_and_unclamped_top_k(self):
         from serve import server
         keys = server.StrataEngine.sampling_keys(

@@ -103,7 +103,7 @@ test('a Harness agent turn reaches an anonymous model without the placeholder to
 });
 
 test('only the five ranked Kilo routes are offered in benchmark order', () => {
-  assert.deepEqual(FREELLM_MODELS, ["upstage/solar-mini-4-5-free", "reflection/beam-contributor", "nvidia/nemotron-3.5-super-vl:free", "nvidia/nemotron-3.5-lightning:free", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"]);
+  assert.deepEqual(FREELLM_MODELS, ["upstage/solar-mini-4-5-free", "reflection/beam-contributor", "nvidia/nemotron-3.5-super-vl:free", "nvidia/nemotron-3-ultra-550b-a55b:free", "nvidia/nemotron-3.5-lightning:free"]);
 });
 
 test('FreeLLM settings survive restart and isolate model parameters, helper opt-in and planning', async t => {
