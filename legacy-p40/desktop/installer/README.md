@@ -1,4 +1,4 @@
-# Windows Setup 0.2.48 r1 for Tesla P40
+# Windows Setup 0.2.48 r2 for Tesla P40
 
 The installer bundles Desktop 0.2.48 (web host and Harness based on 0.2.44), the main 0.1.100 Pascal CUDA 12.9 engines, CPU vision, Control and Harness. It uses local model files. A clean installation registers the Windows sign-in entry and loads the selected model.
 

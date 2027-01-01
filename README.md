@@ -2,24 +2,28 @@
 
 [Windows x64 Setup + SHA256SUMS](https://github.com/aktalascloud/strata-legacy-gpu/releases/latest) · [Русский](#русский) · [English](#english) · [CUDA patch](legacy-p40/patches/engine/03-p40-hc-wide.patch) · [Build](legacy-p40/desktop/installer/README.md) · [Upstream](https://github.com/Niko1221/Strata/tree/0ad1f3d24c201765f14a0946cff9b4547b2c0daf)
 
-**Desktop 0.2.48 r1 · Engine 0.1.100 · Windows x64 · Tesla P40 sm_61 · CUDA 12.9 · Ivy Bridge AVX/F16C**
+**Desktop 0.2.48 r2 · Engine 0.1.100 · Windows x64 · Tesla P40 sm_61 · CUDA 12.9 · Ivy Bridge AVX/F16C**
 
-[GGUF build / Сборка](legacy-p40/glimmer/) · [0.2.48 · Raw data / Замеры](legacy-p40/research/glimmer-p40-0248.json) · [0.2.46](legacy-p40/research/glimmer-p40-0246.json) · [r5](legacy-p40/research/glimmer-p40-r5.json) · [r3](legacy-p40/research/glimmer-p40-r3.json) · [33 patches](legacy-p40/patches/index.json)
+[GGUF build / Сборка](legacy-p40/glimmer/) · [r2 · Raw data / Замеры](legacy-p40/research/glimmer-p40-0248-r2.json) · [r1](legacy-p40/research/glimmer-p40-0248.json) · [0.2.46](legacy-p40/research/glimmer-p40-0246.json) · [r5](legacy-p40/research/glimmer-p40-r5.json) · [r3](legacy-p40/research/glimmer-p40-r3.json) · [36 patches](legacy-p40/patches/index.json)
 
 [OpenUncensored BF16](https://huggingface.co/OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored/tree/efcdce88c6f18667ce7e03fc3b03a910c06586ef) · [GSQ-RCO IQ3_S](https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF/blob/910b6e20c9764098ef08b708df2e2be98a3c8394/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_S.gguf) · [DFlash2 Q4_K](https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF/blob/910b6e20c9764098ef08b708df2e2be98a3c8394/dflash-Muse-Glimmer-1.5-30B-Q4_K.gguf) · [mmproj Q8_0](https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF/blob/910b6e20c9764098ef08b708df2e2be98a3c8394/mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf)
 
-| P40 · two alternating 3969-token chats | Cached tokens | Prefill s | Decode tok/s | Total s |
-|---|---:|---:|---:|---:|
-| 0.1.100 before patch 14 | 140 | 16.57 | 31.81 | 21.41 |
-| **0.1.100 with patch 14** | **3954** | **0.19** | **23.19** | **6.99** |
+| Glimmer · P40 | r1 | r2 |
+|---|---:|---:|
+| Long chat resume · decode tok/s | 24.34 | **31.68** |
+| Long chat resume · wall s | 6.68 | **5.28** |
+| Short chat resume · wall s | 5.29 | 5.75 |
+| Cold · prefill tok/s, cooldown | 281.52 | 281.68 |
+| Cold · decode tok/s, cooldown | 36.7 | 36.68 |
+| Cold · wall s, cooldown | 11.73 | 11.73 |
 
 ## Русский
 
-**Длинные чаты** · Возврат к диалогу в 3,06 раза быстрее на этих запросах. При смене ветки движок сохраняет KV в ОЗУ даже при общем заголовке. Лимит 2048 МиБ. Новая логика включается при замене от 2048 токенов и совпадении до половины предыдущей ветки. На восьми возвратах префилл стал быстрее, генерация после восстановления замедлилась. Все проверяемые числа верны, последовательности токенов могут отличаться. Короткие чаты не ускорились (5,37 → 5,68 с).
+**r2 · Возврат к длинному чату.** При переключении между двумя диалогами по 3969 токенов Glimmer восстанавливает KV основной модели и DFlash2. На восьми возвратах в каждой сборке генерация ускорилась на 30%, полное время ответа уменьшилось на 21%. Бюджет ОЗУ остался 2048 МиБ. Патч работает на одной видеокарте при сохранении от 2048 токенов.
 
-**Без кэша** · 35,16 токена/с генерации. Стабильного прироста относительно 0.1.98 нет. Окно 256К выделено, использованы запросы на 474 и 3966 токенов. Профиль DFlash2 ×7, префилл 512, Q8_0, CPU Vision до 16 потоков.
+**Границы замера.** Холодные запросы на 474 и 3966 токенов. В первой серии без охлаждения r2 проиграла 36,40 → 34,66 токена/с. В таблице холодные результаты повторной серии после охлаждения. В первом сравнении короткие переключения замедлились. Все числовые ответы верны, последовательности токенов при восстановлении могут отличаться. 256К выделено, полное заполнение не проверялось.
 
-**Windows** · Оболочка и движки из main 0ad1f3d24. Веб-клиент и Harness на базе 0.2.44 с [патчами](legacy-p40/patches/). Исправлен запуск без BMI2, добавлен нативный опрос оборудования и уточнён расчёт токенов прямоугольных изображений по [PR #12542](https://github.com/Niko1221/Strata/pull/12542).
+**Windows** · Оболочка и движки на базе 0ad1f3d24. Веб-клиент и Harness на базе 0.2.44 с [патчами](legacy-p40/patches/). [PR #12953](https://github.com/Niko1221/Strata/pull/12953) добавляет счётчики кэша. При HTTP 503 Рой может передать задачу другому выбранному участнику до начала вывода.
 
 **Muse Glimmer 1.5 30B OpenUncensored** · Для установки выберите папку с `Muse-Glimmer-Open-GSQ-RCO.gguf`. Положите рядом DFlash2 Q4_K и mmproj Q8_0. Setup не содержит весов. Поддержка Swift Qwen4 сохранена.
 
@@ -33,11 +37,11 @@
 
 ## English
 
-**Switching long chats** · 3.06× faster end to end on this alternating workload. A shared template header no longer prevents parking an old KV branch in up to 2048 MiB of RAM. The additional path requires at least 2048 replaced tokens and at most half overlap. Eight returns per build. Prefill savings outweighed slower decode. All numeric answers matched, generated IDs can differ. Short switches went from 5.37 to 5.68 seconds.
+**r2 · Long chat resume.** The single-GPU path now saves committed DFlash2 rows alongside target KV when parking at least 2048 tokens. The RAM cap stays at 2048 MiB. Across eight returns per build between two 3969-token conversations, decode improved 30% and wall time fell 21%.
 
-**Uncached** · 35.16 decode tokens/s, no consistent gain over 0.1.98. 256K allocated, 474 and 3966 tokens exercised. DFlash2 ×7, prefill 512, Q8_0, up to 16 CPU vision threads.
+**Scope.** The first uncached comparison fell from 36.40 to 34.66 tok/s. The table uses a separate cooldown repeat for cold requests (474 and 3966 tokens). Short switches slowed in the first comparison. The numeric answers matched, though restored token sequences can differ. 256K allocated, not filled.
 
-**Windows** · Native shell and engines at 0ad1f3d24, [patched](legacy-p40/patches/) 0.2.44 web host and Harness. Includes a pre-dispatch BMI2 startup fix, a native Windows hardware probe and rectangular image accounting adapted from [PR #12542](https://github.com/Niko1221/Strata/pull/12542).
+**Windows** · Shell and engines based on 0ad1f3d24 with [patched](legacy-p40/patches/) 0.2.44 web host and Harness. Includes cache counters from [PR #12953](https://github.com/Niko1221/Strata/pull/12953). Kilo HTTP 503 can trigger failover to a selected helper before output begins.
 
 **Muse Glimmer 1.5 30B OpenUncensored** · Select the folder containing `Muse-Glimmer-Open-GSQ-RCO.gguf`. Put DFlash2 Q4_K and mmproj Q8_0 beside it. No weights are bundled. Swift Qwen4 remains available.
 
@@ -70,7 +74,7 @@ Run `node legacy-p40/research/swift-qwen4-bench.mjs local MODEL_ID` with the loc
 
 ## FreeLLM · Kilo
 
-[Artificial Analysis](https://artificialanalysis.ai/leaderboards/models) · 2026-12-31. Сначала индекс AA, затем HLE для моделей без индекса. AA scores first, then HLE for models without an index. HLE Diamond is excluded. Scores refer to model versions, not independent tests of the Kilo routes. All five anonymous routes returned 63 for 9 × 7.
+[Artificial Analysis](https://artificialanalysis.ai/leaderboards/models) · 2027-01-01. Сначала индекс AA, затем HLE для моделей без индекса. AA scores first, then HLE for models without an index. HLE Diamond is excluded. Scores refer to model versions, not independent tests of the Kilo routes. Availability varies. A listed free route can return HTTP 503.
 
 | Модель / Model | Оценка / Score | Роль / Role |
 |---|---:|---|

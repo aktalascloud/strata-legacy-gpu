@@ -26,7 +26,7 @@ import { agentWindowVerdict, agentWindowNote } from './agent/agent-window.mjs';
 import { skipAutoTitle } from './title-policy.mjs';
 import { ASSUMED_API_CONTEXT, connectionReasoningEfforts, mcpSkippedNotices, setCompactionChoice, compactionNumber, thresholdRatio, headroomFraction, compactionThreshold, localOutputBudget, DEFAULT_THRESHOLD_RATIO, DEFAULT_HEADROOM_FRACTION } from './agent/profile.mjs';
 import { compactionSettings } from './agent/compaction-settings.mjs';
-import { consultSwarm, selectSwarmHelpers, limited } from './freellm-swarm.mjs';
+import { consultSwarm, selectSwarmHelpers, limited, unavailable } from './freellm-swarm.mjs';
 import { SWARM_ORCHESTRATORS } from './freellm.mjs';
 import { generateGatewaySound, mediaGatewayOrigin, readMediaCapabilities } from './media-gateway.mjs';
 import { createAgentTools } from './agent/tools-settings.mjs';
@@ -848,8 +848,9 @@ async function runSwarmTurn({ controller, chatId, instance, leader, helpers, mes
       for (;;) {
         try { return await fn(roster[primary]); }
         catch (e) {
-          if (signal.aborted || !limited(e) || primary + 1 >= roster.length) throw e;
-          progress(-1, 'Ведущий', roster[primary++].label, 'лимит');
+          const offline = !roster[primary].local && unavailable(e);
+          if (signal.aborted || (!limited(e) && !offline) || primary + 1 >= roster.length) throw e;
+          progress(-1, 'Ведущий', roster[primary++].label, offline ? 'недоступен' : 'лимит');
         }
       }
     }
@@ -885,7 +886,7 @@ async function runSwarmTurn({ controller, chatId, instance, leader, helpers, mes
           onFrame: f => { if (f.type === 'delta' || f.type === 'reasoning') emitted = true; review.frame(f.type === 'start' ? { ...f, remoteModel: true } : f); },
         });
       } catch (error) {
-        if (emitted && limited(error)) throw new Error('Ответ прерван после начала генерации. Частичный текст сохранён.');
+        if (emitted && (limited(error) || unavailable(error))) throw new Error('Ответ прерван после начала генерации. Частичный текст сохранён.');
         throw error;
       }
     });

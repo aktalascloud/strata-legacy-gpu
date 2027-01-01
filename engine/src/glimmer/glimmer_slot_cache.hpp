@@ -60,6 +60,8 @@ struct ParkedSlotEntry {
     ParkedSlotKey key{};
     std::vector<int32_t> tokens;
     int32_t kv_len = 0;
+    int32_t draft_first = 0;
+    std::vector<uint8_t> draft;
     int32_t swa_oldest = 0;
     int32_t swa_rows = 0;
     size_t global_row_bytes = 0;
@@ -76,7 +78,7 @@ struct ParkedSlotEntry {
     std::vector<uint8_t> tp1_swa_v;
 
     size_t bytes() const noexcept {
-        return sizeof(*this) + tokens.size() * sizeof(int32_t) +
+        return sizeof(*this) + draft.size() + tokens.size() * sizeof(int32_t) +
                global_k.size() + global_v.size() + swa_k.size() + swa_v.size() +
                tp1_global_k.size() + tp1_global_v.size() + tp1_swa_k.size() + tp1_swa_v.size();
     }
@@ -149,11 +151,11 @@ public:
     template <class Snapshot>
     bool park(const ParkedSlotKey& key, std::span<const int32_t> ids,
               size_t global_bytes, size_t swa_bytes, const ParkedSlotEntry* restoring,
-              Snapshot&& snapshot) {
+              Snapshot&& snapshot, size_t draft_bytes = 0) {
         if (!enabled() || ids.empty() || (global_bytes == 0 && swa_bytes == 0)) return false;
         if (restoring && (entries_.empty() || restoring != &entries_.front())) return false;
         const size_t available = budget_bytes_ - (restoring ? restoring->bytes() : 0);
-        const size_t metadata = sizeof(ParkedSlotEntry) + ids.size_bytes();
+        const size_t metadata = sizeof(ParkedSlotEntry) + ids.size_bytes() + draft_bytes;
         const size_t copies = key.tp_active ? 4 : 2; // K and V per rank
         if (metadata > available || global_bytes > (available - metadata) / copies ||
             swa_bytes > (available - metadata) / copies - global_bytes) {
@@ -186,6 +188,7 @@ public:
             entry.key = key;
             entry.tokens.assign(ids.begin(), ids.end());
             entry.kv_len = static_cast<int32_t>(ids.size());
+            entry.draft.resize(draft_bytes);
             entry.global_k.resize(global_bytes);
             entry.global_v.resize(global_bytes);
             entry.swa_k.resize(swa_bytes);

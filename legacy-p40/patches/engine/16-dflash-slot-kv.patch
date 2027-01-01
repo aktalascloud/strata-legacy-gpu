@@ -1,0 +1,162 @@
+diff --git a/engine/src/glimmer/glimmer_engine.cu b/engine/src/glimmer/glimmer_engine.cu
+index e54a7d660b2a8de9b3b8f9b01fc22cee0b1b8b2b..885c2a1c387ca54fb404934aa6626d5bb30e73ad 100644
+--- a/engine/src/glimmer/glimmer_engine.cu
++++ b/engine/src/glimmer/glimmer_engine.cu
+@@ -1779,6 +1779,38 @@ struct GlimmerEngine::Impl {
+                                   matched <= kv_valid_end / 2));
+     }
+ 
++    // Preserve only committed DFlash rows. The ring is indexed by absolute
++    // position modulo capacity. Never restore a divergent or speculative tail.
++    size_t draft_row_bytes() const {
++        return sizeof(__half) * static_cast<size_t>(model.df_cfg.n_kv) * model.df_cfg.head_dim;
++    }
++
++    template<bool Save, class Entry>
++    void copy_parked_draft(Entry& e, int end) {
++        const int first = e.draft_first;
++        const int cap = draft_kv_ring_cap;
++        const size_t stride = draft_row_bytes();
++        const size_t layer = (e.kv_len - first) * stride;
++        auto host = e.draft.data();
++        for (int l = 0; l < model.df_cfg.n_layers; ++l) {
++            for (auto device : {ws[0].df_cache_k[l], ws[0].df_cache_v[l]}) {
++                for (int pos = first; pos < end;) {
++                    const int offset = pos % cap;
++                    const int rows = std::min(end - pos, cap - offset);
++                    auto* gpu = reinterpret_cast<uint8_t*>(device) + offset * stride;
++                    auto* cpu = host + (pos - first) * stride;
++                    if constexpr (Save) {
++                        GLIMMER_CUDA_CHECK(cudaMemcpy(cpu, gpu, rows * stride, cudaMemcpyDeviceToHost));
++                    } else {
++                        GLIMMER_CUDA_CHECK(cudaMemcpyAsync(gpu, cpu, rows * stride, cudaMemcpyHostToDevice, ws[0].stream));
++                    }
++                    pos += rows;
++                }
++                host += layer;
++            }
++        }
++    }
++
+     void park_live_solo_slot(const ParkedSlotEntry* restoring = nullptr) {
+         if (!slot_cache.enabled() || paged_batch_active || kv_corrupted) return;
+         const int kv_len = std::min(kv_valid_end, static_cast<int>(cached_prompt.size()));
+@@ -1868,7 +1900,13 @@ struct GlimmerEngine::Impl {
+             }
+         };
+ 
++        const int first = static_cast<int>(std::max<int64_t>(kv_len - draft_kv_ring_cap,
++                                             std::max(draft_kv_oldest, draft_kv_valid_from)));
++        const size_t draft_bytes = model.num_gpus == 1 && model.df_cfg.enabled &&
++            draft_kv_ring_cap > 0 && kv_len >= 2048 && first < kv_len
++            ? 2 * draft_row_bytes() * model.df_cfg.n_layers * (kv_len - first) : 0;
+         auto snapshot = [&](ParkedSlotEntry& e) {
++            e.draft_first = first;
+             e.swa_oldest = swa_old;
+             e.swa_rows = swa_rows;
+             e.global_row_bytes = g_rb;
+@@ -1877,12 +1915,13 @@ struct GlimmerEngine::Impl {
+                 GLIMMER_CUDA_CHECK(cudaSetDevice(d));
+                 GLIMMER_CUDA_CHECK(cudaStreamSynchronize(ws[d].stream));
+             }
++            if (draft_bytes) copy_parked_draft<true>(e, kv_len);
+             snapshot_rank(0, e.global_k, e.global_v, e.swa_k, e.swa_v);
+             if (tp_active) snapshot_rank(1, e.tp1_global_k, e.tp1_global_v, e.tp1_swa_k, e.tp1_swa_v);
+             GLIMMER_CUDA_CHECK(cudaSetDevice(0));
+         };
+         const std::span<const int32_t> ids(cached_prompt.data(), static_cast<size_t>(kv_len));
+-        if (slot_cache.park(make_slot_cache_key(), ids, g_total, s_total, restoring, snapshot)) {
++        if (slot_cache.park(make_slot_cache_key(), ids, g_total, s_total, restoring, snapshot, draft_bytes)) {
+             std::fprintf(stderr, "[glimmer] slot_cache parked %d tokens (%.1f MiB used / %.1f MiB budget, entries=%zu)\n",
+                          kv_len,
+                          static_cast<double>(slot_cache.used_bytes()) / (1024.0 * 1024.0),
+@@ -1987,6 +2026,11 @@ struct GlimmerEngine::Impl {
+             }
+         };
+ 
++        const bool warm_draft = !e.draft.empty() && matched > e.draft_first;
++        if (warm_draft) {
++            GLIMMER_CUDA_CHECK(cudaSetDevice(0));
++            copy_parked_draft<false>(e, matched);
++        }
+         restore_rank(0, e.global_k, e.global_v, e.swa_k, e.swa_v);
+         if (tp_active) {
+             restore_rank(1, e.tp1_global_k, e.tp1_global_v, e.tp1_swa_k, e.tp1_swa_v);
+@@ -2001,8 +2045,7 @@ struct GlimmerEngine::Impl {
+         cached_prompt.assign(e.tokens.begin(), e.tokens.begin() + matched);
+         kv_valid_end = matched;
+         target_swa_oldest = earliest;
+-        draft_kv_oldest = matched;
+-        draft_kv_valid_from = matched;
++        draft_kv_oldest = draft_kv_valid_from = warm_draft ? e.draft_first : matched;
+         kv_corrupted = false;
+         std::fprintf(stderr, "[glimmer] slot_cache restored %d/%d tokens from host RAM (swa_oldest=%d)\n",
+                      matched, e.kv_len, earliest);
+diff --git a/engine/src/glimmer/glimmer_slot_cache.hpp b/engine/src/glimmer/glimmer_slot_cache.hpp
+index 37cdf3dff3847749f8f3cf1251c5c591bffdbc1b..2d546104230a29c2e9a6ff40a089bee351d21936 100644
+--- a/engine/src/glimmer/glimmer_slot_cache.hpp
++++ b/engine/src/glimmer/glimmer_slot_cache.hpp
+@@ -60,6 +60,8 @@ struct ParkedSlotEntry {
+     ParkedSlotKey key{};
+     std::vector<int32_t> tokens;
+     int32_t kv_len = 0;
++    int32_t draft_first = 0;
++    std::vector<uint8_t> draft;
+     int32_t swa_oldest = 0;
+     int32_t swa_rows = 0;
+     size_t global_row_bytes = 0;
+@@ -76,7 +78,7 @@ struct ParkedSlotEntry {
+     std::vector<uint8_t> tp1_swa_v;
+ 
+     size_t bytes() const noexcept {
+-        return sizeof(*this) + tokens.size() * sizeof(int32_t) +
++        return sizeof(*this) + draft.size() + tokens.size() * sizeof(int32_t) +
+                global_k.size() + global_v.size() + swa_k.size() + swa_v.size() +
+                tp1_global_k.size() + tp1_global_v.size() + tp1_swa_k.size() + tp1_swa_v.size();
+     }
+@@ -149,11 +151,11 @@ public:
+     template <class Snapshot>
+     bool park(const ParkedSlotKey& key, std::span<const int32_t> ids,
+               size_t global_bytes, size_t swa_bytes, const ParkedSlotEntry* restoring,
+-              Snapshot&& snapshot) {
++              Snapshot&& snapshot, size_t draft_bytes = 0) {
+         if (!enabled() || ids.empty() || (global_bytes == 0 && swa_bytes == 0)) return false;
+         if (restoring && (entries_.empty() || restoring != &entries_.front())) return false;
+         const size_t available = budget_bytes_ - (restoring ? restoring->bytes() : 0);
+-        const size_t metadata = sizeof(ParkedSlotEntry) + ids.size_bytes();
++        const size_t metadata = sizeof(ParkedSlotEntry) + ids.size_bytes() + draft_bytes;
+         const size_t copies = key.tp_active ? 4 : 2; // K and V per rank
+         if (metadata > available || global_bytes > (available - metadata) / copies ||
+             swa_bytes > (available - metadata) / copies - global_bytes) {
+@@ -186,6 +188,7 @@ public:
+             entry.key = key;
+             entry.tokens.assign(ids.begin(), ids.end());
+             entry.kv_len = static_cast<int32_t>(ids.size());
++            entry.draft.resize(draft_bytes);
+             entry.global_k.resize(global_bytes);
+             entry.global_v.resize(global_bytes);
+             entry.swa_k.resize(swa_bytes);
+diff --git a/engine/src/glimmer/tests/glimmer_protocol_tests.cpp b/engine/src/glimmer/tests/glimmer_protocol_tests.cpp
+index 4e8e0ac036c2daa093d494049a62ed885d8082c3..d4280547cb471cfc114c0c7a0ea79a1f22ccb077 100644
+--- a/engine/src/glimmer/tests/glimmer_protocol_tests.cpp
++++ b/engine/src/glimmer/tests/glimmer_protocol_tests.cpp
+@@ -220,6 +220,19 @@ void test_dflash_rollback_and_swa_ring_policy() {
+ 
+ void test_host_slot_cache() {
+     const ParkedSlotKey k{0, 0, 2048, false, false, 13, 39, 32768, 2};
++    {
++        const std::vector<int32_t> ids{1, 2, 3};
++        const size_t budget = sizeof(ParkedSlotEntry) + ids.size() * sizeof(int32_t) + 4 * 64 + 128;
++        HostSlotCache cache(budget);
++        bool copied = false;
++        auto save = [&](ParkedSlotEntry& e) {
++            copied = true;
++            CHECK(e.draft.size() == 128, "draft buffer size");
++        };
++        CHECK(!cache.park(k, ids, 64, 64, nullptr, save, 129) && !copied, "draft exceeds budget");
++        CHECK(cache.park(k, ids, 64, 64, nullptr, save, 128) && copied, "exact draft budget");
++        CHECK(cache.used_bytes() == budget, "draft is charged to the cache");
++    }
+     auto park = [&](HostSlotCache& sc, const std::vector<int32_t>& toks, int swa_old, size_t payload_bytes,
+                     uint8_t tag, const ParkedSlotEntry* restoring = nullptr) {
+         const size_t q = payload_bytes / 4u;

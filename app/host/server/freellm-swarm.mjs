@@ -6,6 +6,10 @@ export function limited(error) {
   return error?.status === 429 || /\b429\b|rate limited|out of credit|quota exceeded/i.test(error?.message ?? '');
 }
 
+export function unavailable(error) {
+  return error?.status === 503 || /\bHTTP 503\b/.test(error?.message ?? '');
+}
+
 export function selectSwarmHelpers(value, providers, local = null) {
   if (!Array.isArray(value) || value.length < 1 || value.length > FREELLM_MODELS.length) {
     throw new Error('Choose up to ' + FREELLM_MODELS.length + ' saved helpers.');
@@ -73,6 +77,7 @@ export async function consultSwarm({ message, helpers, plan, providers, signal, 
       } catch (error) {
         signal.throwIfAborted();
         if (limited(error)) { exhausted.add(worker); report('лимит'); }
+        else if (unavailable(error)) { exhausted.add(worker); report('недоступен'); }
         else if (error?.name === 'TimeoutError' || /HTTP (5\d\d|408)|unavailable|Could not reach/i.test(error?.message ?? '')) report('недоступен');
         else { report('ошибка'); throw error; }
       }

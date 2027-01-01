@@ -34,7 +34,10 @@
     30,
     31,
     32,
-    33
+    33,
+    34,
+    35,
+    36
   ],
   "entries": [
     {
@@ -234,6 +237,24 @@
       "patch": "desktop/21-win32-hardware.patch",
       "sha256": "7c149e3cf9d6bad67f588171c202037d098d152a1776d1fc5040925fa5ab3c7a",
       "files": 6
+    },
+    {
+      "id": 34,
+      "patch": "engine/16-dflash-slot-kv.patch",
+      "files": 3,
+      "sha256": "a8a948dab5457c87ca73ed3c279c1d72ff670a21fca0677023069ee07ae7bc35"
+    },
+    {
+      "id": 35,
+      "patch": "control/04-glimmer-cache-metrics.patch",
+      "files": 2,
+      "sha256": "e794731b9a137352a690d7754da964f88b0571d9a502562fd4f0776795328d32"
+    },
+    {
+      "id": 36,
+      "patch": "desktop/22-kilo-503.patch",
+      "files": 3,
+      "sha256": "7c1e413453635d1ecdeacc3eaecfbe021ca6bae4ca026718f2c76c767cbe2af2"
     }
   ],
   "host_base": "464a7bde8c67caf98a65a971fa8bc9856720941c",

@@ -74,3 +74,9 @@
 [Engine 14](engine/14-glimmer-slot-branch.patch) · При смене длинной ветки сохраняет KV в ОЗУ, даже если заголовок общий. Park diverging branches with at least 2,048 replaced tokens and at most 50% overlap. Requires a host slot budget.
 
 [Engine 15](engine/15-avx1-mxfp4-init.patch) · Вычисление MXFP4 при сборке / Initialize the MXFP4 scale table at compile time to avoid BMI2 SHLX before runtime CPU dispatch on Ivy Bridge.
+
+[Engine 16](engine/16-dflash-slot-kv.patch) · DFlash2 сохраняет только подтверждённые строки KV вместе с длинным чатом. Save and restore committed draft rows within the same RAM budget.
+
+[Control 04](control/04-glimmer-cache-metrics.patch) · Счётчики сохранений и восстановлений Glimmer / Glimmer park and restore counters from [PR #12953](https://github.com/Niko1221/Strata/pull/12953), 57cbbd4fa.
+
+[Desktop 22](desktop/22-kilo-503.patch) · При HTTP 503 переход на выбранный резерв до начала вывода / Skip unavailable Kilo routes for this turn before response output.

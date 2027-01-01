@@ -220,6 +220,19 @@ void test_dflash_rollback_and_swa_ring_policy() {
 
 void test_host_slot_cache() {
     const ParkedSlotKey k{0, 0, 2048, false, false, 13, 39, 32768, 2};
+    {
+        const std::vector<int32_t> ids{1, 2, 3};
+        const size_t budget = sizeof(ParkedSlotEntry) + ids.size() * sizeof(int32_t) + 4 * 64 + 128;
+        HostSlotCache cache(budget);
+        bool copied = false;
+        auto save = [&](ParkedSlotEntry& e) {
+            copied = true;
+            CHECK(e.draft.size() == 128, "draft buffer size");
+        };
+        CHECK(!cache.park(k, ids, 64, 64, nullptr, save, 129) && !copied, "draft exceeds budget");
+        CHECK(cache.park(k, ids, 64, 64, nullptr, save, 128) && copied, "exact draft budget");
+        CHECK(cache.used_bytes() == budget, "draft is charged to the cache");
+    }
     auto park = [&](HostSlotCache& sc, const std::vector<int32_t>& toks, int swa_old, size_t payload_bytes,
                     uint8_t tag, const ParkedSlotEntry* restoring = nullptr) {
         const size_t q = payload_bytes / 4u;

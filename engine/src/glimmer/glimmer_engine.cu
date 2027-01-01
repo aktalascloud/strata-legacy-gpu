@@ -1779,6 +1779,38 @@ struct GlimmerEngine::Impl {
                                   matched <= kv_valid_end / 2));
     }
 
+    // Preserve only committed DFlash rows. The ring is indexed by absolute
+    // position modulo capacity. Never restore a divergent or speculative tail.
+    size_t draft_row_bytes() const {
+        return sizeof(__half) * static_cast<size_t>(model.df_cfg.n_kv) * model.df_cfg.head_dim;
+    }
+
+    template<bool Save, class Entry>
+    void copy_parked_draft(Entry& e, int end) {
+        const int first = e.draft_first;
+        const int cap = draft_kv_ring_cap;
+        const size_t stride = draft_row_bytes();
+        const size_t layer = (e.kv_len - first) * stride;
+        auto host = e.draft.data();
+        for (int l = 0; l < model.df_cfg.n_layers; ++l) {
+            for (auto device : {ws[0].df_cache_k[l], ws[0].df_cache_v[l]}) {
+                for (int pos = first; pos < end;) {
+                    const int offset = pos % cap;
+                    const int rows = std::min(end - pos, cap - offset);
+                    auto* gpu = reinterpret_cast<uint8_t*>(device) + offset * stride;
+                    auto* cpu = host + (pos - first) * stride;
+                    if constexpr (Save) {
+                        GLIMMER_CUDA_CHECK(cudaMemcpy(cpu, gpu, rows * stride, cudaMemcpyDeviceToHost));
+                    } else {
+                        GLIMMER_CUDA_CHECK(cudaMemcpyAsync(gpu, cpu, rows * stride, cudaMemcpyHostToDevice, ws[0].stream));
+                    }
+                    pos += rows;
+                }
+                host += layer;
+            }
+        }
+    }
+
     void park_live_solo_slot(const ParkedSlotEntry* restoring = nullptr) {
         if (!slot_cache.enabled() || paged_batch_active || kv_corrupted) return;
         const int kv_len = std::min(kv_valid_end, static_cast<int>(cached_prompt.size()));
@@ -1868,7 +1900,13 @@ struct GlimmerEngine::Impl {
             }
         };
 
+        const int first = static_cast<int>(std::max<int64_t>(kv_len - draft_kv_ring_cap,
+                                             std::max(draft_kv_oldest, draft_kv_valid_from)));
+        const size_t draft_bytes = model.num_gpus == 1 && model.df_cfg.enabled &&
+            draft_kv_ring_cap > 0 && kv_len >= 2048 && first < kv_len
+            ? 2 * draft_row_bytes() * model.df_cfg.n_layers * (kv_len - first) : 0;
         auto snapshot = [&](ParkedSlotEntry& e) {
+            e.draft_first = first;
             e.swa_oldest = swa_old;
             e.swa_rows = swa_rows;
             e.global_row_bytes = g_rb;
@@ -1877,12 +1915,13 @@ struct GlimmerEngine::Impl {
                 GLIMMER_CUDA_CHECK(cudaSetDevice(d));
                 GLIMMER_CUDA_CHECK(cudaStreamSynchronize(ws[d].stream));
             }
+            if (draft_bytes) copy_parked_draft<true>(e, kv_len);
             snapshot_rank(0, e.global_k, e.global_v, e.swa_k, e.swa_v);
             if (tp_active) snapshot_rank(1, e.tp1_global_k, e.tp1_global_v, e.tp1_swa_k, e.tp1_swa_v);
             GLIMMER_CUDA_CHECK(cudaSetDevice(0));
         };
         const std::span<const int32_t> ids(cached_prompt.data(), static_cast<size_t>(kv_len));
-        if (slot_cache.park(make_slot_cache_key(), ids, g_total, s_total, restoring, snapshot)) {
+        if (slot_cache.park(make_slot_cache_key(), ids, g_total, s_total, restoring, snapshot, draft_bytes)) {
             std::fprintf(stderr, "[glimmer] slot_cache parked %d tokens (%.1f MiB used / %.1f MiB budget, entries=%zu)\n",
                          kv_len,
                          static_cast<double>(slot_cache.used_bytes()) / (1024.0 * 1024.0),
@@ -1987,6 +2026,11 @@ struct GlimmerEngine::Impl {
             }
         };
 
+        const bool warm_draft = !e.draft.empty() && matched > e.draft_first;
+        if (warm_draft) {
+            GLIMMER_CUDA_CHECK(cudaSetDevice(0));
+            copy_parked_draft<false>(e, matched);
+        }
         restore_rank(0, e.global_k, e.global_v, e.swa_k, e.swa_v);
         if (tp_active) {
             restore_rank(1, e.tp1_global_k, e.tp1_global_v, e.tp1_swa_k, e.tp1_swa_v);
@@ -2001,8 +2045,7 @@ struct GlimmerEngine::Impl {
         cached_prompt.assign(e.tokens.begin(), e.tokens.begin() + matched);
         kv_valid_end = matched;
         target_swa_oldest = earliest;
-        draft_kv_oldest = matched;
-        draft_kv_valid_from = matched;
+        draft_kv_oldest = draft_kv_valid_from = warm_draft ? e.draft_first : matched;
         kv_corrupted = false;
         std::fprintf(stderr, "[glimmer] slot_cache restored %d/%d tokens from host RAM (swa_oldest=%d)\n",
                      matched, e.kv_len, earliest);

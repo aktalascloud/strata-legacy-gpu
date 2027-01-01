@@ -246,3 +246,20 @@ test('all five Kilo helpers can be in flight together', async () => {
     }}});
   assert.deepEqual(notes.map(n => n.answer),helpers.map(h => h.role));
 });
+
+test('a Kilo 503 hands the role to another selected helper without retrying the failed route', async () => {
+  const helpers = selectSwarmHelpers(selection.slice(0, 2), { resolve });
+  const calls = [];
+  const notes = await consultSwarm({
+    message: 'test', helpers, signal: AbortSignal.timeout(5000),
+    plan: async () => '["first","second"]',
+    providers: { stream: async ({selection, message, onFrame}) => {
+      calls.push(selection.modelId);
+      if (selection.modelId === helpers[0].selection.modelId) throw new Error('The model API returned HTTP 503.');
+      onFrame({type:'delta', text:message});
+    }},
+  });
+  assert.equal(calls.length, 3);
+  assert.deepEqual(notes.map(n => n.answer), ['first','second']);
+  assert.deepEqual(notes.map(n => n.role), helpers.map(h => h.role));
+});
